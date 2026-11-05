@@ -124,55 +124,45 @@
   <div id="appWrapper" class="min-h-screen flex flex-col transition-all hidden">
 
     <!-- 상단 헤더 -->
-    <header class="sticky top-0 z-40 bg-[#0f2444] text-white shadow-md border-b border-blue-950">
-      <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-        <div onclick="switchTab('DASHBOARD')" class="flex items-center gap-2.5 cursor-pointer">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-red-500 to-red-700 flex items-center justify-center font-black text-lg shadow-md">M</div>
+    <header class="sticky top-0 z-40 bg-[#0f2444] text-white shadow-sm border-b border-blue-900/60">
+      <div class="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+        <!-- 브랜드 로고 -->
+        <div onclick="switchTab('DASHBOARD')" class="flex items-center gap-2.5 cursor-pointer shrink-0">
+          <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-black text-base shadow-xs text-white">M</div>
           <div>
-            <div class="flex items-center gap-1.5">
-              <span class="font-black text-sm sm:text-base tracking-tight text-white">물류담 | 마왕족발 반품관제</span><span class="ml-1.5 px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-500/20 text-blue-300 border border-blue-400/30 hidden sm:inline-block">발주닷컴 B2B</span>
-              <span id="currentUserPermBadge" class="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                권한 확인중
-              </span>
-            </div>
-            <p class="text-[11px] text-slate-400 hidden sm:block">모바일 앱 & 5대 물류센터 PC 웹 전과정 통합 시스템</p>
+            <span class="font-black text-sm sm:text-base tracking-tight text-white">마왕족발 반품관제</span>
+            <span id="currentUserPermBadge" class="hidden sm:inline-block text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-200 border border-blue-400/30 ml-1"></span>
           </div>
         </div>
 
-        <!-- PC 상단 네비게이션 탭 -->
-        <nav id="desktopNav" class="hidden md:flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
-          <button onclick="switchTab('DASHBOARD')" id="navBtn-DASHBOARD" class="px-3.5 py-2 rounded-lg text-xs font-bold transition bg-red-600 text-white">
-            📋 전과정 관제 (승인·회수·ERP)
+        <!-- PC 상단 네비게이션 (군더더기 없는 심플 메뉴) -->
+        <nav id="desktopNav" class="hidden md:flex items-center gap-1 bg-[#162a4a] p-1 rounded-lg border border-blue-900/50">
+          <button onclick="switchTab('DASHBOARD')" id="navBtn-DASHBOARD" class="px-3.5 py-1.5 rounded-md text-xs font-bold transition bg-blue-600 text-white shadow-xs">
+            반품목록
           </button>
-          <button onclick="switchTab('REGISTER')" id="navBtn-REGISTER" class="px-3.5 py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">
-            ➕ 신규 반품 등록 (사진10장)
+          <button onclick="switchTab('REGISTER')" id="navBtn-REGISTER" class="px-3.5 py-1.5 rounded-md text-xs font-bold transition text-slate-300 hover:text-white">
+            반품등록
           </button>
-          <button onclick="switchTab('NOTIFICATIONS')" id="navBtn-NOTIFICATIONS" class="px-3.5 py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white relative">
-            🔔 접수/회수 알림 <span id="navBadgeDesktop" class="ml-1 px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold hidden">0</span>
+          <button onclick="switchTab('NOTIFICATIONS')" id="navBtn-NOTIFICATIONS" class="px-3.5 py-1.5 rounded-md text-xs font-bold transition text-slate-300 hover:text-white relative">
+            알림 <span id="navBadgeDesktop" class="ml-1 px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold hidden">0</span>
           </button>
-          <button onclick="switchTab('SETTINGS')" id="navBtn-SETTINGS" class="px-3.5 py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">
-            ⚙️ 계정권한·품목·사유 관리
+          <button onclick="switchTab('REPORT')" id="navBtn-REPORT" class="hidden px-3.5 py-1.5 rounded-md text-xs font-bold transition text-amber-300 hover:text-white">
+            통계리포트
           </button>
-          <button onclick="switchTab('REPORT')" id="navBtn-REPORT" class="hidden px-3.5 py-2 rounded-lg text-xs font-bold transition text-amber-300 hover:text-white border border-amber-500/30">
-            📊 관리자 리포트 (통계&사진)
+          <button onclick="switchTab('SETTINGS')" id="navBtn-SETTINGS" class="px-3.5 py-1.5 rounded-md text-xs font-bold transition text-slate-300 hover:text-white">
+            시스템관리
           </button>
         </nav>
 
-        <!-- 우측 컨트롤: 현재 로그인 정보 & 로그아웃 -->
-        <div class="flex items-center gap-2">
-          <button onclick="openApiConfigModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+        <!-- 우측 사용자 정보 & 로그아웃 -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="openApiConfigModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#162a4a] hover:bg-blue-900 text-slate-200 text-xs font-bold border border-blue-900/50 transition">
             <span id="headerApiStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
             <span>시트 연동</span>
           </button>
-          <a id="sheetDirectLink" href="#" target="_blank" class="hidden lg:inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold transition">
-            📊 구글시트 열기
-          </a>
-          <button onclick="toggleMobileSim()" id="simToggleBtn" class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700">
-            📱 모바일 앱 뷰어
-          </button>
-          <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5">
-            <span id="loggedInUserLabel" class="text-xs font-bold text-amber-400 truncate max-w-[130px] sm:max-w-[180px]"></span>
-            <button onclick="handleLogout()" class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white transition">
+          <div class="flex items-center gap-2 bg-[#162a4a] border border-blue-900/50 rounded-lg px-2.5 py-1">
+            <span id="loggedInUserLabel" class="text-xs font-bold text-amber-300 truncate max-w-[130px] sm:max-w-[180px]"></span>
+            <button onclick="handleLogout()" class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-950/60 hover:bg-rose-700 text-slate-300 hover:text-white transition">
               로그아웃
             </button>
           </div>
@@ -282,26 +272,24 @@
           <!-- ERP 데이터 테이블 -->
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
-              <thead class="bg-[#f1f5f9] text-slate-800 font-black border-b-2 border-slate-300 sticky top-0 text-[11px]">
+              <thead class="bg-slate-100 text-slate-800 font-extrabold border-b border-slate-300 sticky top-0 text-[11px] whitespace-nowrap select-none">
                 <tr>
-                  <th class="py-2.5 px-2.5 text-center w-12 border-r border-slate-200">No.</th>
-                  <th class="py-2.5 px-3 w-28 border-r border-slate-200">접수일시</th>
-                  <th class="py-2.5 px-3 w-32 border-r border-slate-200">전표번호</th>
-                  <th class="py-2.5 px-2 text-center w-20 border-r border-slate-200">관할센터</th>
-                  <th class="py-2.5 px-3.5 w-40 border-r border-slate-200">가맹점명</th>
-                  <th class="py-2.5 px-3.5 border-r border-slate-200">반품 품목 및 수량(중량)</th>
-                  <th class="py-2.5 px-3 w-32 border-r border-slate-200">반품사유</th>
-                  <th class="py-2.5 px-2 text-center w-16 border-r border-slate-200">증빙사진</th>
-                  <th class="py-2.5 px-2.5 text-center w-20 border-r border-slate-200">신청자</th>
-                  <th class="py-2.5 px-3 text-center w-36 border-r border-slate-200">진행상태</th>
-                  <th class="py-2.5 px-3 w-36 border-r border-slate-200">실물확인/코멘트</th>
-                  <th class="py-2.5 px-2.5 text-center w-24">관리</th>
+                  <th class="py-2.5 px-2 text-center w-10 border-r border-slate-200">No</th>
+                  <th class="py-2.5 px-2 text-center w-28 border-r border-slate-200">접수일시</th>
+                  <th class="py-2.5 px-2 text-center w-28 border-r border-slate-200">전표번호</th>
+                  <th class="py-2.5 px-2 text-center w-16 border-r border-slate-200">센터</th>
+                  <th class="py-2.5 px-3 w-36 border-r border-slate-200">가맹점명</th>
+                  <th class="py-2.5 px-3 min-w-[180px] max-w-[260px] border-r border-slate-200">반품 품목(수량)</th>
+                  <th class="py-2.5 px-2.5 w-28 border-r border-slate-200">반품사유</th>
+                  <th class="py-2.5 px-1.5 text-center w-14 border-r border-slate-200">사진</th>
+                  <th class="py-2.5 px-2 text-center w-16 border-r border-slate-200">신청자</th>
+                  <th class="py-2.5 px-2 text-center w-24 border-r border-slate-200">상태</th>
+                  <th class="py-2.5 px-3 min-w-[140px] max-w-[200px] border-r border-slate-200">특이사항/코멘트</th>
+                  <th class="py-2.5 px-2 text-center w-20">관리</th>
                 </tr>
               </thead>
-              <tbody id="returnsTableBody" class="divide-y divide-slate-200">
-                <!-- JavaScript 동적 렌더링 -->
-              </tbody>
-            </table>
+              <tbody id="returnsTableBody" class="divide-y divide-slate-200 text-xs">
+              </tbody></table>
           </div>
         </div>
       </section>
@@ -312,12 +300,14 @@
           ⛔ 현재 로그인된 계정(<span id="regNoPermUserName"></span>)은 [반품 등록 권한]이 없습니다. 관리자에게 문의하거나 반품 등록 권한이 있는 계정으로 로그인해 주세요.
         </div>
 
-        <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-red-950 text-white rounded-2xl p-5 shadow-lg">
-          <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-500/20 text-red-300 border border-red-400/30 mb-1.5">
-            📱 모바일 앱 & PC 웹 통합 반품 등록
+        <div class="bg-white rounded-lg p-4 shadow-xs border border-slate-200 flex items-center justify-between">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">반품 신청서 접수</h2>
+            <p class="text-xs text-slate-500 mt-0.5">반품할 품목과 사유를 입력하고 현장 사진을 첨부하여 신청합니다.</p>
+          </div>
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded bg-blue-50 text-blue-700 border border-blue-200">
+            신규 신청
           </span>
-          <h2 class="text-xl font-bold">신규 반품 등록 (구글 시트 & 드라이브 자동 저장)</h2>
-          <p class="text-xs text-slate-300 mt-1">등록 즉시 내 구글 스프레드시트에 기록되며, 센터와 앱에 실시간 접수 알림이 울립니다.</p>
         </div>
 
         <!-- 1. 가맹점 및 센터 선택 -->
@@ -392,8 +382,8 @@
           <div id="photoPreviewGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
         </div>
 
-        <button id="submitReturnBtn" type="button" onclick="submitNewReturn()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold text-base shadow-lg">
-          ✅ 반품 등록 완료 및 접수 알림 발송
+        <button id="submitReturnBtn" type="button" onclick="submitNewReturn()" class="w-full py-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xs transition flex items-center justify-center gap-1.5">
+          <span>✓</span> <span>반품 신청서 접수</span>
         </button>
       </section>
 
@@ -401,11 +391,11 @@
       <section id="tab-NOTIFICATIONS" class="max-w-3xl mx-auto space-y-4 hidden">
         <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 class="font-bold text-slate-900 text-base">🔔 실시간 반품 접수 & 회수 완료 알림 센터</h3>
-            <p class="text-xs text-slate-500">반품 등록 시 & 물류센터 회수 완료(차이 코멘트 포함) 시 즉시 알림이 기록됩니다.</p>
+            <h3 class="font-bold text-slate-900 text-sm sm:text-base">알림 내역</h3>
+            <p class="text-xs text-slate-500 mt-0.5">반품 접수, 승인, 회수, 종결 상태 변경 알림입니다.</p>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="triggerTestAlert()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">🔔 알림 테스트</button>
+            
             <button onclick="markAllNotificationsRead()" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">모두 읽음</button>
           </div>
         </div>
@@ -415,17 +405,17 @@
       <!-- TAB 4: 통합 관리 센터 (계정/권한 관리 + 품목 코드/품목명 관리 + 사유 관리 + 엑셀 일괄 업로드) -->
       <section id="tab-SETTINGS" class="max-w-6xl mx-auto space-y-5 hidden">
         <div class="bg-white p-2 rounded-2xl shadow-xs border border-slate-200 flex flex-wrap gap-2">
-          <button onclick="switchAdminSubTab('USERS')" id="adminSubBtn-USERS" class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-900 text-white transition">
-            👥 1. 사용자 계정 & 권한 관리 (엑셀 업로드)
+          <button onclick="switchAdminSubTab('USERS')" id="adminSubBtn-USERS" class="flex-1 py-2 px-3 rounded text-xs font-bold bg-[#0f2444] text-white transition">
+            사용자 관리
           </button>
-          <button onclick="switchAdminSubTab('ITEMS')" id="adminSubBtn-ITEMS" class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-            📦 2. 품목코드 & 품목명 관리 (엑셀 업로드)
+          <button onclick="switchAdminSubTab('ITEMS')" id="adminSubBtn-ITEMS" class="flex-1 py-2 px-3 rounded text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition">
+            품목 관리
           </button>
-          <button onclick="switchAdminSubTab('REASONS')" id="adminSubBtn-REASONS" class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-            🏷️ 3. 반품 사유 관리
+          <button onclick="switchAdminSubTab('REASONS')" id="adminSubBtn-REASONS" class="flex-1 py-2 px-3 rounded text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition">
+            반품사유 관리
           </button>
-          <button onclick="switchAdminSubTab('API_CONFIG')" id="adminSubBtn-API_CONFIG" class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-            🔗 4. 구글 시트 연동 설정
+          <button onclick="switchAdminSubTab('API_CONFIG')" id="adminSubBtn-API_CONFIG" class="flex-1 py-2 px-3 rounded text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition">
+            연동 설정
           </button>
         </div>
 
@@ -651,22 +641,21 @@
       <!-- TAB 5: 관리자 전용 품질 및 반품 운영 종합 리포트 (오직 canAdmin만 열람 가능) -->
       <section id="tab-REPORT" class="max-w-6xl mx-auto space-y-6 hidden pb-12">
         <!-- 리포트 상단 헤더 & 컨트롤 바 -->
-        <div class="bg-gradient-to-r from-slate-950 via-slate-900 to-red-950 text-white rounded-3xl p-6 md:p-8 shadow-xl border border-slate-800">
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="bg-[#0f2444] text-white rounded-lg p-5 shadow-xs border border-blue-900">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
-              <div class="flex items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-black tracking-wider uppercase">ADMIN ONLY</span>
-                <span class="text-xs text-amber-400 font-bold">관리자 전용 품질 관제 & 경영 통계</span>
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-black">ADMIN</span>
+                <span class="text-xs text-blue-200 font-bold">통계 분석 & 품질 관제</span>
               </div>
-              <h2 class="text-xl md:text-2xl font-black tracking-tight mt-1">📊 마왕족발 반품 종합 리포트 & 품목별 사진 갤러리</h2>
-              <p class="text-xs text-slate-300 mt-1">가맹팀 반품 접수 내역 분석, 5대 센터 처리율, 실물 수량 불일치 및 품목별 현장 증빙 사진 전수 관제</p>
+              <h2 class="text-lg font-black tracking-tight mt-1">반품 운영 리포트 & 품목별 사진 갤러리</h2>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="downloadReportExcel()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-md transition">
-                <span>📥</span> <span>리포트 엑셀 다운로드 (5개 시트)</span>
+              <button onclick="downloadReportExcel()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition">
+                <span>📥</span> <span>엑셀 다운로드</span>
               </button>
-              <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
-                <span>🖨️</span> <span>인쇄 / PDF</span>
+              <button onclick="window.print()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+                <span>🖨️</span> <span>인쇄</span>
               </button>
             </div>
           </div>
@@ -2042,37 +2031,29 @@
     }
 
     function switchTab(tab) {
-      // 관리자 리포트 탭 접근 제어 (canAdmin 권한 체크)
       if (tab === 'REPORT' && (!state.currentUser || !state.currentUser.canAdmin)) {
-        showCustomDialog('관리자(ADMIN) 권한이 있는 계정만 열람할 수 있는 리포트입니다.', '접근 권한 제한');
+        showCustomDialog('관리자(ADMIN) 권한이 있는 계정만 열람할 수 있는 리포트입니다.', '접근 제한');
         switchTab('DASHBOARD');
         return;
       }
 
       state.activeTab = tab;
-      ['DASHBOARD', 'REGISTER', 'NOTIFICATIONS', 'SETTINGS', 'REPORT'].forEach(t => {
+      ['DASHBOARD', 'REGISTER', 'NOTIFICATIONS', 'REPORT', 'SETTINGS'].forEach(t => {
         const sec = document.getElementById('tab-' + t);
         if (sec) sec.classList.toggle('hidden', t !== tab);
         const dBtn = document.getElementById('navBtn-' + t);
         if (dBtn) {
-          if (t === 'REPORT') {
-            dBtn.className = t === tab
-              ? 'px-3.5 py-2 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-950 font-black shadow-sm'
-              : 'px-3.5 py-2 rounded-lg text-xs font-bold transition text-amber-300 hover:text-white border border-amber-500/30';
-          } else {
-            dBtn.className = t === tab
-              ? 'px-3.5 py-2 rounded-lg text-xs font-bold transition bg-red-600 text-white'
-              : 'px-3.5 py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
-          }
+          dBtn.className = t === tab
+            ? 'px-3.5 py-1.5 rounded-md text-xs font-bold transition bg-blue-600 text-white shadow-xs'
+            : 'px-3.5 py-1.5 rounded-md text-xs font-bold transition text-slate-300 hover:text-white';
         }
         const mBtn = document.getElementById('mobNav-' + t);
         if (mBtn) {
           mBtn.className = t === tab
-            ? 'relative flex flex-col items-center py-1 px-2.5 rounded-xl text-red-600 font-bold'
-            : 'relative flex flex-col items-center py-1 px-2.5 rounded-xl text-slate-500';
+            ? 'relative flex flex-col items-center py-1 px-2.5 rounded-lg text-blue-600 font-bold'
+            : 'relative flex flex-col items-center py-1 px-2.5 rounded-lg text-slate-500';
         }
       });
-
       if (tab === 'REPORT') {
         renderReport();
       }
@@ -2145,13 +2126,13 @@
       };
 
       const kpiCards = [
-        { key: 'ALL', label: '전체 전표', cnt: counts.ALL, activeBg: 'bg-[#0f2444] text-white', border: 'border-slate-300' },
-        { key: 'PENDING', label: '1. 접수/승인대기', cnt: counts.PENDING, activeBg: 'bg-amber-600 text-white', border: 'border-amber-300' },
-        { key: 'APPROVED', label: '2. 승인(회수대기)', cnt: counts.APPROVED, activeBg: 'bg-blue-600 text-white', border: 'border-blue-300' },
-        { key: 'DISCARD_ONSITE', label: '3. 매장자체폐기(미회수)', cnt: counts.DISCARD_ONSITE, activeBg: 'bg-purple-600 text-white', border: 'border-purple-300' },
-        { key: 'COLLECTED', label: '4. 회수완료(ERP대기)', cnt: counts.COLLECTED, activeBg: 'bg-emerald-600 text-white', border: 'border-emerald-300' },
-        { key: 'ERP_REGISTERED', label: '5. ERP 전표완료', cnt: counts.ERP_REGISTERED, activeBg: 'bg-indigo-900 text-white', border: 'border-indigo-300' },
-        { key: 'REJECTED', label: '6. 반품거부(반려)', cnt: counts.REJECTED, activeBg: 'bg-rose-600 text-white', border: 'border-rose-300' }
+        { key: 'ALL', label: '전체', cnt: counts.ALL, activeBg: 'bg-[#0f2444] text-white', border: 'border-slate-300' },
+        { key: 'PENDING', label: '접수대기', cnt: counts.PENDING, activeBg: 'bg-amber-600 text-white', border: 'border-amber-300' },
+        { key: 'APPROVED', label: '회수진행', cnt: counts.APPROVED, activeBg: 'bg-blue-600 text-white', border: 'border-blue-300' },
+        { key: 'DISCARD_ONSITE', label: '자체폐기', cnt: counts.DISCARD_ONSITE, activeBg: 'bg-purple-600 text-white', border: 'border-purple-300' },
+        { key: 'COLLECTED', label: '회수완료', cnt: counts.COLLECTED, activeBg: 'bg-emerald-600 text-white', border: 'border-emerald-300' },
+        { key: 'ERP_REGISTERED', label: '전표마감', cnt: counts.ERP_REGISTERED, activeBg: 'bg-indigo-900 text-white', border: 'border-indigo-300' },
+        { key: 'REJECTED', label: '반품반려', cnt: counts.REJECTED, activeBg: 'bg-rose-600 text-white', border: 'border-rose-300' }
       ];
 
       const kpiGridEl = document.getElementById('kpiGrid');
@@ -2225,17 +2206,76 @@
         const statusBadge = getStatusBadgeHtml(ret.status, ret.hasDiscrepancy);
         const photoCount = (ret.photos && ret.photos.length) || 0;
 
-        // 품목 및 수량 요약
-        const itemsSummary = (ret.items || []).map(it => {
-          const isDiff = it.collectedQty !== undefined && Number(it.requestedQty) !== Number(it.collectedQty);
-          return `<div class="truncate max-w-[220px]">
-            <span class="font-bold text-slate-900">${it.itemName || it.name}</span>: 
-            ${isDiff
-              ? `<span class="text-orange-700 font-bold">${it.requestedQty} ➔ <strong>${it.collectedQty}${it.unit}</strong> (차이)</span>`
-              : `<span class="text-slate-700">${it.requestedQty}${it.unit}</span>`
-            }
-          </div>`;
-        }).join('');
+        // 품목 요약 (줄바꿈 없이 1줄로 단정하게 정리)
+        const itemsList = ret.items || [];
+        let itemsSummary = '-';
+        if (itemsList.length > 0) {
+          const first = itemsList[0];
+          const firstTxt = `${first.itemName || first.name} ${first.collectedQty !== undefined ? first.collectedQty : first.requestedQty}${first.unit}`;
+          itemsSummary = itemsList.length > 1
+            ? `${firstTxt} <span class="text-slate-400 font-bold">외 ${itemsList.length - 1}건</span>`
+            : firstTxt;
+        }
+
+        // 전체 품목 상세 툴팁
+        const fullItemsTooltip = itemsList.map(i => `${i.itemName || i.name}: 요청 ${i.requestedQty}${i.unit} (회수 ${i.collectedQty !== undefined ? i.collectedQty : i.requestedQty}${i.unit})`).join('\n');
+
+        // 사진 뱃지
+        const photoBadge = photoCount > 0
+          ? `<span class="inline-block px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 font-bold border border-blue-200 text-[10px]">📷${photoCount}</span>`
+          : `<span class="text-slate-300 text-[11px]">-</span>`;
+
+        // 코멘트/특이사항 1줄 정리 & 전체내용 툴팁
+        let commentText = '-';
+        let commentColor = 'text-slate-500';
+        if (ret.status === 'REJECTED') {
+          commentText = `❌ ${ret.rejectionReason || '반품 반려됨'}`;
+          commentColor = 'text-rose-700 font-bold';
+        } else if (ret.status === 'DISCARD_ONSITE') {
+          commentText = `🗑️ ${ret.discardComment || '매장 자체폐기'}`;
+          commentColor = 'text-purple-700 font-bold';
+        } else if (ret.collectionComment) {
+          commentText = `💬 ${ret.collectionComment}`;
+          commentColor = 'text-emerald-800 font-medium';
+        } else if (ret.requesterMemo) {
+          commentText = ret.requesterMemo;
+        }
+
+        // 빠른 처리 버튼
+        let actionBtnText = '상세';
+        let actionBtnClass = 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300';
+        if (ret.status === 'PENDING') {
+          actionBtnText = '승인/폐기';
+          actionBtnClass = 'bg-blue-600 hover:bg-blue-700 text-white font-bold';
+        } else if (ret.status === 'APPROVED') {
+          actionBtnText = '회수확정';
+          actionBtnClass = 'bg-emerald-600 hover:bg-emerald-700 text-white font-bold';
+        } else if (ret.status === 'COLLECTED' || ret.status === 'DISCARD_ONSITE') {
+          actionBtnText = '전표마감';
+          actionBtnClass = 'bg-indigo-700 hover:bg-indigo-800 text-white font-bold';
+        }
+
+        return `
+          <tr onclick="openActionModal('${ret.id}')" class="hover:bg-blue-50/50 transition cursor-pointer h-10 border-b border-slate-100">
+            <td class="py-1.5 px-2 text-center font-mono text-slate-400 border-r border-slate-100 text-[11px]">${index + 1}</td>
+            <td class="py-1.5 px-2 text-center font-mono text-slate-600 border-r border-slate-100 whitespace-nowrap text-[11px]">${formatDateStr(ret.createdAt).slice(0, 16)}</td>
+            <td class="py-1.5 px-2 text-center font-mono font-bold text-blue-700 border-r border-slate-100 whitespace-nowrap text-[11px] hover:underline">${ret.id}</td>
+            <td class="py-1.5 px-2 text-center border-r border-slate-100 whitespace-nowrap text-[11px]"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${ret.center.replace('센터', '')}</span></td>
+            <td class="py-1.5 px-3 font-bold text-slate-900 border-r border-slate-100 max-w-[140px] truncate" title="${ret.storeName}">${ret.storeName}</td>
+            <td class="py-1.5 px-3 border-r border-slate-100 text-slate-800 max-w-[220px] truncate" title="${fullItemsTooltip}">${itemsSummary}</td>
+            <td class="py-1.5 px-2.5 border-r border-slate-100 text-slate-700 max-w-[120px] truncate" title="${ret.reasonLabel}">${ret.reasonLabel}</td>
+            <td class="py-1.5 px-1.5 text-center border-r border-slate-100">${photoBadge}</td>
+            <td class="py-1.5 px-2 text-center text-slate-600 border-r border-slate-100 whitespace-nowrap text-[11px]">${ret.requesterName.replace('팀장', '').replace('매니저', '').trim()}</td>
+            <td class="py-1.5 px-2 text-center border-r border-slate-100">${statusBadge}</td>
+            <td class="py-1.5 px-3 border-r border-slate-100 ${commentColor} max-w-[180px] truncate text-[11px]" title="${commentText}">${commentText}</td>
+            <td class="py-1.5 px-2 text-center whitespace-nowrap">
+              <button type="button" onclick="event.stopPropagation(); openActionModal('${ret.id}')" class="px-2 py-0.5 rounded text-[11px] transition ${actionBtnClass}">
+                ${actionBtnText}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');;
 
         // 사진 뱃지
         const photoBadge = photoCount > 0
@@ -2904,7 +2944,7 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
       } else if (action === 'REJECT') {
         const selEl = document.getElementById('modalRejectSelect');
         const detailEl = document.getElementById('modalRejectDetailInput');
-        const selVal = selEl ? selEl.value : '반품 거부';
+        const selVal = selEl ? selEl.value : '반품 사유 불충족';
         const detailVal = detailEl ? detailEl.value.trim() : '';
         payload.rejectionReason = detailVal ? `${selVal}: ${detailVal}` : selVal;
       } else if (action === 'ERP') {
@@ -2912,27 +2952,75 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
       }
 
       closeActionModal();
-      showLoading('구글 스프레드시트에 처리 상태를 업데이트 중입니다...');
+      showLoading('반품 전표 처리 상태를 업데이트하는 중입니다...');
 
-      try {
+      // 1. Google Apps Script 환경인 경우 (스프레드시트 직접 실행)
+      if (isGasEnv) {
+        google.script.run
+          .withSuccessHandler((res) => {
+            hideLoading();
+            applyServerData(res, false);
+            if (res.notifications && res.notifications[0]) showToast(res.notifications[0]);
+            let msg = '처리 상태가 업데이트되었습니다.';
+            if (action === 'APPROVE') msg = '반품 승인이 완료되었습니다. (회수 일정 배정)';
+            else if (action === 'COLLECT') msg = '실물 회수가 완료되었습니다. (ERP 등록 대기)';
+            else if (action === 'DISCARD_ONSITE') msg = '매장 자체폐기가 승인되었습니다. (ERP 반품차감 대기)';
+            else if (action === 'REJECT') msg = '반품 신청이 거부(반려) 처리되었습니다.';
+            else if (action === 'ERP') msg = '물류담 ERP 전표 연동이 완료되었습니다.';
+            showCustomDialog(msg, '처리 완료');
+          })
+          .withFailureHandler((err) => {
+            hideLoading();
+            showCustomDialog('상태 업데이트 오류: ' + err.message, '오류');
+          })
+          .apiUpdateReturnStatus(payload);
+      }
+      // 2. 외부 독립 웹앱 환경 (callGasApi 사용)
+      else if (typeof callGasApi === 'function') {
         callGasApi('updateReturnStatus', payload).then(res => {
           hideLoading();
           applyServerData(res, false);
           if (res.notifications && res.notifications[0]) showToast(res.notifications[0]);
           let msg = '처리 상태가 업데이트되었습니다.';
-          if (action === 'APPROVE') msg = '센터 승인이 완료되었습니다. (회수 대기)';
-          else if (action === 'COLLECT') msg = '실물 회수가 완료되었습니다. (ERP 대기)';
-          else if (action === 'DISCARD_ONSITE') msg = '매장 자체폐기가 승인되었습니다. (ERP 대기)';
-          else if (action === 'REJECT') msg = '반품 건이 거부(반려) 처리되었습니다.';
-          else if (action === 'ERP') msg = '물류담 ERP 전표 마감이 완료되었습니다.';
+          if (action === 'APPROVE') msg = '반품 승인이 완료되었습니다. (회수 일정 배정)';
+          else if (action === 'COLLECT') msg = '실물 회수가 완료되었습니다. (ERP 등록 대기)';
+          else if (action === 'DISCARD_ONSITE') msg = '매장 자체폐기가 승인되었습니다. (ERP 반품차감 대기)';
+          else if (action === 'REJECT') msg = '반품 신청이 거부(반려) 처리되었습니다.';
+          else if (action === 'ERP') msg = '물류담 ERP 전표 연동이 완료되었습니다.';
           showCustomDialog(msg, '처리 완료');
         }).catch(err => {
           hideLoading();
-          showCustomDialog('업데이트 처리 실패: ' + err.message, '처리 오류');
+          showCustomDialog('상태 업데이트 실패: ' + err.message, '오류');
         });
-      } catch (err) {
-        hideLoading();
-        showCustomDialog('업데이트 처리 실패: ' + err.message, '처리 오류');
+      }
+      // 3. 로컬 가상 테스트 환경
+      else {
+        setTimeout(() => {
+          hideLoading();
+          if (action === 'APPROVE') {
+            ret.status = 'APPROVED';
+            ret.approvalScheduledDate = payload.scheduledDate;
+            ret.approvalNote = payload.approvalNote;
+          } else if (action === 'COLLECT') {
+            ret.status = 'COLLECTED';
+            ret.items = payload.updatedItems;
+            ret.hasDiscrepancy = payload.hasDiscrepancy;
+            ret.collectionComment = payload.collectionComment;
+          } else if (action === 'DISCARD_ONSITE') {
+            ret.status = 'DISCARD_ONSITE';
+            ret.discardComment = payload.discardComment;
+            ret.items = payload.updatedItems;
+          } else if (action === 'REJECT') {
+            ret.status = 'REJECTED';
+            ret.rejectionReason = payload.rejectionReason;
+          } else if (action === 'ERP') {
+            ret.status = 'ERP_REGISTERED';
+            ret.erpSlipNo = payload.erpSlipNo;
+          }
+          saveLocalPreview();
+          renderAll();
+          showCustomDialog('상태가 로컬에 업데이트되었습니다. (가상 테스트)', '완료');
+        }, 300);
       }
     }
 
