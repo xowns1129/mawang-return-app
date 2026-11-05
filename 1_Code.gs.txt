@@ -1,0 +1,891 @@
+/**
+ * ============================================================================
+ * [마왕족발 / 콜라겐랩] 구글 스프레드시트 기반 스마트 반품 관제 시스템 v3.0 (Code.gs)
+ * - 전용 로그인 화면 (아이디/사번 + 비밀번호/PIN 인증) 탑재
+ * - 브라우저 기본 alert 제거 (script.googleusercontent.com 팝업 완전 차단)
+ * - LockService 동시성 보호로 스프레드시트 서비스 충돌 오류 원천 차단
+ * ============================================================================
+ */
+
+const SPREADSHEET_ID = '1tqxBGTrJeqNf4LR5W2j0n7fciR1_dm3rqzwPLHvGq5g';
+
+const SHEET_NAMES = {
+  RETURNS: '반품내역',
+  REASONS: '반품사유설정',
+  USERS: '사용자계정관리',
+  STORES: '가맹점목록',
+  ITEMS: '품목목록',
+  NOTIFICATIONS: '알림내역'
+};
+
+const PHOTO_FOLDER_NAME = '마왕족발_반품현장사진_보관함';
+
+/**
+ * 안전하게 대상 스프레드시트를 가져오는 헬퍼 함수
+ */
+function getTargetSpreadsheet() {
+  try {
+    const active = SpreadsheetApp.getActiveSpreadsheet();
+    if (active) return active;
+  } catch (e) {}
+  return SpreadsheetApp.openById(SPREADSHEET_ID);
+}
+
+/**
+ * 웹앱 접속 시 화면(Index.html)만 즉시 빠르게 반환 (doGet 내부에서 시트 쓰기 작업을 하지 않아 충돌 0%)
+ */
+
+/**
+ * [외부 웹사이트 연동용 API 엔드포인트]
+ * 구글 배너 없는 전용 웹페이지(GitHub Pages 등)에서 호출 시 데이터를 처리하고 JSON으로 반환합니다.
+ */
+function doPost(e) {
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const request = JSON.parse(raw);
+    const action = request.action;
+    let result = null;
+
+    if (action === 'getAppData') {
+      result = apiGetAppData();
+    } else if (action === 'createReturn') {
+      result = apiCreateReturn(request.payload);
+    } else if (action === 'updateReturnStatus') {
+      result = apiUpdateReturnStatus(request.payload);
+    } else if (action === 'saveUsers') {
+      result = apiSaveUsers(request.payload);
+    } else if (action === 'bulkUpsertItems') {
+      result = apiBulkUpsertItems(request.payload);
+    } else if (action === 'deleteItem') {
+      result = apiDeleteItem(request.payload);
+    } else if (action === 'saveReasons') {
+      result = apiSaveReasons(request.payload);
+    } else {
+      result = { error: 'Unknown action: ' + action };
+    }
+
+    return ContentService.createTextOutput(JSON.stringify(result))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ error: err.message, stack: err.stack }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet(e) {
+  const template = HtmlService.createTemplateFromFile('Index');
+  return template.evaluate()
+    .setTitle('마왕족발 스마트 반품 관제 시스템')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function setupInitialDatabase() {
+  return ensureSheetsInitialized();
+}
+
+/**
+ * LockService로 보호하여 동시에 여러 번 호출되어도 절대 충돌하지 않는 시트 초기화 함수
+ */
+function ensureSheetsInitialized() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = getTargetSpreadsheet();
+
+    // 1. 반품내역 시트
+    let retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
+    if (!retSheet) {
+      retSheet = ss.insertSheet(SHEET_NAMES.RETURNS);
+      const headers = [
+        '접수번호', '접수일시', '진행상태', '관할센터', '거래처코드', '가맹점명',
+        '반품사유', '가맹팀등록메모', '품목요약', '요청수량합계', '실회수수량합계',
+        '수량차이여부', '센터회수코멘트', '반품공급가액(VAT별도)', '[물류담]납품수량칸', '[물류담]반품수량칸',
+        '가맹팀등록자', '센터승인일시', '회수예정일', '센터승인메모', '회수완료일시', '회수처리자',
+        'ERP등록일시', 'ERP전표비고', '첨부사진수', '첨부사진링크(구글드라이브)', '상세데이터JSON'
+      ];
+      retSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      styleHeaderRow(retSheet, headers.length, '#0f172a');
+      retSheet.setFrozenRows(1);
+
+      const sampleItems = getInitialSampleReturns();
+      sampleItems.forEach(item => appendOrUpdateReturnRow(retSheet, item));
+    }
+
+    // 2. 사용자계정관리 시트
+    let userSheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    if (!userSheet) {
+      userSheet = ss.insertSheet(SHEET_NAMES.USERS);
+      const headers = [
+        '아이디(사번)', '비밀번호(PIN)', '성명(직급)', '소속부서', '관할센터',
+        '반품등록권한(Y/N)', '센터승인권한(Y/N)', '회수완료권한(Y/N)', 'ERP전표권한(Y/N)', '관리자설정권한(Y/N)', '사용여부(Y/N)'
+      ];
+      userSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      styleHeaderRow(userSheet, headers.length, '#0f172a');
+      userSheet.setFrozenRows(1);
+
+      const defaultUsers = [
+        ['admin', '1234', '본사 통합관리자', '본사 물류/ERP총괄', '전체센터', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y'],
+        ['sv-kim', '1234', '김태형 팀장', '본사 가맹관리팀', '전체센터', 'Y', 'N', 'N', 'N', 'N', 'Y'],
+        ['sv-lee', '1234', '이수진 대리', '본사 가맹관리팀', '전체센터', 'Y', 'N', 'N', 'N', 'N', 'Y'],
+        ['sv-park', '1234', '박준혁 과장', '본사 가맹관리팀', '전체센터', 'Y', 'N', 'N', 'N', 'N', 'Y'],
+        ['center-pt', '1234', '평택센터 담당자', '평택물류센터', '평택센터', 'N', 'Y', 'Y', 'Y', 'N', 'Y'],
+        ['center-yc', '1234', '영천센터 담당자', '영천물류센터', '영천센터', 'N', 'Y', 'Y', 'Y', 'N', 'Y'],
+        ['center-jj', '1234', '전주센터 담당자', '전주물류센터', '전주센터', 'N', 'Y', 'Y', 'Y', 'N', 'Y'],
+        ['center-pc', '1234', '포천센터 담당자', '포천물류센터', '포천센터', 'N', 'Y', 'Y', 'Y', 'N', 'Y'],
+        ['center-jju', '1234', '제주센터 담당자', '제주물류센터', '제주센터', 'N', 'Y', 'Y', 'Y', 'N', 'Y']
+      ];
+      userSheet.getRange(2, 1, defaultUsers.length, 11).setValues(defaultUsers);
+    }
+
+    // 3. 반품사유설정 시트
+    let reasonSheet = ss.getSheetByName(SHEET_NAMES.REASONS);
+    if (!reasonSheet) {
+      reasonSheet = ss.insertSheet(SHEET_NAMES.REASONS);
+      const headers = ['사유ID', '순번', '사유명(앱/웹표시)', '상세설명', '사용여부(Y/N)'];
+      reasonSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      styleHeaderRow(reasonSheet, headers.length, '#991b1b');
+      reasonSheet.setFrozenRows(1);
+
+      const defaultReasons = [
+        ['reason-1', 1, '1. 콜라겐 불량', '족발/보쌈 콜라겐 부위 상태 불량 또는 탄력 저하', 'Y'],
+        ['reason-2', 2, '2. 형태 불량 / 파손', '모양 불량, 포장 터짐, 용기 파손, 멍 자국 등', 'Y'],
+        ['reason-3', 3, '3. 진공 풀림', '원육 또는 소스류 유통 중 진공 포장 풀림/불량', 'Y'],
+        ['reason-4', 4, '4. 비계 / 지방 과다', '원육 내 비계 또는 지방 비율 기준치 초과', 'Y'],
+        ['reason-5', 5, '5. 변질 / 이취 / 과숙성', '냄새(이취), 변질, 과숙성, 곰팡이, 소비기한 임박 등', 'Y'],
+        ['reason-6', 6, '6. 오발주 / 배송오류', '가맹점 오발주, 센터 오출고, 규격/사이즈 착오', 'Y'],
+        ['reason-7', 7, '7. 기타 품질불량 / 회수', '중량 미달, 핏물 과다 등 기타 사유', 'Y']
+      ];
+      reasonSheet.getRange(2, 1, defaultReasons.length, 5).setValues(defaultReasons);
+    }
+
+    // 4. 가맹점목록 시트
+    let storeSheet = ss.getSheetByName(SHEET_NAMES.STORES);
+    if (!storeSheet) {
+      storeSheet = ss.insertSheet(SHEET_NAMES.STORES);
+      const headers = ['거래처코드', '가맹점명', '관할센터'];
+      storeSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      styleHeaderRow(storeSheet, headers.length, '#1e293b');
+      storeSheet.setFrozenRows(1);
+
+      const masterStores = [["312234706", "*(주)현대그린푸드", "포천센터"], ["82250876", "*본대가", "영천센터"], ["82250826", "*새희망푸드뱅크", "평택센터"], ["822508080", "*콜라겐랩", "영천센터"], ["2375257", "*해울푸드", "포천센터"], ["6824756", "강원고성점", "포천센터"], ["4828268", "강원양구점", "포천센터"], ["4325959", "강원홍천점", "포천센터"], ["8617466", "경기동두천점", "포천센터"], ["8851963", "경기여주점", "포천센터"], ["9419221", "경남거창점", "영천센터"], ["8543593", "경남사천점", "영천센터"], ["6490968", "경남통영점", "영천센터"], ["3833710", "경북군위점", "영천센터"], ["4358222", "경북김천점", "영천센터"], ["6555892", "경북도청신도시점", "영천센터"], ["6742020", "경북봉화점", "영천센터"], ["8184949", "경산영남대점", "영천센터"], ["46311898", "경산하양점", "영천센터"], ["7468276", "경주황성점", "영천센터"], ["9724732", "고양화정점", "포천센터"], ["66983514", "고척스카이돔", "포천센터"], ["7510990", "공항신도시점", "평택센터"], ["8843737", "광명사거리역점", "포천센터"], ["8978738", "광명아브뉴프랑점", "포천센터"], ["6824808", "광주봉선점", "전주센터"], ["3759293", "광주상무점", "전주센터"], ["9599250", "광주수완점", "전주센터"], ["5130321", "광주운암점", "전주센터"], ["5220969", "광주전대상대점", "전주센터"], ["9749295", "광주첨단점", "전주센터"], ["7671192", "광주태전점", "포천센터"], ["6528472", "광주풍암점", "전주센터"], ["6525892", "광주효천점", "전주센터"], ["5515587", "구리돌다리점", "포천센터"], ["4618318", "구미상모사곡점", "영천센터"], ["4650700", "구미송정형곡점", "영천센터"], ["4224417", "구월동점", "평택센터"], ["4659929", "군산수송점", "전주센터"], ["9844473", "김포고촌점", "포천센터"], ["9985829", "김포구래점", "포천센터"], ["3258989", "김해장유점", "영천센터"], ["3438286", "김해진영점", "영천센터"], ["9315989", "노원상계점", "포천센터"], ["6555891", "대구감삼역점", "영천센터"], ["6929292", "대구남산점", "영천센터"], ["7535892", "대구수성점", "영천센터"], ["6119353", "대구옥포점", "영천센터"], ["6389292", "대구월성점", "영천센터"], ["9640771", "대구율하점", "영천센터"], ["6112111", "대구현풍점", "영천센터"], ["822508087", "대전대동점", "전주센터"], ["822508086", "대전둔산점", "전주센터"], ["5675355", "대치점", "포천센터"], ["82250807", "독산점", "포천센터"], ["3789294", "동탄역점", "평택센터"], ["26489992", "등촌역점", "포천센터"], ["2218899", "마산경남대점", "영천센터"], ["2325112", "마산합성점", "영천센터"], ["2832266", "목포하당점", "전주센터"], ["5529277", "문경점", "영천센터"], ["3562000", "밀양점", "영천센터"], ["4322005", "배곧신도시점", "평택센터"], ["9325892", "보령동대점", "전주센터"], ["5044417", "부개점", "평택센터"], ["8969966", "부산개금점", "영천센터"], ["2053309", "부산괴정점", "영천센터"], ["2571557", "부산대신점", "영천센터"], ["6221860", "부산대연점", "영천센터"], ["2039990", "부산명지점", "영천센터"], ["5011007", "부산사직점", "영천센터"], ["7538400", "부산연산점", "영천센터"], ["7465892", "부산장산점", "영천센터"], ["7280858", "부산정관점", "영천센터"], ["4650044", "부산초량점", "영천센터"], ["3658808", "부산화명점", "영천센터"], ["3264417", "부천본점", "포천센터"], ["3449565", "부천옥길점", "포천센터"], ["6824417", "부천원종점", "포천센터"], ["4348810", "사가정점", "포천센터"], ["5446665", "삼성점", "포천센터"], ["8747776", "샤로수점", "포천센터"], ["6819297", "서산예천점", "평택센터"], ["9577292", "서울석관점", "포천센터"], ["7331880", "성남금광점", "포천센터"], ["7579654", "성남모란점", "포천센터"], ["6375949", "속초조양점", "포천센터"], ["3059654", "수원시청인계점", "포천센터"], ["3051150", "수원조원점", "평택센터"], ["2949904", "수원호매실점", "평택센터"], ["2659595", "수지점", "포천센터"], ["4110418", "시흥목감점", "포천센터"], ["3122347", "시흥은계점", "포천센터"], ["4976226", "시흥정왕점", "평택센터"], ["8170333", "신길대방점", "포천센터"], ["26049004", "신정점", "포천센터"], ["5348292", "아산모종점", "평택센터"], ["8585892", "안동옥동점", "영천센터"], ["8238789", "안동용상점", "영천센터"], ["4058233", "안산고잔점", "평택센터"], ["4085892", "안산본오점", "평택센터"], ["4119845", "안산선부점", "평택센터"], ["6554569", "안성공도점", "평택센터"], ["6771020", "안성한경대점", "평택센터"], ["4225892", "안양평촌점", "평택센터"], ["3675641", "양산물금점", "영천센터"], ["8575511", "양주옥정점", "포천센터"], ["7469282", "영종을왕점", "평택센터"], ["6385892", "영주가흥점", "영천센터"], ["2031604", "영통점", "포천센터"], ["3775453", "오산원동점", "평택센터"], ["312234709", "왕십리역점", "포천센터"], ["2845892", "용인동백점", "포천센터"], ["312234740", "울산달동점", "영천센터"], ["2985445", "울산매곡점", "영천센터"], ["2771774", "울산무거점", "영천센터"], ["2640663", "울산언양점", "영천센터"], ["2129297", "울산유곡점", "영천센터"], ["91988984", "울산일산점", "영천센터"], ["6550201", "원곡점", "평택센터"], ["7319933", "원주기업도시점", "포천센터"], ["7342200", "원주단계점", "포천센터"], ["7060599", "원효점", "포천센터"], ["20433255", "위례신도시점", "포천센터"], ["7508812", "음성성본점", "평택센터"], ["4270316", "의왕오전점", "평택센터"], ["6358906", "이천창전점", "포천센터"], ["6331124", "이천하이닉스점", "포천센터"], ["4737773", "인동진평점", "영천센터"], ["5639282", "인천검단점", "포천센터"], ["5645892", "인천당하점", "포천센터"], ["5512292", "인천동양점", "포천센터"], ["4724959", "인천만수점", "포천센터"], ["8361005", "인천백령도점", "평택센터"], ["5159245", "인천백운역점", "포천센터"], ["5788866", "인천석남점", "포천센터"], ["8184417", "인천연수점", "평택센터"], ["8885892", "인천용현점", "평택센터"], ["7235833", "일광신도시점", "영천센터"], ["9616592", "일산대화원마운트점", "포천센터"], ["13291109", "일품집(중구점)", "영천센터"], ["33945960", "장안점", "포천센터"], ["8350999", "전남고흥점", "전주센터"], ["2842260", "전남무안남악점", "전주센터"], ["3518592", "전남영광점", "전주센터"], ["5425555", "전남진도점", "전주센터"], ["9275592", "전남화순점", "전주센터"], ["5610914", "전북고창점", "전주센터"], ["5831984", "전북부안점", "전주센터"], ["2770991", "전주덕진점", "전주센터"], ["2445825", "전주인후점", "전주센터"], ["2477878", "전주혁신도시점", "전주센터"], ["2371101", "전주효자점", "전주센터"], ["5385285", "정읍점", "전주센터"], ["7185892", "정자본점", "포천센터"], ["7820959", "제주성산점", "제주센터"], ["7599233", "제주시청점", "제주센터"], ["7229234", "제주아라점", "제주센터"], ["6480812", "제천하소점", "영천센터"], ["7613846", "진주경상대점", "영천센터"], ["5529300", "진해용원점", "영천센터"], ["2875550", "창원중앙점", "영천센터"], ["3359292", "처인구청점", "포천센터"], ["5691550", "천안두정점", "평택센터"], ["5555892", "천안불당점", "평택센터"], ["9045050", "천안신부점", "평택센터"], ["4774417", "천호점", "포천센터"], ["4587797", "철원동송점", "포천센터"], ["5610277", "청라점", "포천센터"], ["822508082", "청주내덕점", "전주센터"], ["822508084", "청주오송점", "전주센터"], ["822508085", "청주용암점", "전주센터"], ["822508083", "청주하복대점", "전주센터"], ["2535892", "춘천우두점", "포천센터"], ["2555892", "춘천퇴계점", "포천센터"], ["2545892", "춘천후평점", "포천센터"], ["8418288", "충남계룡점", "평택센터"], ["3535892", "충남당진점", "평택센터"], ["5410982", "충남탕정점", "평택센터"], ["9762989", "칠곡석적점", "영천센터"], ["6751532", "태안점", "평택센터"], ["9479949", "파주금릉역점", "포천센터"], ["9539258", "파주문산점", "포천센터"], ["9448804", "파주운정1호점", "포천센터"], ["7045892", "판교역점", "포천센터"], ["6179016", "평택고덕브리티시점", "평택센터"], ["6526363", "평택세교점", "평택센터"], ["6575892", "평택소사벌점", "평택센터"], ["6641223", "평택송탄점", "평택센터"], ["6829184", "평택안중점", "평택센터"], ["42104365", "포천신읍점", "포천센터"], ["5329289", "포천일동점", "포천센터"], ["2323888", "포항양덕점", "영천센터"], ["2318555", "포항영일대점", "영천센터"], ["2610151", "포항초곡점", "영천센터"], ["9748292", "하계점", "포천센터"], ["4719294", "하남감일점", "포천센터"], ["7925892", "하남미사점", "포천센터"], ["3327792", "홍대점", "포천센터"], ["26948980", "화곡역점", "포천센터"], ["80155892", "화성반송점", "평택센터"], ["312234717", "화성봉담점", "평택센터"], ["81413644", "화성향남점", "평택센터"], ["5457024", "효성점", "포천센터"]];
+      if (masterStores.length > 0) {
+        storeSheet.getRange(2, 1, masterStores.length, 3).setValues(masterStores);
+      }
+    }
+
+    // 5. 품목목록 시트
+    let itemSheet = ss.getSheetByName(SHEET_NAMES.ITEMS);
+    if (!itemSheet) {
+      itemSheet = ss.insertSheet(SHEET_NAMES.ITEMS);
+      const headers = ['품목코드', '품명', '규격', '단위', '공급단가(VAT별도)', '중량(kg)입력품목여부(Y/N)'];
+      itemSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      styleHeaderRow(itemSheet, headers.length, '#1e293b');
+      itemSheet.setFrozenRows(1);
+
+      const masterItems = [["50", "순한맛소스", "3KG*4EA", "BOX", 117150, "N"], ["108", "쟁반막국수", "2kg(200g*10ea)", "EA", 4950, "N"], ["132", "납작당면(14kg)", "BOX/14KG", "BOX", 48400, "N"], ["104", "갈릭라이스(볶음밥)", "3KG*4EA", "BOX", 50072, "N"], ["2", "F족발", "BOX/16EA", "BOX", 12487, "Y"], ["69", "보쌈무김치(인)", "4KG*2EA", "BOX", 33500, "N"], ["68", "궁채절임", "10kg/BOX", "BOX", 37000, "N"], ["66", "유자무쌈", "2.8KG*4EA", "BOX", 25850, "N"], ["63", "박다데기", "EA/2KG", "EA", 19250, "N"], ["25", "D보쌈", "BOX/30EA", "BOX", 19869, "Y"], ["1", "B족발", "BOX/16EA", "BOX", 12157, "Y"], ["51", "매운맛소스", "3KG*4EA", "BOX", 86350, "N"], ["53", "비빔국수소스", "2KG*6EA", "BOX", 100100, "N"], ["111", "김치전", "PACK/10EA", "PACK", 13985, "N"], ["112", "감자전", "PACK/10EA", "PACK", 14100, "N"], ["105", "박육수(20ea)", "450g*20ea", "BOX", 12240, "N"], ["27", "무뼈족", "BOX/20EA", "BOX", 16830, "Y"], ["130", "마왕쌈장", "14KG", "EA", 28600, "N"], ["52", "겨자소스", "2KG*1EA", "PACK", 14080, "N"], ["56", "갈릭소스", "2KG*1EA", "PACK", 9790, "N"], ["54", "마왕국수소스(간장소스)", "2KG*1EA", "PACK", 12430, "N"], ["70", "보쌈무김치(자)", "4KG*2EA", "BOX", 33500, "N"], ["206", "마왕비닐봉투J", "BOX/500EA", "BOX", 38698, "N"], ["26", "미니족", "BOX/12EA", "BOX", 80982, "Y"], ["216", "포장용기(5찬)", "BOX/480EA", "BOX", 75889, "N"], ["214", "포장용기(소)", "BOX/480EA", "BOX", 54516, "N"], ["92", "오이냉국", "BOX/60EA", "BOX", 18678, "N"], ["134", "양파후레이크", "500g", "통", 5390, "N"], ["122", "정육(찜닭용)", "500g*10ea", "BOX", 48750, "N"], ["220", "일회용숟가락J", "BOX/500EA", "BOX", 13750, "N"], ["213", "포장용기(리뷰용)", "BOX/640EA", "BOX", 72105, "N"], ["262", "마쉐프덮밥용기뚜껑", "50ea/1줄", "1set(용기+", 5428, "N"], ["261", "마쉐프덮밥용기", "50ea/1줄", "1set(용기+", 6672, "N"], ["260", "마쉐프덮밥용기(세트)", "50ea/1줄", "1set(용기+", 8900, "N"], ["116", "파인애플 샤베트", "EA", "EA", 3520, "N"], ["126", "콘립", "1kg*1ea", "EA", 4150, "N"], ["215", "포장용기(중,대)", "BOX/400EA", "BOX", 71973, "N"], ["101", "쭈마왕", "300G*12EA", "BOX", 84931, "N"], ["121", "마왕떡(찜닭용)", "2kg*1봉", "PACK", 5797, "N"], ["67", "열무김치", "5KG", "BOX", 24000, "N"], ["222", "일회용젓가락J", "BOX/2000EA", "BOX", 43120, "N"], ["96", "간장소스(찜닭용)2KG", "2KG*4ea", "BOX", 64020, "N"], ["80", "핫블랙소스", "40G*60EA", "BOX", 24000, "N"], ["57", "향미유(화유)", "EA/500ml", "EA", 8690, "N"], ["55", "고추장양념(불족소스,껍데기)", "2KG*6EA", "BOX", 74250, "N"], ["211", "실링기필름(수동이지)J", "BOX/4EA", "BOX", 99660, "N"], ["131", "내고향소면", "BOX/4EA", "BOX", 38500, "N"], ["79", "핫마요소스", "40G*60EA", "BOX", 24000, "N"], ["110", "술국", "315g*10ea", "BOX", 44000, "N"], ["208", "실링기필름(반자동이지)J", "BOX/2EA", "BOX", 104940, "N"], ["204", "야채지퍼팩(지퍼팩)", "50팩*40EA", "BOX", 94160, "N"], ["95", "청양매운족발소스", "2kg", "팩", 10340, "N"], ["41", "D보쌈(R)", "kg", "kg", 19569, "Y"], ["133", "마늘후레이크", "500g", "통", 8140, "N"], ["35", "F족발(R)", "kg", "kg", 12157, "Y"], ["120", "마왕떡볶이", "250G*10EA", "BOX", 25050, "N"], ["1023", "쭈마왕270", "270G*10EA", "BOX", 66700, "N"], ["201", "리뷰스티커", "(장*12ea)*50장", "SET", 16500, "N"], ["123", "마쉐프칡냉면", "2kg/봉", "ea", 5280, "N"], ["34", "B족발(R)", "kg", "kg", 12157, "Y"], ["3", "J족발", "BOX/16EA", "BOX", 12157, "Y"], ["236", "니트릴장갑(L)", "1PACK/100매", "PACK", 13200, "N"], ["98", "고추장소스(찜닭용)2KG", "2KG*4EA", "BOX", 64020, "N"], ["207", "마왕비닐봉투(한그릇용/소)", "BOX/1000EA", "BOX", 40007, "N"], ["64", "술국양념다데기", "400G", "EA", 4721, "N"], ["235", "니트릴장갑(M)", "1PACK/100매", "PACK", 13200, "N"], ["224", "마왕물티슈J", "BOX/1000EA", "BOX", 40865, "N"], ["100", "카레소스(찜닭용)2KG", "2KG*1EA", "PACK", 21505, "N"], ["150", "펄솔트", "500g*1ea", "EA", 3500, "N"], ["219", "국통J", "BOX/1000EA", "BOX", 84572, "N"], ["254", "타원찜용기/소(찜닭용)", "BOX/100EA", "BOX", 23650, "N"], ["255", "타원찜용기뚜껑/소(찜닭용)", "BOX/100EA", "BOX", 19250, "N"], ["253", "타원찜용기뚜껑세트/소(찜닭용)", "BOX/100EA", "BOX", 51150, "N"], ["227", "냅킨J", "BOX/5000EA", "BOX", 26125, "N"], ["536", "B웍 28", "EA", "EA", 17600, "N"], ["501", "전 유산지", "100장", "SET", 7370, "N"], ["450", "엠블럼자석쿠폰", "BOX/3000EA", "BOX", 116600, "N"], ["263", "마쉐프냉면용기", "50ea/1줄", "1set(용기+", 15207, "N"], ["106", "껍데기", "EA/2KG", "EA", 13200, "N"], ["200", "스티커(전자렌지)", "(장*12EA)*50장", "SET", 16500, "N"], ["226", "종이컵E", "BOX/1000EA", "BOX", 18150, "N"], ["125", "마쉐프냉동닭", "2kg/ea", "ea", 10550, "N"], ["91", "김치겉절이양념", "1KG", "EA", 6720, "N"], ["256", "보쌈정식용기", "BOX/900EA", "BOX", 59466, "N"], ["82", "황태액상(전골용농축액)", "2kg", "EA", 11000, "N"], ["93", "마쉐프명태회무침", "1kg/봉", "ea", 19030, "N"], ["124", "마쉐프대창", "1.5kg/ea", "ea", 28050, "N"], ["257", "보쌈정식용기뚜껑", "BOX/900EA", "BOX", 55440, "N"], ["225", "소스컵(새우젓용기)70파이", "BOX/3000EA", "BOX", 74030, "N"], ["43", "무뼈족(R)", "BOX/4KG(20EA)", "kg", 16500, "Y"], ["451", "자석전단지", "BOX/5000EA", "BOX", 118250, "N"], ["217", "포장용기(반반)", "BOX/480EA", "BOX", 75152, "N"], ["209", "실링기필름(구형반자동이지)J", "BOX/2EA", "BOX", 104940, "N"], ["502", "X배너", "EA", "EA", 23950, "N"], ["535", "B웍 26", "EA", "EA", 15400, "N"], ["84", "황태채", "500g", "EA", 15800, "N"], ["303", "앞치마", "EA", "EA", 13200, "N"], ["318", "하계용유니폼(XXXL)", "EA", "EA", 16500, "N"], ["135", "마왕종물", "2KG*6EA", "BOX", 93500, "N"], ["237", "로고매트", "EA", "EA", 15500, "N"], ["1021", "실링기필름(수동이지/무인쇄)", "BOX/4EA", "BOX", 84700, "N"], ["264", "마쉐프도시락용기", "50ea/1줄", "1set(용기+", 13282, "N"], ["304", "모자", "EA", "EA", 33000, "N"], ["315", "하계용유니폼(XXL)", "EA", "EA", 16500, "N"], ["529", "스텐해체칼", "EA", "EA", 8800, "N"], ["1000000083", "빌리언마요(마일드)", "2kg", "ea", 16500, "N"], ["128", "마왕무뼈국물닭발", "750g*6ea", "BOX", 50820, "N"], ["203", "식품관리용 MRD스티커", "1롤/1,000매", "EA", 17600, "N"], ["42", "미니족(R)", "kg", "kg", 8998, "Y"], ["289", "도시락용기", "BOX/200ea", "BOX", 53130, "N"], ["455", "64절전단(뒤집어)", "BOX/32000EA", "BOX", 115214, "N"], ["312", "하계용유니폼(XL)", "EA", "EA", 16500, "N"], ["33", "족발(급식)", "kg", "kg", 18700, "Y"], ["127", "마왕통뼈국물닭발", "850g*6ea", "BOX", 49500, "N"], ["233", "수동실링기", "EA", "EA", 330000, "N"], ["525", "스프링집게", "EA", "EA", 6600, "N"], ["543", "후라이팬 34호", "EA", "EA", 15950, "N"], ["558", "도마(고기조리용)", "EA", "EA", 29150, "N"], ["309", "하계용유니폼(L)", "EA", "EA", 16500, "N"], ["544", "양배추통 12호", "EA", "EA", 28600, "N"]];
+      if (masterItems.length > 0) {
+        itemSheet.getRange(2, 1, masterItems.length, 6).setValues(masterItems);
+      }
+    }
+
+    // 6. 알림내역 시트
+    let notifSheet = ss.getSheetByName(SHEET_NAMES.NOTIFICATIONS);
+    if (!notifSheet) {
+      notifSheet = ss.insertSheet(SHEET_NAMES.NOTIFICATIONS);
+      const headers = ['알림ID', '발생일시', '알림유형', '접수번호', '관할센터', '가맹점명', '알림제목', '알림내용', '센터코멘트', '상세JSON'];
+      notifSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      styleHeaderRow(notifSheet, headers.length, '#334155');
+      notifSheet.setFrozenRows(1);
+
+      const initNotifs = getInitialSampleNotifications();
+      initNotifs.forEach(n => appendNotificationRow(notifSheet, n));
+    }
+
+    SpreadsheetApp.flush();
+    return { ok: true, spreadsheetUrl: ss.getUrl() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function styleHeaderRow(sheet, colCount, bgColor) {
+  const range = sheet.getRange(1, 1, 1, colCount);
+  range.setBackground(bgColor);
+  range.setFontColor('#ffffff');
+  range.setFontWeight('bold');
+  range.setHorizontalAlignment('center');
+}
+
+function apiGetAppData() {
+  const ss = getTargetSpreadsheet();
+  if (!ss.getSheetByName(SHEET_NAMES.RETURNS) || !ss.getSheetByName(SHEET_NAMES.USERS)) {
+    ensureSheetsInitialized();
+  }
+
+  // 1. 반품내역 읽기
+  const retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
+  const returns = [];
+  if (retSheet && retSheet.getLastRow() >= 2) {
+    const rows = retSheet.getRange(2, 1, retSheet.getLastRow() - 1, 27).getValues();
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const jsonStr = rows[i][26];
+      if (jsonStr) {
+        try { returns.push(JSON.parse(jsonStr)); } catch (e) {}
+      }
+    }
+  }
+
+  // 2. 사용자계정관리 읽기
+  const userSheet = ss.getSheetByName(SHEET_NAMES.USERS);
+  const users = [];
+  if (userSheet && userSheet.getLastRow() >= 2) {
+    const rows = userSheet.getRange(2, 1, userSheet.getLastRow() - 1, 11).getValues();
+    rows.forEach(r => {
+      if (!r[0] || !r[2]) return;
+      users.push({
+        id: String(r[0]).trim(),
+        pin: String(r[1] || '1234').trim(),
+        name: String(r[2]).trim(),
+        dept: String(r[3] || '').trim(),
+        center: String(r[4] || '전체센터').trim(),
+        canRegister: String(r[5] || 'N').toUpperCase() === 'Y',
+        canApprove: String(r[6] || 'N').toUpperCase() === 'Y',
+        canCollect: String(r[7] || 'N').toUpperCase() === 'Y',
+        canErp: String(r[8] || 'N').toUpperCase() === 'Y',
+        canAdmin: String(r[9] || 'N').toUpperCase() === 'Y',
+        active: String(r[10] || 'Y').toUpperCase() !== 'N'
+      });
+    });
+  }
+
+  // 3. 반품사유설정 읽기
+  const reasonSheet = ss.getSheetByName(SHEET_NAMES.REASONS);
+  const reasons = [];
+  if (reasonSheet && reasonSheet.getLastRow() >= 2) {
+    const rows = reasonSheet.getRange(2, 1, reasonSheet.getLastRow() - 1, 5).getValues();
+    rows.forEach((r, idx) => {
+      if (!r[2]) return;
+      reasons.push({
+        id: String(r[0] || ('reason-' + (idx + 1))),
+        order: Number(r[1] || (idx + 1)),
+        label: String(r[2]).trim(),
+        description: String(r[3] || '').trim(),
+        active: String(r[4] || 'Y').toUpperCase() !== 'N'
+      });
+    });
+  }
+
+  // 4. 가맹점 목록 읽기
+  const storeSheet = ss.getSheetByName(SHEET_NAMES.STORES);
+  const stores = [];
+  if (storeSheet && storeSheet.getLastRow() >= 2) {
+    const rows = storeSheet.getRange(2, 1, storeSheet.getLastRow() - 1, 3).getValues();
+    rows.forEach(r => {
+      if (!r[1]) return;
+      stores.push({
+        code: String(r[0] || '').trim(),
+        name: String(r[1]).trim(),
+        center: String(r[2] || '평택센터').trim()
+      });
+    });
+  }
+
+  // 5. 품목 목록 읽기
+  const itemSheet = ss.getSheetByName(SHEET_NAMES.ITEMS);
+  const items = [];
+  if (itemSheet && itemSheet.getLastRow() >= 2) {
+    const rows = itemSheet.getRange(2, 1, itemSheet.getLastRow() - 1, 6).getValues();
+    rows.forEach(r => {
+      if (!r[1]) return;
+      items.push({
+        code: String(r[0] || '').trim(),
+        name: String(r[1]).trim(),
+        spec: String(r[2] || '').trim(),
+        unit: String(r[3] || 'EA').trim(),
+        price: Number(r[4] || 0),
+        isWeightItem: String(r[5] || 'N').toUpperCase() === 'Y'
+      });
+    });
+  }
+
+  // 6. 알림내역 읽기
+  const notifSheet = ss.getSheetByName(SHEET_NAMES.NOTIFICATIONS);
+  const notifications = [];
+  if (notifSheet && notifSheet.getLastRow() >= 2) {
+    const lastRow = notifSheet.getLastRow();
+    const startRow = Math.max(2, lastRow - 59);
+    const rows = notifSheet.getRange(startRow, 1, lastRow - startRow + 1, 10).getValues();
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const jsonStr = rows[i][9];
+      if (jsonStr) {
+        try { notifications.push(JSON.parse(jsonStr)); } catch (e) {}
+      }
+    }
+  }
+
+  return {
+    returns: returns,
+    users: users,
+    reasons: reasons,
+    stores: stores,
+    items: items,
+    notifications: notifications,
+    spreadsheetUrl: ss.getUrl()
+  };
+}
+
+function savePhotosToGoogleDrive(returnId, storeName, base64Photos) {
+  if (!base64Photos || base64Photos.length === 0) return { driveLinks: [], displayPhotos: [] };
+
+  let folder = null;
+  try {
+    const folders = DriveApp.getFoldersByName(PHOTO_FOLDER_NAME);
+    if (folders.hasNext()) {
+      folder = folders.next();
+    } else {
+      folder = DriveApp.createFolder(PHOTO_FOLDER_NAME);
+    }
+  } catch (e) {
+    folder = null;
+  }
+
+  const driveLinks = [];
+  const displayPhotos = [];
+
+  base64Photos.slice(0, 10).forEach((dataUrl, idx) => {
+    if (!dataUrl || !dataUrl.startsWith('data:image')) {
+      displayPhotos.push(dataUrl);
+      return;
+    }
+    if (!folder) {
+      displayPhotos.push(dataUrl);
+      return;
+    }
+    try {
+      const parts = dataUrl.split(',');
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+      const byteCharacters = Utilities.base64Decode(parts[1]);
+      const fileName = `${returnId}_${storeName}_사진${idx + 1}.jpg`;
+      const blob = Utilities.newBlob(byteCharacters, mimeType, fileName);
+      const file = folder.createFile(blob);
+      try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (shareErr) {}
+      driveLinks.push(file.getUrl());
+      displayPhotos.push(dataUrl);
+    } catch (err) {
+      displayPhotos.push(dataUrl);
+    }
+  });
+
+  return { driveLinks: driveLinks, displayPhotos: displayPhotos };
+}
+
+function apiCreateReturn(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = getTargetSpreadsheet();
+    const retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
+    const notifSheet = ss.getSheetByName(SHEET_NAMES.NOTIFICATIONS);
+
+    const nowIso = new Date().toISOString();
+    const datePart = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
+    const seq = String(retSheet.getLastRow()).padStart(3, '0');
+    const returnId = `RT-${datePart}-${seq}`;
+
+    const photoResult = savePhotosToGoogleDrive(returnId, payload.storeName, payload.photos || []);
+
+    const newReturn = {
+      id: returnId,
+      createdAt: nowIso,
+      storeCode: payload.storeCode || '-',
+      storeName: payload.storeName,
+      center: payload.center,
+      requesterId: payload.requesterId,
+      requesterName: payload.requesterName,
+      requesterRole: payload.requesterRole,
+      reasonId: payload.reasonId,
+      reasonLabel: payload.reasonLabel,
+      requesterMemo: payload.requesterMemo || '',
+      items: payload.items || [],
+      photos: photoResult.displayPhotos,
+      drivePhotoLinks: photoResult.driveLinks,
+      status: 'PENDING'
+    };
+
+    appendOrUpdateReturnRow(retSheet, newReturn);
+
+    const itemSummary = newReturn.items.map(i => `${i.itemName} ${i.requestedQty}${i.unit}`).join(', ');
+    const newNotif = {
+      id: 'notif-' + Date.now(),
+      createdAt: nowIso,
+      type: 'RETURN_REGISTERED',
+      returnId: newReturn.id,
+      storeName: newReturn.storeName,
+      center: newReturn.center,
+      title: `🔔 [반품 접수 완료] ${newReturn.storeName} (${newReturn.center})`,
+      message: `${newReturn.requesterName}님이 [${itemSummary}] 반품을 등록했습니다. 사유: ${newReturn.reasonLabel} (사진 ${newReturn.photos.length}장)`,
+      comment: newReturn.requesterMemo || '',
+      readBy: []
+    };
+    appendNotificationRow(notifSheet, newNotif);
+    SpreadsheetApp.flush();
+
+    return apiGetAppData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiUpdateReturnStatus(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = getTargetSpreadsheet();
+    const retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
+    const notifSheet = ss.getSheetByName(SHEET_NAMES.NOTIFICATIONS);
+
+    const lastRow = retSheet.getLastRow();
+    if (lastRow < 2) throw new Error('반품 내역이 없습니다.');
+
+    const idCol = retSheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    let targetRowIdx = -1;
+    for (let i = 0; i < idCol.length; i++) {
+      if (String(idCol[i][0]) === String(payload.id)) {
+        targetRowIdx = i + 2;
+        break;
+      }
+    }
+
+    if (targetRowIdx === -1) throw new Error('해당 접수번호를 찾을 수 없습니다.');
+
+    const existingJson = retSheet.getRange(targetRowIdx, 27).getValue();
+    const retObj = JSON.parse(existingJson);
+    const nowIso = new Date().toISOString();
+    let notif = null;
+
+    if (payload.action === 'APPROVE') {
+      retObj.status = 'APPROVED';
+      retObj.approvedAt = nowIso;
+      retObj.approvedBy = payload.actorName;
+      retObj.approvalScheduledDate = payload.scheduledDate;
+      retObj.approvalNote = payload.approvalNote || '';
+
+      notif = {
+        id: 'notif-' + Date.now(),
+        createdAt: nowIso,
+        type: 'RETURN_APPROVED',
+        returnId: retObj.id,
+        storeName: retObj.storeName,
+        center: retObj.center,
+        title: `✅ [센터 반품승인] ${retObj.storeName}`,
+        message: `${retObj.center}(${payload.actorName})에서 반품을 승인했습니다. (회수예정일: ${payload.scheduledDate})`,
+        comment: retObj.approvalNote,
+        readBy: []
+      };
+    } else if (payload.action === 'COLLECT') {
+      retObj.status = 'COLLECTED';
+      if (!retObj.approvedAt) {
+        retObj.approvedAt = nowIso;
+        retObj.approvedBy = payload.actorName;
+      }
+      retObj.collectedAt = nowIso;
+      retObj.collectedBy = payload.actorName;
+      retObj.items = payload.updatedItems || retObj.items;
+      retObj.hasDiscrepancy = Boolean(payload.hasDiscrepancy);
+      retObj.collectionComment = payload.collectionComment || '';
+
+      const diffBadge = retObj.hasDiscrepancy ? '⚠️ 등록수량과 실회수 차이있음' : '✅ 100% 일치 회수';
+      notif = {
+        id: 'notif-' + Date.now(),
+        createdAt: nowIso,
+        type: 'RETURN_COLLECTED',
+        returnId: retObj.id,
+        storeName: retObj.storeName,
+        center: retObj.center,
+        title: `🚚 [회수완료 알림] ${retObj.storeName} (${diffBadge})`,
+        message: `${retObj.center}(${payload.actorName})에서 회수 완료를 눌렀습니다. 등록자(${retObj.requesterName})님께 회수 결과를 알려드립니다.`,
+        comment: retObj.collectionComment,
+        readBy: []
+      };
+    } else if (payload.action === 'ERP') {
+      retObj.status = 'ERP_REGISTERED';
+      retObj.erpRegisteredAt = nowIso;
+      retObj.erpRegisteredBy = payload.actorName;
+      retObj.erpSlipNo = payload.erpSlipNo || '물류담 반품전표 입력완료';
+
+      notif = {
+        id: 'notif-' + Date.now(),
+        createdAt: nowIso,
+        type: 'ERP_COMPLETED',
+        returnId: retObj.id,
+        storeName: retObj.storeName,
+        center: retObj.center,
+        title: `📊 [ERP 전표반영 완료] ${retObj.storeName}`,
+        message: `물류담 ERP에 반품 전표 등록이 마감되었습니다. (${retObj.erpSlipNo})`,
+        comment: '',
+        readBy: []
+      };
+    } else if (payload.action === 'REJECT') {
+      retObj.status = 'REJECTED';
+      retObj.rejectedAt = nowIso;
+      retObj.rejectedBy = payload.actorName;
+      retObj.rejectionReason = payload.rejectionReason || '';
+
+      notif = {
+        id: 'notif-' + Date.now(),
+        createdAt: nowIso,
+        type: 'RETURN_REJECTED',
+        returnId: retObj.id,
+        storeName: retObj.storeName,
+        center: retObj.center,
+        title: `⛔ [반품 반려 알림] ${retObj.storeName}`,
+        message: `${retObj.center}에서 반품 요청을 반려했습니다.`,
+        comment: retObj.rejectionReason,
+        readBy: []
+      };
+    }
+
+    appendOrUpdateReturnRow(retSheet, retObj, targetRowIdx);
+    if (notif) {
+      appendNotificationRow(notifSheet, notif);
+    }
+    SpreadsheetApp.flush();
+
+    return apiGetAppData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiSaveUsers(usersList) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getTargetSpreadsheet();
+    let userSheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    if (!userSheet) {
+      ensureSheetsInitialized();
+      userSheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    }
+    if (userSheet.getLastRow() >= 2) {
+      userSheet.getRange(2, 1, userSheet.getLastRow() - 1, 11).clearContent();
+    }
+    const rows = usersList.map(u => [
+      String(u.id || '').trim(),
+      String(u.pin || '1234').trim(),
+      String(u.name || '').trim(),
+      String(u.dept || '').trim(),
+      String(u.center || '전체센터').trim(),
+      u.canRegister ? 'Y' : 'N',
+      u.canApprove ? 'Y' : 'N',
+      u.canCollect ? 'Y' : 'N',
+      u.canErp ? 'Y' : 'N',
+      u.canAdmin ? 'Y' : 'N',
+      u.active !== false ? 'Y' : 'N'
+    ]);
+    if (rows.length > 0) {
+      userSheet.getRange(2, 1, rows.length, 11).setValues(rows);
+    }
+    SpreadsheetApp.flush();
+    return apiGetAppData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiBulkUpsertItems(newItemsList) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getTargetSpreadsheet();
+    const itemSheet = ss.getSheetByName(SHEET_NAMES.ITEMS);
+    const existingMap = new Map();
+
+    if (itemSheet.getLastRow() >= 2) {
+      const rows = itemSheet.getRange(2, 1, itemSheet.getLastRow() - 1, 6).getValues();
+      rows.forEach(r => {
+        const code = String(r[0] || '').trim();
+        if (code) {
+          existingMap.set(code, {
+            code: code,
+            name: String(r[1] || '').trim(),
+            spec: String(r[2] || '').trim(),
+            unit: String(r[3] || 'EA').trim(),
+            price: Number(r[4] || 0),
+            isWeightItem: String(r[5] || 'N').toUpperCase() === 'Y'
+          });
+        }
+      });
+    }
+
+    (newItemsList || []).forEach(it => {
+      const code = String(it.code || '').trim();
+      const name = String(it.name || '').trim();
+      if (!code || !name) return;
+      const isWeight = Boolean(it.isWeightItem) || name.indexOf('(R)') !== -1 || String(it.unit || '').toLowerCase() === 'kg';
+      existingMap.set(code, {
+        code: code,
+        name: name,
+        spec: String(it.spec || (isWeight ? '중량(kg)' : '단품')).trim(),
+        unit: String(it.unit || (isWeight ? 'kg' : 'EA')).trim(),
+        price: Number(it.price || 0),
+        isWeightItem: isWeight
+      });
+    });
+
+    const finalRows = Array.from(existingMap.values()).map(it => [
+      it.code,
+      it.name,
+      it.spec,
+      it.unit,
+      it.price,
+      it.isWeightItem ? 'Y' : 'N'
+    ]);
+
+    if (itemSheet.getLastRow() >= 2) {
+      itemSheet.getRange(2, 1, itemSheet.getLastRow() - 1, 6).clearContent();
+    }
+    if (finalRows.length > 0) {
+      itemSheet.getRange(2, 1, finalRows.length, 6).setValues(finalRows);
+    }
+    SpreadsheetApp.flush();
+
+    return apiGetAppData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiDeleteItem(itemCode) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = getTargetSpreadsheet();
+    const itemSheet = ss.getSheetByName(SHEET_NAMES.ITEMS);
+    if (itemSheet.getLastRow() >= 2) {
+      const rows = itemSheet.getRange(2, 1, itemSheet.getLastRow() - 1, 6).getValues();
+      const filtered = rows.filter(r => String(r[0]).trim() !== String(itemCode).trim());
+      itemSheet.getRange(2, 1, itemSheet.getLastRow() - 1, 6).clearContent();
+      if (filtered.length > 0) {
+        itemSheet.getRange(2, 1, filtered.length, 6).setValues(filtered);
+      }
+    }
+    SpreadsheetApp.flush();
+    return apiGetAppData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiSaveReasons(reasonsList) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = getTargetSpreadsheet();
+    const reasonSheet = ss.getSheetByName(SHEET_NAMES.REASONS);
+    if (reasonSheet.getLastRow() >= 2) {
+      reasonSheet.getRange(2, 1, reasonSheet.getLastRow() - 1, 5).clearContent();
+    }
+    const rows = reasonsList.map((r, idx) => [
+      r.id || ('reason-' + (idx + 1)),
+      idx + 1,
+      r.label,
+      r.description || '',
+      r.active ? 'Y' : 'N'
+    ]);
+    if (rows.length > 0) {
+      reasonSheet.getRange(2, 1, rows.length, 5).setValues(rows);
+    }
+    SpreadsheetApp.flush();
+    return apiGetAppData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function appendOrUpdateReturnRow(sheet, ret, existingRowIndex) {
+  const statusMap = {
+    PENDING: '1.접수대기',
+    APPROVED: '2.센터승인(회수중)',
+    COLLECTED: '3.회수완료(ERP대기)',
+    ERP_REGISTERED: '4.ERP전표완료',
+    REJECTED: '반려됨'
+  };
+
+  const itemSummary = (ret.items || []).map(i => `${i.itemName}(${i.collectedQty || i.requestedQty}${i.unit})`).join(', ');
+  const reqSum = (ret.items || []).reduce((acc, i) => acc + Number(i.requestedQty || 0), 0);
+  const colSum = (ret.items || []).reduce((acc, i) => acc + Number(i.collectedQty ?? i.requestedQty ?? 0), 0);
+  const supplySum = (ret.items || []).reduce((acc, i) => {
+    const q = (ret.status === 'COLLECTED' || ret.status === 'ERP_REGISTERED') ? Number(i.collectedQty || 0) : Number(i.requestedQty || 0);
+    return acc + Math.round(q * Number(i.unitPrice || 0));
+  }, 0);
+
+  const isJeonju = String(ret.center).indexOf('전주') !== -1;
+  const erpDelivQty = isJeonju ? -colSum : 0;
+  const erpReturnQty = isJeonju ? 0 : colSum;
+
+  const rowValues = [
+    ret.id,
+    formatKstDate(ret.createdAt),
+    statusMap[ret.status] || ret.status,
+    ret.center,
+    ret.storeCode,
+    ret.storeName,
+    ret.reasonLabel,
+    ret.requesterMemo || '',
+    itemSummary,
+    reqSum,
+    colSum,
+    ret.hasDiscrepancy ? '차이있음(코멘트확인)' : '100%일치',
+    ret.collectionComment || '',
+    supplySum,
+    erpDelivQty,
+    erpReturnQty,
+    ret.requesterName,
+    ret.approvedAt ? formatKstDate(ret.approvedAt) : '',
+    ret.approvalScheduledDate || '',
+    ret.approvalNote || '',
+    ret.collectedAt ? formatKstDate(ret.collectedAt) : '',
+    ret.collectedBy || '',
+    ret.erpRegisteredAt ? formatKstDate(ret.erpRegisteredAt) : '',
+    ret.erpSlipNo || '',
+    `${(ret.photos || []).length}장`,
+    (ret.drivePhotoLinks || []).join(' , '),
+    JSON.stringify(ret)
+  ];
+
+  if (existingRowIndex) {
+    sheet.getRange(existingRowIndex, 1, 1, rowValues.length).setValues([rowValues]);
+  } else {
+    sheet.appendRow(rowValues);
+  }
+}
+
+function appendNotificationRow(sheet, notif) {
+  const rowValues = [
+    notif.id,
+    formatKstDate(notif.createdAt),
+    notif.type,
+    notif.returnId,
+    notif.center,
+    notif.storeName,
+    notif.title,
+    notif.message,
+    notif.comment || '',
+    JSON.stringify(notif)
+  ];
+  sheet.appendRow(rowValues);
+}
+
+function formatKstDate(isoStr) {
+  if (!isoStr) return '';
+  try {
+    return Utilities.formatDate(new Date(isoStr), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
+  } catch (e) {
+    return isoStr;
+  }
+}
+
+function getInitialSampleReturns() {
+  return [
+    {
+      id: 'RT-20261104-001',
+      createdAt: '2026-11-04T09:30:00+09:00',
+      storeCode: '3011',
+      storeName: '마왕족발 전주혁신점',
+      center: '전주센터',
+      requesterId: 'sv-park',
+      requesterName: '박준혁 과장',
+      requesterRole: '본사 가맹관리팀',
+      reasonId: 'reason-4',
+      reasonLabel: '4. 비계 / 지방 과다',
+      requesterMemo: 'B족발(R) 지방 과다 클레임 1박스(10.2kg) 반품 등록합니다.',
+      items: [{ itemCode: '34', itemName: 'B족발(R)', spec: 'kg단위(중량)', unit: 'kg', unitPrice: 11800, requestedQty: 10.2, collectedQty: 10.2, isWeightItem: true }],
+      photos: [],
+      drivePhotoLinks: [],
+      status: 'ERP_REGISTERED',
+      approvedAt: '2026-11-04T10:00:00+09:00',
+      approvedBy: '전주센터 담당자',
+      approvalScheduledDate: '2026-11-04',
+      collectedAt: '2026-11-04T13:00:00+09:00',
+      collectedBy: '전주센터 담당자',
+      hasDiscrepancy: false,
+      collectionComment: '요청 중량(10.2kg)과 실물 계근 중량 100% 일치 확인 완료.',
+      erpRegisteredAt: '2026-11-04T14:00:00+09:00',
+      erpRegisteredBy: '전주센터 담당자',
+      erpSlipNo: '물류담 11/04 반품전표 반영완료 (전주 음수차감)'
+    },
+    {
+      id: 'RT-20261104-002',
+      createdAt: '2026-11-04T10:15:00+09:00',
+      storeCode: '2015',
+      storeName: '마왕족발 대구수성점',
+      center: '영천센터',
+      requesterId: 'sv-kim',
+      requesterName: '김태형 팀장',
+      requesterRole: '본사 가맹관리팀',
+      reasonId: 'reason-2',
+      reasonLabel: '2. 형태 불량 / 파손',
+      requesterMemo: '마쉐프덮밥용기(세트) 박스 하단 눌림으로 3박스 반품 요청합니다.',
+      items: [{ itemCode: '260', itemName: '마쉐프덮밥용기(세트)', spec: '300입/BOX', unit: 'BOX', unitPrice: 48000, requestedQty: 3, collectedQty: 2, isWeightItem: false }],
+      photos: [],
+      drivePhotoLinks: [],
+      status: 'COLLECTED',
+      approvedAt: '2026-11-04T10:40:00+09:00',
+      approvedBy: '영천센터 담당자',
+      approvalScheduledDate: '2026-11-04',
+      collectedAt: '2026-11-04T14:20:00+09:00',
+      collectedBy: '영천센터 담당자',
+      hasDiscrepancy: true,
+      collectionComment: '가맹점 방문 회수 시 1박스는 매장에서 정상품 선별하여 이미 사용하셨다고 하여, 실제 파손분 2박스만 회수 완료했습니다.'
+    },
+    {
+      id: 'RT-20261104-003',
+      createdAt: '2026-11-04T11:20:00+09:00',
+      storeCode: '1042',
+      storeName: '마왕족발 강남역점',
+      center: '평택센터',
+      requesterId: 'sv-kim',
+      requesterName: '김태형 팀장',
+      requesterRole: '본사 가맹관리팀',
+      reasonId: 'reason-3',
+      reasonLabel: '3. 진공 풀림',
+      requesterMemo: '금일 오전 입고분 중 F족발(R) 2팩 진공 풀림 반품 요청합니다. 익일 배송편 회수 부탁드립니다.',
+      items: [{ itemCode: '35', itemName: 'F족발(R)', spec: 'kg단위(중량)', unit: 'kg', unitPrice: 12500, requestedQty: 14.8, collectedQty: 14.8, isWeightItem: true }],
+      photos: [],
+      drivePhotoLinks: [],
+      status: 'PENDING'
+    }
+  ];
+}
+
+function getInitialSampleNotifications() {
+  return [
+    {
+      id: 'notif-sample-1',
+      createdAt: '2026-11-04T11:20:05+09:00',
+      type: 'RETURN_REGISTERED',
+      returnId: 'RT-20261104-003',
+      storeName: '마왕족발 강남역점',
+      center: '평택센터',
+      title: '🔔 [신규 반품 접수] 마왕족발 강남역점 (평택센터)',
+      message: '김태형 팀장님이 F족발(R) 14.8kg 반품(사유: 3. 진공 풀림)을 등록했습니다.',
+      comment: '금일 오전 입고분 중 F족발(R) 2팩 진공 풀림 반품 요청합니다.',
+      readBy: []
+    },
+    {
+      id: 'notif-sample-2',
+      createdAt: '2026-11-04T14:20:05+09:00',
+      type: 'RETURN_COLLECTED',
+      returnId: 'RT-20261104-002',
+      storeName: '마왕족발 대구수성점',
+      center: '영천센터',
+      title: '🚚 [회수완료 알림] 마왕족발 대구수성점 (⚠️ 등록수량과 실회수 차이있음)',
+      message: '영천센터에서 반품 회수를 완료했습니다. (요청 3 BOX ➔ 실회수 2 BOX)',
+      comment: '가맹점 방문 회수 시 1박스는 매장에서 정상품 선별하여 이미 사용하셨다고 하여, 실제 파손분 2박스만 회수 완료했습니다.',
+      readBy: []
+    }
+  ];
+}

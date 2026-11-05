@@ -1,0 +1,2238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#dc2626" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="마왕반품" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+
+  <title>마왕족발 스마트 반품 관제 시스템 v3.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body {
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f1f5f9;
+    }
+    .hide-scroll::-webkit-scrollbar { display: none; }
+    .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="text-slate-900 antialiased">
+
+  <!-- =====================================================================
+       전용 로그인 화면 (아이디/사번 + 비밀번호/PIN 인증)
+       ===================================================================== -->
+  <div id="loginScreen" class="fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-slate-900 to-red-950 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white p-6 text-center space-y-2 border-b border-slate-800">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-500 to-red-700 mx-auto flex items-center justify-center font-black text-2xl shadow-lg shadow-red-600/40">M</div>
+        <h1 class="text-xl font-extrabold tracking-tight pt-1">마왕족발 스마트 반품관제</h1>
+        <p class="text-xs text-slate-400">가맹팀 모바일 앱 & 5대 물류센터 PC 웹 통합 로그인</p>
+      </div>
+
+      <form onsubmit="handleLoginSubmit(event)" class="p-6 space-y-4">
+        <div id="loginErrorBox" class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold hidden"></div>
+
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1.5">아이디 (사번)</label>
+          <input id="loginIdInput" type="text" required placeholder="아이디 입력 (예: admin, sv-kim, center-pt)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-red-600 outline-none text-sm font-bold" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1.5">비밀번호 (PIN)</label>
+          <input id="loginPinInput" type="password" required placeholder="비밀번호 입력 (초기 기본값: 1234)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-red-600 outline-none text-sm font-bold" />
+        </div>
+
+        <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+          <input id="rememberLoginChk" type="checkbox" checked class="w-4 h-4 rounded accent-red-600" />
+          이 기기에서 로그인 유지 (앱 자동 로그인)
+        </label>
+
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-extrabold text-sm shadow-lg transition">
+          🔐 로그인
+        </button>
+
+        <div class="pt-2 text-center">
+          <p class="text-[11px] text-slate-400">최초 1회 로그인 시 현재 접속한 내 스마트폰/PC에만 내 아이디와 비밀번호가 자동 저장됩니다.</p>
+        </div>
+
+        <div class="pt-3 border-t border-slate-150 flex items-center justify-between text-xs">
+          <button type="button" onclick="openApiConfigModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            <span id="loginApiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            <span id="loginApiStatusText">구글 시트 연동 설정</span>
+          </button>
+          <span class="text-[11px] text-slate-400">v3.1 (배너없는 독립앱)</span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       구글 시트 API 연동 설정 모달
+       ===================================================================== -->
+  <div id="globalApiModal" class="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white p-5 flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="p-2 rounded-xl bg-red-600/30 text-red-400 font-extrabold text-base">🔗</span>
+          <div>
+            <h3 class="font-extrabold text-sm sm:text-base">구글 스프레드시트 API 연동</h3>
+            <p class="text-[11px] text-slate-400">스프레드시트 Web App 배포 URL 설정</p>
+          </div>
+        </div>
+        <button onclick="closeApiConfigModal()" class="text-slate-400 hover:text-white p-1 text-lg">✕</button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1.5">Apps Script Web App URL</label>
+          <input id="modalApiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-4 py-3 rounded-xl border border-slate-300 font-mono text-xs focus:border-red-600 outline-none" />
+          <p class="text-[11px] text-slate-400 mt-1">한 번 입력하면 이 기기(브라우저)에 영구 저장됩니다.</p>
+        </div>
+
+        <div id="modalApiTestResult" class="p-3 rounded-xl border text-xs font-semibold hidden"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeApiConfigModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">닫기</button>
+          <button type="button" onclick="handleModalSaveAndTest()" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-md transition">🧪 연결 테스트 & 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       커스텀 인앱 알림 모달 (브라우저 script.googleusercontent.com 팝업 완전 대체)
+       ===================================================================== -->
+  <div id="customDialogModal" class="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-4 text-center">
+      <div class="w-11 h-11 rounded-full bg-red-50 text-red-600 mx-auto flex items-center justify-center text-xl font-bold">!</div>
+      <div id="customDialogTitle" class="font-extrabold text-base text-slate-900">시스템 안내</div>
+      <p id="customDialogMessage" class="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-wrap"></p>
+      <button onclick="closeCustomDialog()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold">확인</button>
+    </div>
+  </div>
+
+  <div id="appWrapper" class="min-h-screen flex flex-col transition-all hidden">
+
+    <!-- 상단 헤더 -->
+    <header class="sticky top-0 z-40 bg-slate-950 text-white shadow-lg border-b border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div onclick="switchTab('DASHBOARD')" class="flex items-center gap-2.5 cursor-pointer">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-red-500 to-red-700 flex items-center justify-center font-black text-lg shadow-md">M</div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-sm sm:text-base tracking-tight">마왕족발 반품관제</span>
+              <span id="currentUserPermBadge" class="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                권한 확인중
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400 hidden sm:block">모바일 앱 & 5대 물류센터 PC 웹 전과정 통합 시스템</p>
+          </div>
+        </div>
+
+        <!-- PC 상단 네비게이션 탭 -->
+        <nav id="desktopNav" class="hidden md:flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <button onclick="switchTab('DASHBOARD')" id="navBtn-DASHBOARD" class="px-3.5 py-2 rounded-lg text-xs font-bold transition bg-red-600 text-white">
+            📋 전과정 관제 (승인·회수·ERP)
+          </button>
+          <button onclick="switchTab('REGISTER')" id="navBtn-REGISTER" class="px-3.5 py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">
+            ➕ 신규 반품 등록 (사진10장)
+          </button>
+          <button onclick="switchTab('NOTIFICATIONS')" id="navBtn-NOTIFICATIONS" class="px-3.5 py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white relative">
+            🔔 접수/회수 알림 <span id="navBadgeDesktop" class="ml-1 px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold hidden">0</span>
+          </button>
+          <button onclick="switchTab('SETTINGS')" id="navBtn-SETTINGS" class="px-3.5 py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">
+            ⚙️ 계정권한·품목·사유 관리
+          </button>
+        </nav>
+
+        <!-- 우측 컨트롤: 현재 로그인 정보 & 로그아웃 -->
+        <div class="flex items-center gap-2">
+          <button onclick="openApiConfigModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+            <span id="headerApiStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span>시트 연동</span>
+          </button>
+          <a id="sheetDirectLink" href="#" target="_blank" class="hidden lg:inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold transition">
+            📊 구글시트 열기
+          </a>
+          <button onclick="toggleMobileSim()" id="simToggleBtn" class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700">
+            📱 모바일 앱 뷰어
+          </button>
+          <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5">
+            <span id="loggedInUserLabel" class="text-xs font-bold text-amber-400 truncate max-w-[130px] sm:max-w-[180px]"></span>
+            <button onclick="handleLogout()" class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white transition">
+              로그아웃
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 실시간 상단 푸시 알림 토스트 팝업 -->
+    <div id="liveToast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-lg hidden">
+      <div class="bg-slate-900 text-white p-4 rounded-2xl shadow-2xl border-2 border-amber-400 flex items-start gap-3">
+        <div class="p-2 rounded-xl bg-amber-400/20 text-amber-400 text-lg shrink-0">🔔</div>
+        <div class="flex-1 min-w-0 cursor-pointer" onclick="openToastTarget()">
+          <div class="text-xs font-extrabold text-amber-400 flex items-center gap-1.5">
+            <span>실시간 앱/웹 알림 도착</span>
+            <span class="px-1.5 py-0.2 bg-red-600 text-white rounded text-[10px]">LIVE</span>
+          </div>
+          <div id="toastTitle" class="font-bold text-sm mt-0.5"></div>
+          <p id="toastMessage" class="text-xs text-slate-300 mt-0.5"></p>
+          <p id="toastComment" class="text-xs text-emerald-300 font-semibold mt-1 bg-slate-800 px-2.5 py-1 rounded-lg hidden"></p>
+        </div>
+        <button onclick="hideToast()" class="p-1 text-slate-400 hover:text-white">✕</button>
+      </div>
+    </div>
+
+    <!-- 로딩 오버레이 -->
+    <div id="loadingOverlay" class="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center hidden">
+      <div class="bg-white px-6 py-5 rounded-2xl shadow-2xl flex items-center gap-3.5 border border-slate-200">
+        <div class="w-6 h-6 border-3 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+        <div id="loadingText" class="text-sm font-bold text-slate-800">구글 스프레드시트와 동기화 중입니다...</div>
+      </div>
+    </div>
+
+    <!-- 메인 본문 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-5 pb-24 md:pb-12">
+
+      <!-- TAB 1: 전과정 관제 보드 (DASHBOARD) -->
+      <section id="tab-DASHBOARD" class="space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-xs border border-slate-200">
+          <div id="centerTabs" class="flex items-center gap-1.5 overflow-x-auto hide-scroll pb-1 md:pb-0"></div>
+          <div class="flex items-center gap-2 self-end md:self-center">
+            <button onclick="refreshFromGoogleSheet(true)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+              🔄 새로고침
+            </button>
+            <button onclick="downloadErpExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition">
+              📥 물류담 ERP 반품전표 엑셀 다운로드
+            </button>
+          </div>
+        </div>
+
+        <div id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3"></div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 bg-white p-3.5 rounded-2xl border border-slate-200">
+          <input id="searchInput" oninput="renderDashboard()" type="text" placeholder="🔍 가맹점명, 품목명, 등록자, 사유, 접수번호로 검색..." class="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-red-500 outline-none text-sm" />
+          <button id="discrepancyFilterBtn" onclick="toggleDiscrepancyFilter()" class="px-3.5 py-2.5 rounded-xl border text-xs font-bold transition bg-slate-50 text-slate-700 border-slate-200">
+            ⚠️ 실회수 차이/코멘트 건만 보기
+          </button>
+        </div>
+
+        <div id="returnsListContainer" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 2: 신규 반품 등록 (REGISTER) -->
+      <section id="tab-REGISTER" class="max-w-3xl mx-auto space-y-5 hidden">
+        <div id="regNoPermBanner" class="bg-red-50 border-2 border-red-300 rounded-2xl p-4 text-red-800 text-xs sm:text-sm font-bold hidden">
+          ⛔ 현재 로그인된 계정(<span id="regNoPermUserName"></span>)은 [반품 등록 권한]이 없습니다. 관리자에게 문의하거나 반품 등록 권한이 있는 계정으로 로그인해 주세요.
+        </div>
+
+        <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-red-950 text-white rounded-2xl p-5 shadow-lg">
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-500/20 text-red-300 border border-red-400/30 mb-1.5">
+            📱 모바일 앱 & PC 웹 통합 반품 등록
+          </span>
+          <h2 class="text-xl font-bold">신규 반품 등록 (구글 시트 & 드라이브 자동 저장)</h2>
+          <p class="text-xs text-slate-300 mt-1">등록 즉시 내 구글 스프레드시트에 기록되며, 센터와 앱에 실시간 접수 알림이 울립니다.</p>
+        </div>
+
+        <!-- 1. 가맹점 및 센터 선택 -->
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+          <h3 class="font-bold text-slate-800 text-sm sm:text-base border-b border-slate-100 pb-2.5">1. 가맹점 및 관할 물류센터 선택</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div class="md:col-span-2 relative">
+              <label class="block text-xs font-bold text-slate-600 mb-1">가맹점 검색 또는 직접 입력 *</label>
+              <input id="regStoreInput" oninput="handleStoreSearch(this.value)" onfocus="handleStoreSearch(this.value)" type="text" placeholder="가맹점명 입력 (예: 강남역점, 동탄, 대구...)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-red-500 outline-none text-sm font-semibold" />
+              <div id="storeDropdown" class="absolute z-30 mt-1 w-full bg-white rounded-xl shadow-xl border border-slate-200 max-h-56 overflow-y-auto divide-y divide-slate-100 hidden"></div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">관할 물류센터 *</label>
+              <select id="regCenterSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold text-sm bg-slate-50">
+                <option value="평택센터">평택센터</option>
+                <option value="영천센터">영천센터</option>
+                <option value="전주센터">전주센터</option>
+                <option value="포천센터">포천센터</option>
+                <option value="제주센터">제주센터</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 반품 품목 추가 -->
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h3 class="font-bold text-slate-800 text-sm sm:text-base">2. 반품 품목 및 수량(중량) 입력</h3>
+            <span class="text-xs text-slate-500">돈육(R) 품목은 중량(kg) 입력</span>
+          </div>
+          <div class="relative">
+            <div class="flex gap-2">
+              <input id="regItemInput" oninput="handleItemSearch(this.value)" onfocus="handleItemSearch(this.value)" type="text" placeholder="품목코드 또는 품목명 검색 (예: 35, F족발, D보쌈, 마쉐프용기...)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-red-500 outline-none text-sm" />
+              <button type="button" onclick="addManualItem()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold shrink-0">+ 직접추가</button>
+            </div>
+            <div id="itemDropdown" class="absolute z-20 mt-1 w-full bg-white rounded-xl shadow-xl border border-slate-200 max-h-60 overflow-y-auto divide-y divide-slate-100 hidden"></div>
+          </div>
+
+          <div id="quickItemsChips" class="flex flex-wrap gap-1.5"></div>
+          <div id="selectedItemsContainer" class="space-y-2"></div>
+        </div>
+
+        <!-- 3. 반품 사유 선택 및 등록자 추가 메모 -->
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+          <h3 class="font-bold text-slate-800 text-sm sm:text-base border-b border-slate-100 pb-2.5">3. 반품 사유 선택 및 추가 메모</h3>
+          <div id="reasonRadioGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">📝 반품 등록자 추가 메모 (가맹점 요청사항 / 특이사항)</label>
+            <textarea id="regMemoInput" rows="3" placeholder="예: 금일 입고된 F족발 2팩 진공이 풀려 있습니다. 내일 배송 시 기사님 회수 부탁드립니다." class="w-full p-3.5 rounded-xl border border-slate-200 focus:border-red-500 outline-none text-sm resize-none"></textarea>
+          </div>
+        </div>
+
+        <!-- 4. 현장 사진 첨부 (최대 10장) -->
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h3 class="font-bold text-slate-800 text-sm sm:text-base">4. 현장 검수 사진 첨부 (최대 10장)</h3>
+            <span id="photoCounterBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">0 / 10장</span>
+          </div>
+
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" onchange="handlePhotoFiles(this.files)" class="hidden" />
+          <input id="galleryInput" type="file" accept="image/*" multiple onchange="handlePhotoFiles(this.files)" class="hidden" />
+
+          <div class="flex flex-wrap gap-2.5">
+            <button type="button" onclick="document.getElementById('cameraInput').click()" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold">
+              📷 스마트폰 카메라 촬영
+            </button>
+            <button type="button" onclick="document.getElementById('galleryInput').click()" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs sm:text-sm font-bold">
+              🖼️ 사진 앨범에서 다중 선택 (최대 10장)
+            </button>
+          </div>
+
+          <div id="photoPreviewGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
+        </div>
+
+        <button id="submitReturnBtn" type="button" onclick="submitNewReturn()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold text-base shadow-lg">
+          ✅ 반품 등록 완료 및 접수 알림 발송
+        </button>
+      </section>
+
+      <!-- TAB 3: 실시간 알림 센터 (NOTIFICATIONS) -->
+      <section id="tab-NOTIFICATIONS" class="max-w-3xl mx-auto space-y-4 hidden">
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-slate-900 text-base">🔔 실시간 반품 접수 & 회수 완료 알림 센터</h3>
+            <p class="text-xs text-slate-500">반품 등록 시 & 물류센터 회수 완료(차이 코멘트 포함) 시 즉시 알림이 기록됩니다.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="triggerTestAlert()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">🔔 알림 테스트</button>
+            <button onclick="markAllNotificationsRead()" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">모두 읽음</button>
+          </div>
+        </div>
+        <div id="notificationsListContainer" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB 4: 통합 관리 센터 (계정/권한 관리 + 품목 코드/품목명 관리 + 사유 관리 + 엑셀 일괄 업로드) -->
+      <section id="tab-SETTINGS" class="max-w-6xl mx-auto space-y-5 hidden">
+        <div class="bg-white p-2 rounded-2xl shadow-xs border border-slate-200 flex flex-wrap gap-2">
+          <button onclick="switchAdminSubTab('USERS')" id="adminSubBtn-USERS" class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-900 text-white transition">
+            👥 1. 사용자 계정 & 권한 관리 (엑셀 업로드)
+          </button>
+          <button onclick="switchAdminSubTab('ITEMS')" id="adminSubBtn-ITEMS" class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            📦 2. 품목코드 & 품목명 관리 (엑셀 업로드)
+          </button>
+          <button onclick="switchAdminSubTab('REASONS')" id="adminSubBtn-REASONS" class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            🏷️ 3. 반품 사유 관리
+          </button>
+          <button onclick="switchAdminSubTab('API_CONFIG')" id="adminSubBtn-API_CONFIG" class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            🔗 4. 구글 시트 연동 설정
+          </button>
+        </div>
+
+        <!-- [SUB-TAB 1] 사용자 계정 추가 & 계정별 세부 권한 설정 & 엑셀 일괄 업로드 -->
+        <div id="adminSubPanel-USERS" class="space-y-5">
+          <div class="bg-white rounded-2xl p-5 md:p-6 shadow-xs border border-slate-200 space-y-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h3 class="font-bold text-slate-900 text-base md:text-lg">👥 사용자 계정 및 세부 권한 설정</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  각 계정별로 <strong>[반품등록 권한] · [센터승인 권한] · [회수완료 권한] · [ERP전표 권한] · [관리자 권한]</strong>을 설정하고 비밀번호(PIN)를 관리합니다.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="excelUserUploadInput" type="file" accept=".xlsx,.xls,.csv" onchange="handleUserExcelUpload(this.files)" class="hidden" />
+                <button onclick="downloadUserExcelTemplate()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-300 transition">
+                  📥 계정 엑셀 양식 다운로드
+                </button>
+                <button onclick="document.getElementById('excelUserUploadInput').click()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
+                  📤 계정 엑셀 일괄 업로드 (.xlsx)
+                </button>
+              </div>
+            </div>
+
+            <!-- 개별 사용자 계정 추가 폼 -->
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+              <div class="text-xs font-extrabold text-slate-700">➕ 신규 사용자 계정 직접 추가 (또는 동일 아이디 입력 시 수정)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+                <input id="newUserId" type="text" placeholder="아이디/사번 * (예: sv-choi)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold" />
+                <input id="newUserPin" type="text" placeholder="비밀번호/PIN * (예: 1234)" value="1234" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-mono" />
+                <input id="newUserName" type="text" placeholder="성명/직급 * (예: 최민수 과장)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold" />
+                <input id="newUserDept" type="text" placeholder="소속부서 (예: 본사 가맹팀)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+                <select id="newUserCenter" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold">
+                  <option value="전체센터">전체센터 (본사/가맹팀)</option>
+                  <option value="평택센터">평택센터</option>
+                  <option value="영천센터">영천센터</option>
+                  <option value="전주센터">전주센터</option>
+                  <option value="포천센터">포천센터</option>
+                  <option value="제주센터">제주센터</option>
+                </select>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div class="flex flex-wrap items-center gap-4 text-xs font-bold text-slate-700">
+                  <span class="text-slate-500">부여할 권한 선택:</span>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input id="newUserPermReg" type="checkbox" checked class="w-4 h-4 rounded accent-red-600" /> 반품등록 권한
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input id="newUserPermApp" type="checkbox" class="w-4 h-4 rounded accent-blue-600" /> 센터승인 권한
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input id="newUserPermCol" type="checkbox" class="w-4 h-4 rounded accent-emerald-600" /> 회수완료 권한
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input id="newUserPermErp" type="checkbox" class="w-4 h-4 rounded accent-purple-600" /> ERP전표 권한
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input id="newUserPermAdm" type="checkbox" class="w-4 h-4 rounded accent-slate-900" /> 관리자설정 권한
+                  </label>
+                </div>
+                <button onclick="addNewUserFromUI()" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-xs transition">
+                  + 계정 추가 및 시트 저장
+                </button>
+              </div>
+            </div>
+
+            <!-- 등록된 계정 및 실시간 권한 스위치 테이블 -->
+            <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+              <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr class="bg-slate-900 text-white text-xs">
+                    <th class="py-3 px-3">아이디(사번)</th>
+                    <th class="py-3 px-3">비밀번호</th>
+                    <th class="py-3 px-3">성명(직급)</th>
+                    <th class="py-3 px-3">소속부서</th>
+                    <th class="py-3 px-3">관할센터</th>
+                    <th class="py-3 px-2 text-center">반품등록</th>
+                    <th class="py-3 px-2 text-center">센터승인</th>
+                    <th class="py-3 px-2 text-center">회수완료</th>
+                    <th class="py-3 px-2 text-center">ERP전표</th>
+                    <th class="py-3 px-2 text-center">관리자</th>
+                    <th class="py-3 px-3 text-center">삭제</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- [SUB-TAB 2] 품목코드 & 품목명 추가 및 엑셀 일괄 업로드 -->
+        <div id="adminSubPanel-ITEMS" class="space-y-5 hidden">
+          <div class="bg-white rounded-2xl p-5 md:p-6 shadow-xs border border-slate-200 space-y-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h3 class="font-bold text-slate-900 text-base md:text-lg">📦 품목코드 & 품목명 마스터 관리 (<span id="totalItemsCountBadge">0</span>개)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  품목코드와 품목명을 개별 추가하거나, 엑셀 파일(.xlsx / .csv)로 일괄 업로드할 수 있습니다.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="excelItemUploadInput" type="file" accept=".xlsx,.xls,.csv" onchange="handleItemExcelUpload(this.files)" class="hidden" />
+                <button onclick="downloadItemExcelTemplate()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-300 transition">
+                  📥 품목 엑셀 양식 다운로드
+                </button>
+                <button onclick="document.getElementById('excelItemUploadInput').click()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
+                  📤 품목 엑셀 일괄 업로드 (.xlsx)
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+              <div class="text-xs font-extrabold text-slate-700">➕ 신규 품목 직접 추가 (또는 기존 품목코드 수정)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-6 gap-2.5">
+                <input id="newItemCode" type="text" placeholder="품목코드 * (예: 35)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold" />
+                <input id="newItemName" type="text" placeholder="품목명 * (예: F족발(R))" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold" />
+                <input id="newItemSpec" type="text" placeholder="규격 (예: 10kg/BOX)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+                <input id="newItemUnit" type="text" placeholder="단위 (kg / BOX / EA)" value="EA" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold" />
+                <input id="newItemPrice" type="number" placeholder="공급단가 (VAT별도)" value="0" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm" />
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input id="newItemIsWeight" type="checkbox" class="w-4 h-4 rounded accent-amber-600" />
+                  돈육 (R) 등 수량칸에 중량(kg)을 입력하는 품목입니다.
+                </label>
+                <button onclick="addNewItemFromUI()" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-xs transition">
+                  + 품목 저장 (구글시트 동기화)
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <input id="adminItemSearchInput" oninput="renderAdminItemsTable()" type="text" placeholder="🔍 등록된 품목코드 또는 품목명 빠르게 검색..." class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm mb-3 outline-none focus:bg-white focus:border-red-500" />
+              <div class="overflow-x-auto max-h-96 border border-slate-200 rounded-2xl">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead class="sticky top-0 bg-slate-900 text-white text-xs">
+                    <tr>
+                      <th class="py-2.5 px-3.5">품목코드</th>
+                      <th class="py-2.5 px-3.5">품목명</th>
+                      <th class="py-2.5 px-3.5">규격</th>
+                      <th class="py-2.5 px-3.5">단위</th>
+                      <th class="py-2.5 px-3.5 text-right">공급단가(VAT별도)</th>
+                      <th class="py-2.5 px-3.5 text-center">중량(kg)품목</th>
+                      <th class="py-2.5 px-3.5 text-center">삭제</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminItemsTableBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- [SUB-TAB 3] 반품 사유 항목 관리 -->
+        <div id="adminSubPanel-REASONS" class="space-y-5 hidden">
+          <div class="bg-white rounded-2xl p-5 md:p-6 shadow-xs border border-slate-200 space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h3 class="font-bold text-slate-900 text-base">🏷️ 반품 사유 항목 관리 (구글 시트 실시간 연동)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">여기서 사유를 추가/삭제하면 앱과 웹의 반품 등록 화면에 즉시 반영됩니다.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <input id="newReasonLabel" type="text" placeholder="새 사유명 (예: 8. 소스 용기 누수)" class="sm:col-span-5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold" />
+              <input id="newReasonDesc" type="text" placeholder="상세 설명" class="sm:col-span-5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm" />
+              <button onclick="addReasonFromUI()" class="sm:col-span-2 py-2 px-3 rounded-lg bg-red-600 text-white font-bold text-xs">+ 사유 추가</button>
+            </div>
+
+            <div id="settingsReasonsList" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden"></div>
+          </div>
+        </div>
+
+        <!-- [SUB-TAB 4] 구글 시트 Web App API 연동 관리 -->
+        <div id="adminSubPanel-API_CONFIG" class="space-y-5 hidden">
+          <div class="bg-white rounded-2xl p-5 md:p-6 shadow-xs border border-slate-200 space-y-5">
+            <div class="border-b border-slate-100 pb-4">
+              <h3 class="font-bold text-slate-900 text-base md:text-lg">🔗 구글 스프레드시트 Web App API 연동 관리</h3>
+              <p class="text-xs text-slate-500 mt-0.5">
+                GitHub Pages 등 배너 없는 단독 호스팅 환경에서 구글 스프레드시트/드라이브 백엔드와 실시간 양방향 통신하기 위한 배포 URL을 관리합니다.
+              </p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <label class="block text-xs font-extrabold text-slate-700">현재 연동된 Google Apps Script Web App URL</label>
+                <span id="apiPanelStatusBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                  연동 확인 필요
+                </span>
+              </div>
+              <input id="apiConfigUrlInput" type="url" placeholder="https://script.google.com/macros/s/AKfycby.../exec" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white font-mono text-xs focus:border-red-600 outline-none" />
+              
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <p class="text-[11px] text-slate-400">구글 스프레드시트 [확장 프로그램] ➔ [Apps Script] ➔ [배포] ➔ [웹 앱]에서 발급받은 URL을 입력하세요.</p>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="testAndSaveApiUrl()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-xs transition">
+                    🧪 연결 테스트 및 즉시 저장
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 연동 테스트 결과 박스 -->
+            <div id="apiTestResultBox" class="p-4 rounded-2xl border text-xs font-medium hidden"></div>
+
+            <!-- 안내 가이드 -->
+            <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 space-y-2 text-xs text-blue-900">
+              <div class="font-extrabold text-sm flex items-center gap-1.5 text-blue-950">
+                <span>💡</span> <span>Google Apps Script 웹 앱 배포 시 주의사항 (필독)</span>
+              </div>
+              <ol class="list-decimal list-inside space-y-1 text-blue-800 leading-relaxed">
+                <li>구글 스프레드시트의 <strong>[확장 프로그램] ➔ [Apps Script]</strong>를 엽니다.</li>
+                <li>우측 상단 <strong>[배포] ➔ [새 배포]</strong> (또는 배포 관리에서 <strong>[새 버전]</strong>)를 클릭합니다.</li>
+                <li>유형을 <strong>웹 앱 (Web App)</strong>으로 선택합니다.</li>
+                <li><strong>'다음 사용자 권한으로 실행'</strong>은 <code>나(소유자 이메일)</code>로 지정합니다.</li>
+                <li><strong>'액세스 권한이 있는 사용자'</strong>는 반드시 <code>모든 사용자 (Anyone)</code>로 지정해야 외부에서 로그인 없이 안전하게 API 통신이 가능합니다.</li>
+                <li>발급된 <code>https://script.google.com/macros/s/.../exec</code> URL을 복사하여 위 칸에 붙여넣고 저장하세요.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 모바일 하단 고정 탭바 -->
+    <nav id="mobileBottomNav" class="flex md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 justify-around items-center shadow-lg">
+      <button onclick="switchTab('DASHBOARD')" id="mobNav-DASHBOARD" class="flex flex-col items-center py-1 px-3 rounded-xl text-red-600 font-bold">
+        <span class="text-base">📋</span>
+        <span class="text-[11px]">전과정 관제</span>
+      </button>
+      <button onclick="switchTab('REGISTER')" id="mobNav-REGISTER" class="flex flex-col items-center py-1 px-3 rounded-xl text-slate-500">
+        <span class="text-base">➕</span>
+        <span class="text-[11px]">반품 등록</span>
+      </button>
+      <button onclick="switchTab('NOTIFICATIONS')" id="mobNav-NOTIFICATIONS" class="relative flex flex-col items-center py-1 px-3 rounded-xl text-slate-500">
+        <span class="text-base">🔔</span>
+        <span class="text-[11px]">알림센터</span>
+        <span id="navBadgeMobile" class="absolute top-0.5 right-2.5 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center hidden">0</span>
+      </button>
+      <button onclick="switchTab('SETTINGS')" id="mobNav-SETTINGS" class="flex flex-col items-center py-1 px-3 rounded-xl text-slate-500">
+        <span class="text-base">⚙️</span>
+        <span class="text-[11px]">계정/품목관리</span>
+      </button>
+    </nav>
+
+    <!-- 상세 보기 및 전과정 처리 모달 -->
+    <div id="actionModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-4 overflow-y-auto hidden">
+      <div class="bg-white w-full max-w-3xl rounded-t-3xl md:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+        <div id="modalContent" class="overflow-y-auto flex-1"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const CENTERS = ['평택센터', '영천센터', '전주센터', '포천센터', '제주센터'];
+
+    const DEFAULT_USERS_LIST = [
+      { id: 'admin', pin: '1234', name: '본사 통합관리자', dept: '본사 물류/ERP총괄', center: '전체센터', canRegister: true, canApprove: true, canCollect: true, canErp: true, canAdmin: true, active: true },
+      { id: 'sv-kim', pin: '1234', name: '김태형 팀장', dept: '본사 가맹관리팀', center: '전체센터', canRegister: true, canApprove: false, canCollect: false, canErp: false, canAdmin: false, active: true },
+      { id: 'sv-lee', pin: '1234', name: '이수진 대리', dept: '본사 가맹관리팀', center: '전체센터', canRegister: true, canApprove: false, canCollect: false, canErp: false, canAdmin: false, active: true },
+      { id: 'sv-park', pin: '1234', name: '박준혁 과장', dept: '본사 가맹관리팀', center: '전체센터', canRegister: true, canApprove: false, canCollect: false, canErp: false, canAdmin: false, active: true },
+      { id: 'center-pt', pin: '1234', name: '평택센터 담당자', dept: '평택물류센터', center: '평택센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canAdmin: false, active: true },
+      { id: 'center-yc', pin: '1234', name: '영천센터 담당자', dept: '영천물류센터', center: '영천센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canAdmin: false, active: true },
+      { id: 'center-jj', pin: '1234', name: '전주센터 담당자', dept: '전주물류센터', center: '전주센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canAdmin: false, active: true },
+      { id: 'center-pc', pin: '1234', name: '포천센터 담당자', dept: '포천물류센터', center: '포천센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canAdmin: false, active: true },
+      { id: 'center-jju', pin: '1234', name: '제주센터 담당자', dept: '제주물류센터', center: '제주센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canAdmin: false, active: true }
+    ];
+
+    let state = {
+      isLoggedIn: false,
+      users: DEFAULT_USERS_LIST,
+      currentUser: DEFAULT_USERS_LIST[0],
+      activeTab: 'DASHBOARD',
+      adminSubTab: 'USERS',
+      selectedCenterFilter: '전체센터',
+      selectedStatusFilter: 'ALL',
+      onlyDiscrepancy: false,
+      mobileSim: false,
+      returns: [],
+      reasons: [],
+      stores: [],
+      items: [],
+      notifications: [],
+      readNotifIds: JSON.parse(localStorage.getItem('mawang_read_notifs') || '[]'),
+      lastNotifId: null,
+      regSelectedStore: null,
+      regLineItems: [],
+      regSelectedReasonId: 'reason-1',
+      regPhotos: [],
+      activeModalReturnId: null,
+      modalEditableItems: [],
+      modalHasDiscrepancy: false
+    };
+
+    const isGasEnv = (typeof google !== 'undefined' && google.script && google.script.run);
+
+    // =========================================================================
+    // 구글 스프레드시트 API 브릿지 (Apps Script Web App POST 통신 / google.script.run 하이브리드)
+    // =========================================================================
+    function getGasApiUrl() {
+      const saved = localStorage.getItem('mawang_gas_api_url');
+      if (saved && saved.trim()) return saved.trim();
+      return '';
+    }
+
+    function setGasApiUrl(url) {
+      if (!url) return;
+      localStorage.setItem('mawang_gas_api_url', url.trim());
+      updateApiStatusUI();
+    }
+
+    function updateApiStatusUI() {
+      const url = getGasApiUrl();
+      const isConfigured = Boolean(isGasEnv || url);
+
+      // 로그인 화면 배지
+      const loginDot = document.getElementById('loginApiStatusDot');
+      const loginText = document.getElementById('loginApiStatusText');
+      if (loginDot && loginText) {
+        if (isConfigured) {
+          loginDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-xs shadow-emerald-400';
+          loginText.innerText = '구글 시트 연동 완료';
+        } else {
+          loginDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+          loginText.innerText = '구글 시트 연동 설정 필요';
+        }
+      }
+
+      // 헤더 배지
+      const headerDot = document.getElementById('headerApiStatusDot');
+      if (headerDot) {
+        headerDot.className = isConfigured ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+      }
+
+      // 설정 패널 배지 & 인풋
+      const panelBadge = document.getElementById('apiPanelStatusBadge');
+      const panelInput = document.getElementById('apiConfigUrlInput');
+      if (panelBadge) {
+        if (isConfigured) {
+          panelBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200';
+          panelBadge.innerText = '🟢 정상 연동됨';
+        } else {
+          panelBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200';
+          panelBadge.innerText = '⚠️ 연동 URL 미설정';
+        }
+      }
+      if (panelInput && url) {
+        panelInput.value = url;
+      }
+    }
+
+    function openApiConfigModal() {
+      const modal = document.getElementById('globalApiModal');
+      const input = document.getElementById('modalApiUrlInput');
+      const resBox = document.getElementById('modalApiTestResult');
+      if (resBox) resBox.classList.add('hidden');
+      if (input) input.value = getGasApiUrl();
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeApiConfigModal() {
+      const modal = document.getElementById('globalApiModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function handleModalSaveAndTest() {
+      const input = document.getElementById('modalApiUrlInput');
+      const resBox = document.getElementById('modalApiTestResult');
+      const url = (input ? input.value : '').trim();
+
+      if (!url) {
+        if (resBox) {
+          resBox.className = 'p-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold block';
+          resBox.innerText = '구글 스프레드시트 Web App URL을 입력해 주세요.';
+        }
+        return;
+      }
+
+      if (resBox) {
+        resBox.className = 'p-3 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 text-xs font-semibold block';
+        resBox.innerText = '연결 상태를 테스트하고 최신 데이터를 불러오는 중입니다...';
+      }
+
+      try {
+        const testRes = await testGasApiConnection(url);
+        setGasApiUrl(url);
+        applyServerData(testRes, false);
+
+        if (resBox) {
+          resBox.className = 'p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-semibold block';
+          resBox.innerText = `✅ 연결 성공! 가맹점 ${testRes.stores.length}개, 품목 ${testRes.items.length}개가 정상 연동되었습니다.`;
+        }
+        setTimeout(() => closeApiConfigModal(), 1200);
+      } catch (err) {
+        if (resBox) {
+          resBox.className = 'p-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold block';
+          resBox.innerText = '연결 실패: ' + err.message + '\n(배포 시 액세스 권한이 "모든 사용자(Anyone)"로 지정되어 있는지 확인하세요)';
+        }
+      }
+    }
+
+    async function testAndSaveApiUrl() {
+      const input = document.getElementById('apiConfigUrlInput');
+      const resBox = document.getElementById('apiTestResultBox');
+      const url = (input ? input.value : '').trim();
+
+      if (!url) {
+        showCustomDialog('Google Apps Script 웹 앱 URL을 입력해 주세요.');
+        return;
+      }
+
+      if (resBox) {
+        resBox.className = 'p-4 rounded-2xl border border-blue-200 bg-blue-50 text-blue-800 text-xs font-medium block';
+        resBox.innerText = '구글 스프레드시트에 연결 테스트 중...';
+      }
+
+      try {
+        const testRes = await testGasApiConnection(url);
+        setGasApiUrl(url);
+        applyServerData(testRes, false);
+
+        if (resBox) {
+          resBox.className = 'p-4 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-medium block';
+          resBox.innerText = `🎉 성공적으로 연동되었습니다!\n- 가맹점 데이터: ${testRes.stores.length}개\n- 등록 품목: ${testRes.items.length}개\n- 사용자 계정: ${testRes.users.length}개`;
+        }
+        showCustomDialog('구글 스프레드시트와 성공적으로 연결되었습니다!', '연결 성공');
+      } catch (err) {
+        if (resBox) {
+          resBox.className = 'p-4 rounded-2xl border border-red-200 bg-red-50 text-red-800 text-xs font-medium block';
+          resBox.innerText = '연결 실패: ' + err.message;
+        }
+        showCustomDialog('연결 테스트에 실패했습니다.\n' + err.message + '\n\n구글 스프레드시트 배포 시 액세스 권한을 [모든 사용자]로 설정했는지 확인하세요.', '연결 실패');
+      }
+    }
+
+    async function testGasApiConnection(targetUrl) {
+      const resp = await fetch(targetUrl, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'getAppData' }),
+        redirect: 'follow'
+      });
+      if (!resp.ok) throw new Error(`HTTP 상태 코드 ${resp.status}`);
+      const data = await resp.json();
+      if (data && data.error) throw new Error(data.error);
+      if (!data || !data.stores) throw new Error('올바른 마왕족발 응답 형식이 아닙니다.');
+      return data;
+    }
+
+    /**
+     * 범용 Google Apps Script API 호출 브릿지
+     * Google Apps Script 내부 실행 및 외부 GitHub Pages 실행을 100% 자동 분기 지원
+     */
+    async function callGasApi(action, payload) {
+      // 1. Google Apps Script 내부 환경인 경우
+      if (isGasEnv) {
+        return new Promise((resolve, reject) => {
+          let runner = google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(reject);
+
+          if (action === 'getAppData') runner.apiGetAppData();
+          else if (action === 'createReturn') runner.apiCreateReturn(payload);
+          else if (action === 'updateReturnStatus') runner.apiUpdateReturnStatus(payload);
+          else if (action === 'saveUsers') runner.apiSaveUsers(payload);
+          else if (action === 'bulkUpsertItems') runner.apiBulkUpsertItems(payload);
+          else if (action === 'deleteItem') runner.apiDeleteItem(payload);
+          else if (action === 'saveReasons') runner.apiSaveReasons(payload);
+          else reject(new Error('Unknown action: ' + action));
+        });
+      }
+
+      // 2. 외부 호스팅 환경인 경우
+      const url = getGasApiUrl();
+      if (!url) {
+        openApiConfigModal();
+        throw new Error('구글 시트 연동 URL이 설정되지 않았습니다. 팝업에서 Web App URL을 등록해 주세요.');
+      }
+
+      const response = await fetch(url, {
+        method: 'POST',
+        body: JSON.stringify({ action: action, payload: payload || null }),
+        redirect: 'follow'
+      });
+
+      if (!response.ok) {
+        throw new Error(`서버 응답 오류 (HTTP ${response.status})`);
+      }
+
+      const resJson = await response.json();
+      if (resJson && resJson.error) {
+        throw new Error(resJson.error);
+      }
+      return resJson;
+    }
+
+
+    // 브라우저 기본 alert() 대신 깔끔한 인앱 모달 다이얼로그 사용
+    function showCustomDialog(msg, title) {
+      document.getElementById('customDialogTitle').innerText = title || '시스템 안내';
+      document.getElementById('customDialogMessage').innerText = msg;
+      document.getElementById('customDialogModal').classList.remove('hidden');
+    }
+
+    function closeCustomDialog() {
+      document.getElementById('customDialogModal').classList.add('hidden');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // 초기 로컬 폴백 데이터 즉시 세팅 후 구글 시트 백그라운드 동기화
+      const fallback = getLocalFallbackData();
+      applyServerData(fallback, true);
+      checkSavedLogin();
+
+      refreshFromGoogleSheet(false);
+
+      // 서비스 워커 등록 (PWA 전체화면 앱 지원)
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW reg error:', err));
+      }
+      updateApiStatusUI();
+
+      setInterval(() => {
+        if (state.isLoggedIn) refreshFromGoogleSheet(false);
+
+      // 서비스 워커 등록 (PWA 전체화면 앱 지원)
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW reg error:', err));
+      }
+      updateApiStatusUI();
+
+      }, 14000);
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#regStoreInput') && !e.target.closest('#storeDropdown')) {
+          document.getElementById('storeDropdown').classList.add('hidden');
+        }
+        if (!e.target.closest('#regItemInput') && !e.target.closest('#itemDropdown')) {
+          document.getElementById('itemDropdown').classList.add('hidden');
+        }
+      });
+    });
+
+    // =========================================================================
+    // 로그인 & 로그아웃 처리
+    // =========================================================================
+    function quickFillLogin(id, pin) {
+      document.getElementById('loginIdInput').value = id;
+      document.getElementById('loginPinInput').value = pin;
+      document.getElementById('loginErrorBox').classList.add('hidden');
+    }
+
+    function checkSavedLogin() {
+      try {
+        const savedCredsRaw = localStorage.getItem('mawang_device_saved_creds');
+        if (savedCredsRaw) {
+          const creds = JSON.parse(savedCredsRaw);
+          if (creds.id) document.getElementById('loginIdInput').value = creds.id;
+          if (creds.pin) document.getElementById('loginPinInput').value = creds.pin;
+          if (creds.autoLogin) {
+            const found = state.users.find(u => u.id.toLowerCase() === String(creds.id).toLowerCase() && String(u.pin || '1234') === String(creds.pin));
+            if (found) {
+              completeLoginSuccess(found);
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const idVal = document.getElementById('loginIdInput').value.trim();
+      const pinVal = document.getElementById('loginPinInput').value.trim();
+      const errBox = document.getElementById('loginErrorBox');
+
+      const found = state.users.find(u => u.id.toLowerCase() === idVal.toLowerCase());
+      if (!found) {
+        errBox.innerText = '존재하지 않는 아이디(사번)입니다. 아래 빠른 로그인 버튼을 눌러보세요.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (String(found.pin || '1234') !== String(pinVal)) {
+        errBox.innerText = '비밀번호(PIN)가 일치하지 않습니다. (초기 기본 비밀번호: 1234)';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      if (document.getElementById('rememberLoginChk').checked) {
+        localStorage.setItem('mawang_device_saved_creds', JSON.stringify({
+          id: found.id,
+          pin: pinVal,
+          autoLogin: true
+        }));
+      } else {
+        localStorage.removeItem('mawang_device_saved_creds');
+      }
+      completeLoginSuccess(found);
+    }
+
+    function completeLoginSuccess(userObj) {
+      state.isLoggedIn = true;
+      state.currentUser = userObj;
+      if (userObj.center && userObj.center !== '전체센터') {
+        state.selectedCenterFilter = userObj.center;
+      } else {
+        state.selectedCenterFilter = '전체센터';
+      }
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appWrapper').classList.remove('hidden');
+      renderAll();
+    }
+
+    function handleLogout() {
+      state.isLoggedIn = false;
+      try {
+        const savedCredsRaw = localStorage.getItem('mawang_device_saved_creds');
+        if (savedCredsRaw) {
+          const creds = JSON.parse(savedCredsRaw);
+          creds.autoLogin = false;
+          localStorage.setItem('mawang_device_saved_creds', JSON.stringify(creds));
+        }
+      } catch (e) {}
+      document.getElementById('appWrapper').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    function showLoading(text) {
+      document.getElementById('loadingText').innerText = text || '구글 스프레드시트에 저장 중입니다...';
+      document.getElementById('loadingOverlay').classList.remove('hidden');
+    }
+
+    function hideLoading() {
+      document.getElementById('loadingOverlay').classList.add('hidden');
+    }
+
+    function playChime(type) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = type === 'collect' ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(type === 'collect' ? 880 : 659.25, now + 0.13);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.start(now);
+        osc.stop(now + 0.42);
+      } catch (e) {}
+    }
+
+    function showToast(notif) {
+      playChime(notif.type === 'RETURN_COLLECTED' ? 'collect' : 'register');
+      document.getElementById('toastTitle').innerText = notif.title;
+      document.getElementById('toastMessage').innerText = notif.message;
+      const commentEl = document.getElementById('toastComment');
+      if (notif.comment) {
+        commentEl.innerText = '💬 코멘트: "' + notif.comment + '"';
+        commentEl.classList.remove('hidden');
+      } else {
+        commentEl.classList.add('hidden');
+      }
+      document.getElementById('liveToast').dataset.returnId = notif.returnId || '';
+      document.getElementById('liveToast').classList.remove('hidden');
+    }
+
+    function hideToast() {
+      document.getElementById('liveToast').classList.add('hidden');
+    }
+
+    function openToastTarget() {
+      const retId = document.getElementById('liveToast').dataset.returnId;
+      hideToast();
+      if (retId) openActionModal(retId);
+    }
+
+    function applyServerData(data, isInitial) {
+      if (!data) return;
+      if (data.returns) state.returns = data.returns;
+      if (data.users && data.users.length > 0) state.users = data.users;
+      if (!state.isLoggedIn) {
+        checkSavedLogin();
+      }
+      const foundCurrent = state.users.find(u => u.id === state.currentUser.id);
+      if (foundCurrent) state.currentUser = foundCurrent;
+
+      if (data.reasons && data.reasons.length > 0) state.reasons = data.reasons;
+      if (data.stores && data.stores.length > 0) state.stores = data.stores;
+      if (data.items && data.items.length > 0) state.items = data.items;
+      if (data.notifications) state.notifications = data.notifications;
+
+      if (data.spreadsheetUrl) {
+        document.getElementById('sheetDirectLink').href = data.spreadsheetUrl;
+      }
+
+      if (state.notifications.length > 0) {
+        const newest = state.notifications[0];
+        if (!isInitial && state.lastNotifId && state.lastNotifId !== newest.id) {
+          showToast(newest);
+        }
+        state.lastNotifId = newest.id;
+      }
+
+      renderAll();
+    }
+
+    async function refreshFromGoogleSheet(showSpinner, retryCount) {
+      const attempt = retryCount || 0;
+      const url = getGasApiUrl();
+
+      // GAS 환경도 아니고 외부 URL도 미설정인 경우 로컬 캐시 유지
+      if (!isGasEnv && !url) {
+        const saved = localStorage.getItem('mawang_gas_preview_v3');
+        if (saved) applyServerData(JSON.parse(saved), showSpinner);
+        updateApiStatusUI();
+        return;
+      }
+
+      if (showSpinner) showLoading('구글 스프레드시트 데이터를 동기화하는 중...');
+      try {
+        const res = await callGasApi('getAppData');
+        hideLoading();
+        applyServerData(res, showSpinner);
+        updateApiStatusUI();
+      } catch (err) {
+        hideLoading();
+        console.warn('Google Sheet 동기화 지연:', err.message);
+        if (attempt < 2) {
+          setTimeout(() => refreshFromGoogleSheet(false, attempt + 1), 1500);
+        } else {
+          const saved = localStorage.getItem('mawang_gas_preview_v3');
+          if (saved) applyServerData(JSON.parse(saved), false);
+        }
+      }
+    }
+
+    function renderAll() {
+      renderUserHeaderInfo();
+      renderDashboard();
+      renderRegistrationStatic();
+      renderNotifications();
+      renderSettings();
+      updateBadges();
+    }
+
+    function renderUserHeaderInfo() {
+      document.getElementById('loggedInUserLabel').innerText = `${state.currentUser.name} (${state.currentUser.center})`;
+      const perms = [];
+      if (state.currentUser.canRegister) perms.push('등록');
+      if (state.currentUser.canApprove) perms.push('승인');
+      if (state.currentUser.canCollect) perms.push('회수');
+      if (state.currentUser.canErp) perms.push('ERP');
+      if (state.currentUser.canAdmin) perms.push('관리자');
+      document.getElementById('currentUserPermBadge').innerText = `권한: ${perms.join('·') || '조회전용'}`;
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['DASHBOARD', 'REGISTER', 'NOTIFICATIONS', 'SETTINGS'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        const dBtn = document.getElementById('navBtn-' + t);
+        if (dBtn) {
+          dBtn.className = t === tab
+            ? 'px-3.5 py-2 rounded-lg text-xs font-bold transition bg-red-600 text-white'
+            : 'px-3.5 py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
+        }
+        const mBtn = document.getElementById('mobNav-' + t);
+        if (mBtn) {
+          mBtn.className = t === tab
+            ? 'relative flex flex-col items-center py-1 px-3 rounded-xl text-red-600 font-bold'
+            : 'relative flex flex-col items-center py-1 px-3 rounded-xl text-slate-500';
+        }
+      });
+    }
+
+    function switchAdminSubTab(sub) {
+      state.adminSubTab = sub;
+      ['USERS', 'ITEMS', 'REASONS', 'API_CONFIG'].forEach(s => {
+        const panel = document.getElementById('adminSubPanel-' + s);
+        const btn = document.getElementById('adminSubBtn-' + s);
+        if (panel) panel.classList.toggle('hidden', s !== sub);
+        if (btn) {
+          btn.className = s === sub
+            ? 'flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-900 text-white transition'
+            : 'flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        }
+      });
+      if (sub === 'API_CONFIG') updateApiStatusUI();
+    }
+
+    function toggleMobileSim() {
+      state.mobileSim = !state.mobileSim;
+      const wrapper = document.getElementById('appWrapper');
+      const dNav = document.getElementById('desktopNav');
+      const mNav = document.getElementById('mobileBottomNav');
+      const btn = document.getElementById('simToggleBtn');
+
+      if (state.mobileSim) {
+        wrapper.className = 'max-w-[430px] mx-auto shadow-2xl border-x-4 border-slate-900 min-h-screen bg-slate-50 flex flex-col';
+        dNav.classList.remove('md:flex');
+        mNav.classList.remove('md:hidden');
+        btn.innerText = '💻 PC 웹 뷰어';
+      } else {
+        wrapper.className = 'min-h-screen flex flex-col transition-all';
+        dNav.classList.add('md:flex');
+        mNav.classList.add('md:hidden');
+        btn.innerText = '📱 모바일 앱 뷰어';
+      }
+    }
+
+    // =========================================================================
+    // 관제 대시보드 렌더링
+    // =========================================================================
+    function renderDashboard() {
+      const centerTabsEl = document.getElementById('centerTabs');
+      const allCenters = ['전체센터', ...CENTERS];
+      centerTabsEl.innerHTML = allCenters.map(c => {
+        const active = state.selectedCenterFilter === c;
+        return `<button onclick="setCenterFilter('${c}')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold shrink-0 transition ${
+          active ? 'bg-slate-900 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+        }">${c}</button>`;
+      }).join('');
+
+      const centerItems = state.returns.filter(r => state.selectedCenterFilter === '전체센터' || r.center === state.selectedCenterFilter);
+      const counts = {
+        ALL: centerItems.length,
+        PENDING: centerItems.filter(r => r.status === 'PENDING').length,
+        APPROVED: centerItems.filter(r => r.status === 'APPROVED').length,
+        COLLECTED: centerItems.filter(r => r.status === 'COLLECTED').length,
+        ERP_REGISTERED: centerItems.filter(r => r.status === 'ERP_REGISTERED').length,
+        DISCREPANCY: centerItems.filter(r => r.hasDiscrepancy).length
+      };
+
+      const kpiCards = [
+        { key: 'ALL', label: '전체 반품 건수', cnt: counts.ALL, activeBg: 'bg-slate-900 text-white', border: 'border-slate-200' },
+        { key: 'PENDING', label: '1. 접수/승인대기', cnt: counts.PENDING, activeBg: 'bg-amber-500 text-white', border: 'border-amber-200' },
+        { key: 'APPROVED', label: '2. 승인(회수대기)', cnt: counts.APPROVED, activeBg: 'bg-blue-600 text-white', border: 'border-blue-200' },
+        { key: 'COLLECTED', label: '3. 회수완료(ERP대기)', cnt: counts.COLLECTED, activeBg: 'bg-emerald-600 text-white', border: 'border-emerald-200' },
+        { key: 'ERP_REGISTERED', label: '4. ERP 전표완료', cnt: counts.ERP_REGISTERED, activeBg: 'bg-purple-600 text-white', border: 'border-purple-200' }
+      ];
+
+      document.getElementById('kpiGrid').innerHTML = kpiCards.map(k => {
+        const active = state.selectedStatusFilter === k.key;
+        return `<button onclick="setStatusFilter('${k.key}')" class="p-3.5 rounded-2xl border text-left transition ${
+          active ? k.activeBg + ' shadow-md' : 'bg-white text-slate-800 ' + k.border
+        }">
+          <div class="text-xs font-bold opacity-85">${k.label}</div>
+          <div class="text-2xl font-extrabold mt-1">${k.cnt}건</div>
+        </button>`;
+      }).join('');
+
+      const discBtn = document.getElementById('discrepancyFilterBtn');
+      discBtn.innerText = `⚠️ 실회수 차이/코멘트 건만 보기 (${counts.DISCREPANCY}건)`;
+      discBtn.className = state.onlyDiscrepancy
+        ? 'px-3.5 py-2.5 rounded-xl border text-xs font-bold transition bg-orange-600 text-white border-orange-700'
+        : 'px-3.5 py-2.5 rounded-xl border text-xs font-bold transition bg-slate-50 text-slate-700 border-slate-200';
+
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = centerItems.filter(r => {
+        if (state.selectedStatusFilter !== 'ALL' && r.status !== state.selectedStatusFilter) return false;
+        if (state.onlyDiscrepancy && !r.hasDiscrepancy) return false;
+        if (q) {
+          const text = `${r.id} ${r.storeName} ${r.storeCode} ${r.reasonLabel} ${r.requesterName} ${(r.items || []).map(i => i.itemName).join(' ')}`.toLowerCase();
+          if (!text.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const listEl = document.getElementById('returnsListContainer');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="bg-white rounded-2xl p-12 text-center border border-slate-200 text-slate-400 text-sm font-semibold">조건에 해당하는 반품 내역이 없습니다.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(ret => {
+        const statusBadge = getStatusBadgeHtml(ret.status, ret.hasDiscrepancy);
+        const btnLabel = ret.status === 'PENDING'
+          ? '센터 승인 / 회수처리 ➔'
+          : ret.status === 'APPROVED'
+          ? '회수 완료 & 코멘트 입력 ➔'
+          : ret.status === 'COLLECTED'
+          ? 'ERP 반품전표 등록 ➔'
+          : '상세 내역 보기';
+
+        const btnColor = ret.status === 'PENDING'
+          ? 'bg-blue-600 text-white'
+          : ret.status === 'APPROVED'
+          ? 'bg-emerald-600 text-white'
+          : ret.status === 'COLLECTED'
+          ? 'bg-purple-600 text-white'
+          : 'bg-slate-100 text-slate-700';
+
+        const itemsHtml = (ret.items || []).map(it => {
+          const isDiff = Number(it.requestedQty) !== Number(it.collectedQty);
+          return `<span class="inline-block mr-3">• <strong>[${it.itemCode}] ${it.itemName}</strong>: ${
+            isDiff
+              ? `<span class="text-orange-700 font-bold">요청 ${it.requestedQty}${it.unit} ➔ 실회수 ${it.collectedQty}${it.unit}</span>`
+              : `${it.requestedQty}${it.unit}`
+          }</span>`;
+        }).join('');
+
+        const thumbHtml = (ret.photos && ret.photos.length > 0)
+          ? `<img src="${ret.photos[0]}" class="w-full h-full object-cover" /><span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] font-bold">📷 ${ret.photos.length}</span>`
+          : `<div class="w-full h-full flex items-center justify-center text-slate-400 text-[11px]">사진없음</div>`;
+
+        return `<div onclick="openActionModal('${ret.id}')" class="bg-white hover:bg-slate-50/80 rounded-2xl p-4 sm:p-5 shadow-xs border border-slate-200 hover:border-red-300 transition cursor-pointer">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5 flex-1 min-w-0">
+              <div class="relative w-20 h-20 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">${thumbHtml}</div>
+              <div class="flex-1 min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-xs font-bold">${ret.center}</span>
+                  ${statusBadge}
+                  <span class="text-xs text-slate-400 font-mono">${ret.id}</span>
+                </div>
+                <div class="flex flex-wrap items-baseline gap-2">
+                  <h4 class="font-extrabold text-base sm:text-lg text-slate-900">${ret.storeName}</h4>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">${ret.reasonLabel}</span>
+                </div>
+                <div class="text-xs sm:text-sm text-slate-700 font-medium">${itemsHtml}</div>
+                ${ret.requesterMemo ? `<p class="text-xs text-slate-500 truncate">[등록메모] ${ret.requesterMemo}</p>` : ''}
+                ${ret.collectionComment ? `<div class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold ${ret.hasDiscrepancy ? 'bg-orange-100 text-orange-900 border border-orange-300' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}">💬 [센터 회수코멘트] ${ret.collectionComment}</div>` : ''}
+              </div>
+            </div>
+            <div class="flex lg:flex-col items-center lg:items-end justify-between gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
+              <div class="text-xs text-slate-500 lg:text-right">
+                <div class="font-bold text-slate-700">${ret.requesterName}</div>
+                <div>${formatDateStr(ret.createdAt)}</div>
+              </div>
+              <button class="px-4 py-2.5 rounded-xl text-xs font-bold ${btnColor}">${btnLabel}</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function setCenterFilter(c) { state.selectedCenterFilter = c; renderDashboard(); }
+    function setStatusFilter(s) { state.selectedStatusFilter = s; renderDashboard(); }
+    function toggleDiscrepancyFilter() { state.onlyDiscrepancy = !state.onlyDiscrepancy; renderDashboard(); }
+
+    function getStatusBadgeHtml(status, hasDiscrepancy) {
+      if (status === 'PENDING') return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">⏳ 1. 승인대기</span>`;
+      if (status === 'APPROVED') return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-300">✅ 2. 센터승인(회수중)</span>`;
+      if (status === 'COLLECTED') return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">🚚 3. 회수완료 ${hasDiscrepancy ? '<strong class="text-orange-700">(차이있음)</strong>' : ''}</span>`;
+      if (status === 'ERP_REGISTERED') return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-300">📊 4. ERP전표완료</span>`;
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800">⛔ 반려됨</span>`;
+    }
+
+    // =========================================================================
+    // 반품 등록 화면
+    // =========================================================================
+    function renderRegistrationStatic() {
+      const hasRegPerm = Boolean(state.currentUser.canRegister);
+      document.getElementById('regNoPermUserName').innerText = state.currentUser.name;
+      document.getElementById('regNoPermBanner').classList.toggle('hidden', hasRegPerm);
+      document.getElementById('submitReturnBtn').disabled = !hasRegPerm;
+      document.getElementById('submitReturnBtn').className = hasRegPerm
+        ? 'w-full py-4 rounded-2xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold text-base shadow-lg'
+        : 'w-full py-4 rounded-2xl bg-slate-300 text-slate-500 font-bold text-base cursor-not-allowed';
+
+      const quickEl = document.getElementById('quickItemsChips');
+      const topItems = state.items.slice(0, 6);
+      quickEl.innerHTML = `<span class="text-xs text-slate-400 self-center mr-1">자주 쓰는 품목:</span>` +
+        topItems.map(it => `<button type="button" onclick="selectItemForReg('${it.code}')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 font-semibold border border-slate-200">+ [${it.code}] ${it.name}</button>`).join('');
+
+      const activeReasons = state.reasons.filter(r => r.active !== false);
+      if (activeReasons.length > 0 && !activeReasons.some(r => r.id === state.regSelectedReasonId)) {
+        state.regSelectedReasonId = activeReasons[0].id;
+      }
+
+      document.getElementById('reasonRadioGrid').innerHTML = activeReasons.map(r => {
+        const selected = r.id === state.regSelectedReasonId;
+        return `<button type="button" onclick="selectReason('${r.id}')" class="p-3.5 rounded-xl border text-left transition flex items-start gap-2.5 ${
+          selected ? 'border-red-600 bg-red-50/60 ring-2 ring-red-500/20' : 'border-slate-200 bg-white'
+        }">
+          <div class="w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center ${selected ? 'border-red-600 bg-red-600' : 'border-slate-300'}">
+            ${selected ? '<div class="w-1.5 h-1.5 rounded-full bg-white"></div>' : ''}
+          </div>
+          <div>
+            <div class="font-bold text-sm text-slate-900">${r.label}</div>
+            <div class="text-xs text-slate-500">${r.description || ''}</div>
+          </div>
+        </button>`;
+      }).join('');
+
+      renderRegSelectedItems();
+      renderRegPhotos();
+    }
+
+    function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationStatic(); }
+
+    function handleStoreSearch(val) {
+      const q = (val || '').trim().toLowerCase();
+      const dd = document.getElementById('storeDropdown');
+      const matches = state.stores.filter(s => !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)).slice(0, 30);
+      if (matches.length === 0) { dd.classList.add('hidden'); return; }
+      dd.innerHTML = matches.map(s => `<button type="button" onclick="pickStore('${s.code}', '${s.name.replace(/'/g, "\\'")}', '${s.center}')" class="w-full px-4 py-2.5 text-left hover:bg-red-50 flex items-center justify-between text-sm">
+        <span class="font-bold text-slate-800">${s.name} <small class="text-slate-400">(${s.code})</small></span>
+        <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${s.center}</span>
+      </button>`).join('');
+      dd.classList.remove('hidden');
+    }
+
+    function pickStore(code, name, center) {
+      state.regSelectedStore = { code, name, center };
+      document.getElementById('regStoreInput').value = name;
+      document.getElementById('regCenterSelect').value = center;
+      document.getElementById('storeDropdown').classList.add('hidden');
+    }
+
+    function handleItemSearch(val) {
+      const q = (val || '').trim().toLowerCase();
+      const dd = document.getElementById('itemDropdown');
+      const matches = state.items.filter(it => !q || it.name.toLowerCase().includes(q) || String(it.code).toLowerCase().includes(q)).slice(0, 30);
+      if (matches.length === 0) { dd.classList.add('hidden'); return; }
+      dd.innerHTML = matches.map(it => `<button type="button" onclick="selectItemForReg('${it.code}')" class="w-full px-4 py-2.5 text-left hover:bg-red-50 flex items-center justify-between text-sm">
+        <div>
+          <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${it.code}</span>
+          <span class="font-bold text-slate-800">${it.name}</span>
+          ${it.isWeightItem ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">중량(kg)</span>' : ''}
+        </div>
+        <span class="text-xs text-slate-500">${it.unit} · ${Number(it.price).toLocaleString()}원</span>
+      </button>`).join('');
+      dd.classList.remove('hidden');
+    }
+
+    function selectItemForReg(code) {
+      const found = state.items.find(i => String(i.code) === String(code));
+      if (!found) return;
+      const existing = state.regLineItems.find(li => String(li.itemCode) === String(code));
+      if (existing) {
+        existing.requestedQty = Number((existing.requestedQty + 1).toFixed(2));
+        existing.collectedQty = existing.requestedQty;
+      } else {
+        state.regLineItems.push({
+          itemCode: found.code,
+          itemName: found.name,
+          spec: found.spec || '-',
+          unit: found.unit || 'EA',
+          unitPrice: Number(found.price || 0),
+          requestedQty: found.isWeightItem ? 5.0 : 1,
+          collectedQty: found.isWeightItem ? 5.0 : 1,
+          isWeightItem: Boolean(found.isWeightItem)
+        });
+      }
+      document.getElementById('regItemInput').value = '';
+      document.getElementById('itemDropdown').classList.add('hidden');
+      renderRegSelectedItems();
+    }
+
+    function addManualItem() {
+      const val = document.getElementById('regItemInput').value.trim();
+      if (!val) return;
+      const isWeight = val.includes('(R)') || val.toLowerCase().includes('kg');
+      state.regLineItems.push({
+        itemCode: 'M-' + String(Date.now()).slice(-3),
+        itemName: val,
+        spec: isWeight ? '중량(kg)' : '단품',
+        unit: isWeight ? 'kg' : 'BOX',
+        unitPrice: 0,
+        requestedQty: 1,
+        collectedQty: 1,
+        isWeightItem: isWeight
+      });
+      document.getElementById('regItemInput').value = '';
+      document.getElementById('itemDropdown').classList.add('hidden');
+      renderRegSelectedItems();
+    }
+
+    function renderRegSelectedItems() {
+      const container = document.getElementById('selectedItemsContainer');
+      if (state.regLineItems.length === 0) {
+        container.innerHTML = `<div class="text-center py-5 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">반품할 품목을 위에서 검색하거나 선택해 추가해 주세요.</div>`;
+        return;
+      }
+      container.innerHTML = state.regLineItems.map((li, idx) => `<div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+        <div>
+          <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${li.itemCode}</span>
+          <span class="font-bold text-sm text-slate-900">${li.itemName}</span>
+          <span class="text-xs text-slate-400 ml-1">(${li.unit})</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="number" step="0.01" min="0.01" value="${li.requestedQty}" onchange="updateRegItemQty(${idx}, this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white text-right font-bold text-sm" />
+          <span class="text-xs font-bold text-slate-600">${li.unit}</span>
+          <button type="button" onclick="removeRegItem(${idx})" class="text-slate-400 hover:text-red-600 px-1.5">✕</button>
+        </div>
+      </div>`).join('');
+    }
+
+    function updateRegItemQty(idx, val) {
+      const num = parseFloat(val);
+      state.regLineItems[idx].requestedQty = isNaN(num) || num <= 0 ? 1 : num;
+      state.regLineItems[idx].collectedQty = state.regLineItems[idx].requestedQty;
+    }
+
+    function removeRegItem(idx) {
+      state.regLineItems.splice(idx, 1);
+      renderRegSelectedItems();
+    }
+
+    async function handlePhotoFiles(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      const remain = 10 - state.regPhotos.length;
+      if (remain <= 0) { showCustomDialog('사진은 최대 10장까지만 첨부할 수 있습니다.'); return; }
+      const files = Array.from(fileList).slice(0, remain);
+      showLoading('고화질 사진을 고속 전송용으로 압축 중입니다...');
+      for (const file of files) {
+        const compressed = await compressPhoto(file);
+        state.regPhotos.push(compressed);
+      }
+      hideLoading();
+      renderRegPhotos();
+    }
+
+    function compressPhoto(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width, h = img.height, maxW = 1024;
+            if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderRegPhotos() {
+      document.getElementById('photoCounterBadge').innerText = `${state.regPhotos.length} / 10장`;
+      const grid = document.getElementById('photoPreviewGrid');
+      if (state.regPhotos.length === 0) { grid.innerHTML = ''; return; }
+      grid.innerHTML = state.regPhotos.map((src, idx) => `<div class="relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+        <img src="${src}" class="w-full h-full object-cover" />
+        <button type="button" onclick="removeRegPhoto(${idx})" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-red-600 text-white text-xs font-bold">✕</button>
+      </div>`).join('');
+    }
+
+    function removeRegPhoto(idx) { state.regPhotos.splice(idx, 1); renderRegPhotos(); }
+
+    function submitNewReturn() {
+      if (!state.currentUser.canRegister) {
+        showCustomDialog('현재 로그인된 계정은 [반품 등록 권한]이 없습니다.');
+        return;
+      }
+      const storeNameInput = document.getElementById('regStoreInput').value.trim();
+      if (!storeNameInput) { showCustomDialog('반품할 가맹점을 선택하거나 입력해 주세요.'); return; }
+      if (state.regLineItems.length === 0) { showCustomDialog('반품할 품목을 최소 1개 이상 추가해 주세요.'); return; }
+
+      const center = document.getElementById('regCenterSelect').value;
+      const reasonObj = state.reasons.find(r => r.id === state.regSelectedReasonId) || state.reasons[0] || { id: 'reason-1', label: '1. 콜라겐 불량' };
+      const memo = document.getElementById('regMemoInput').value.trim();
+
+      const payload = {
+        storeCode: state.regSelectedStore ? state.regSelectedStore.code : '직접입력',
+        storeName: storeNameInput,
+        center: center,
+        requesterId: state.currentUser.id,
+        requesterName: state.currentUser.name,
+        requesterRole: state.currentUser.dept,
+        reasonId: reasonObj.id,
+        reasonLabel: reasonObj.label,
+        requesterMemo: memo,
+        items: state.regLineItems,
+        photos: state.regPhotos
+      };
+
+      showLoading('구글 스프레드시트와 드라이브에 반품 내역 및 사진을 저장 중입니다...');
+
+      try {
+        const res = await callGasApi('createReturn', payload);
+        hideLoading();
+        resetRegForm();
+        applyServerData(res, false);
+        switchTab('DASHBOARD');
+        if (res.notifications && res.notifications[0]) showToast(res.notifications[0]);
+        showCustomDialog('반품 등록이 정상적으로 완료되었습니다!\n물류센터로 알림이 발송되었습니다.', '등록 완료');
+      } catch (err) {
+        hideLoading();
+        showCustomDialog('등록 중 오류가 발생했습니다: ' + err.message, '등록 오류');
+      }
+    }
+
+    function resetRegForm() {
+      state.regSelectedStore = null;
+      state.regLineItems = [];
+      state.regPhotos = [];
+      document.getElementById('regStoreInput').value = '';
+      document.getElementById('regMemoInput').value = '';
+      renderRegistrationStatic();
+    }
+
+    // =========================================================================
+    // 상세 보기 및 전과정 처리 모달
+    // =========================================================================
+    function openActionModal(returnId) {
+      const ret = state.returns.find(r => r.id === returnId);
+      if (!ret) return;
+      state.activeModalReturnId = returnId;
+      state.modalEditableItems = JSON.parse(JSON.stringify(ret.items || []));
+      state.modalHasDiscrepancy = Boolean(ret.hasDiscrepancy);
+
+      renderModalContent(ret);
+      document.getElementById('actionModal').classList.remove('hidden');
+    }
+
+    function closeActionModal() {
+      document.getElementById('actionModal').classList.add('hidden');
+    }
+
+    function renderModalContent(ret) {
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      const u = state.currentUser;
+      const canEditQty = (ret.status === 'PENDING' || ret.status === 'APPROVED') && u.canCollect;
+
+      const photosHtml = (ret.photos && ret.photos.length > 0)
+        ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${ret.photos.map((p, i) => `<a href="${(ret.drivePhotoLinks && ret.drivePhotoLinks[i]) || '#'}" target="_blank" class="block aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-900"><img src="${p}" class="w-full h-full object-cover" /></a>`).join('')}</div>`
+        : `<div class="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-400">첨부된 사진이 없습니다.</div>`;
+
+      const itemsRowsHtml = state.modalEditableItems.map((it, idx) => `<div class="p-3 flex items-center justify-between gap-2 border-b border-slate-100">
+        <div>
+          <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${it.itemCode}</span>
+          <span class="font-bold text-sm text-slate-900">${it.itemName}</span>
+          <div class="text-xs text-slate-500 mt-0.5">가맹팀 요청: <strong>${it.requestedQty} ${it.unit}</strong></div>
+        </div>
+        <div class="text-right">
+          <span class="block text-[10px] font-bold text-emerald-700">실제 회수수량(중량)</span>
+          ${canEditQty
+            ? `<div class="flex items-center gap-1 mt-0.5"><input type="number" step="0.01" value="${it.collectedQty}" onchange="handleModalQtyChange(${idx}, this.value)" class="w-20 px-2 py-1 rounded-lg border border-emerald-400 bg-emerald-50 text-right font-extrabold text-sm text-emerald-950" /><span class="text-xs font-bold">${it.unit}</span></div>`
+            : `<span class="font-extrabold text-sm text-emerald-700">${it.collectedQty} ${it.unit}</span>`
+          }
+        </div>
+      </div>`).join('');
+
+      let actionPanelHtml = '';
+      if (ret.status === 'PENDING') {
+        if (u.canApprove) {
+          actionPanelHtml += `<div class="bg-blue-50 rounded-2xl p-4 border border-blue-200 space-y-3">
+            <div class="font-bold text-blue-950 text-sm">✅ [센터 1단계] 반품 접수 승인 처리</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="modalSchedDate" type="date" value="${ret.approvalScheduledDate || tomorrow}" class="px-3 py-2 rounded-xl border border-blue-300 bg-white text-sm font-bold" />
+              <input id="modalApproveNote" type="text" value="${ret.approvalNote || '익일 배송기사 방문 시 실물 회수 예정'}" class="sm:col-span-2 px-3 py-2 rounded-xl border border-blue-300 bg-white text-sm" />
+            </div>
+            <button onclick="submitStatusUpdate('APPROVE')" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow">반품 승인 완료 (회수 대기 전환)</button>
+          </div>`;
+        } else {
+          actionPanelHtml += `<div class="p-3.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">🔒 현재 계정(${u.name})은 [센터승인 권한]이 없습니다.</div>`;
+        }
+      }
+
+      if (ret.status === 'APPROVED' || ret.status === 'PENDING') {
+        if (u.canCollect) {
+          actionPanelHtml += `<div class="bg-emerald-50 rounded-2xl p-4 border-2 border-emerald-300 space-y-3 mt-3">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-emerald-950 text-sm">🚚 [센터 2단계] 실물 회수 완료 & 차이 코멘트 등록</span>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">등록자 앱 알림 발송</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="discBtnFalse" onclick="setModalDiscrepancy(false)" class="p-2.5 rounded-xl border text-xs font-bold ${!state.modalHasDiscrepancy ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white text-slate-700'}">✅ 100% 등록대로 회수됨</button>
+              <button type="button" id="discBtnTrue" onclick="setModalDiscrepancy(true)" class="p-2.5 rounded-xl border text-xs font-bold ${state.modalHasDiscrepancy ? 'bg-orange-600 text-white border-orange-700' : 'bg-white text-slate-700'}">⚠️ 실회수 수량/상태 차이 있음</button>
+            </div>
+            <textarea id="modalCollectComment" rows="3" placeholder="회수 완료 코멘트를 입력해 주세요. (예: 3박스 요청 중 1박스는 매장에서 자체 소진하여 실제 2박스만 회수 완료함)" class="w-full p-3 rounded-xl border border-emerald-300 bg-white text-sm">${ret.collectionComment || ''}</textarea>
+            <button onclick="submitStatusUpdate('COLLECT')" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg">회수 완료 확정 및 등록자(${ret.requesterName})에게 앱 알림 발송</button>
+          </div>`;
+        }
+      }
+
+      if (ret.status === 'COLLECTED') {
+        if (u.canErp) {
+          const erpGuide = ret.center.includes('전주')
+            ? '전주센터 규칙: 물류담 [납품수량] 칸에 음수(-)로 입력하십시오.'
+            : `${ret.center} 규칙: 물류담 [납품수량 = 0], [반품수량 = 양수(+)]로 입력하십시오.`;
+          actionPanelHtml += `<div class="bg-purple-50 rounded-2xl p-4 border-2 border-purple-300 space-y-3">
+            <div class="font-bold text-purple-950 text-sm">📊 [최종 단계] 물류담 ERP 반품 전표 등록 완료</div>
+            <div class="p-2.5 rounded-xl bg-white border border-purple-200 text-xs text-purple-900 font-semibold">💡 ${erpGuide}</div>
+            <input id="modalErpSlip" type="text" value="${ret.erpSlipNo || '물류담 반품전표 입력완료'}" class="w-full px-3.5 py-2.5 rounded-xl border border-purple-300 bg-white text-sm font-bold" />
+            <button onclick="submitStatusUpdate('ERP')" class="w-full py-3.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm shadow-lg">ERP 반품 전표 등록 완료 마감</button>
+          </div>`;
+        } else {
+          actionPanelHtml += `<div class="p-3.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">🔒 현재 계정(${u.name})은 [ERP전표 권한]이 없습니다.</div>`;
+        }
+      }
+
+      document.getElementById('modalContent').innerHTML = `
+        <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+          <div>
+            <span class="px-2 py-0.5 rounded bg-red-600 text-xs font-bold mr-1.5">${ret.center}</span>
+            <span class="font-extrabold text-base sm:text-lg">${ret.storeName}</span>
+            <p class="text-xs text-slate-400 mt-0.5">접수번호: ${ret.id} · 등록자: ${ret.requesterName}</p>
+          </div>
+          <button onclick="closeActionModal()" class="p-2 rounded-full bg-slate-800 text-slate-300 hover:text-white">✕</button>
+        </div>
+        <div class="p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <div><span class="text-xs text-slate-500">반품 사유:</span> <strong class="text-sm text-red-700 ml-1">${ret.reasonLabel}</strong></div>
+            ${getStatusBadgeHtml(ret.status, ret.hasDiscrepancy)}
+          </div>
+          ${ret.requesterMemo ? `<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-slate-800"><strong>📝 등록자 추가 메모:</strong> ${ret.requesterMemo}</div>` : ''}
+          ${ret.collectionComment ? `<div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-950 font-semibold"><strong>🚚 센터 회수 코멘트:</strong> ${ret.collectionComment}</div>` : ''}
+          <div>
+            <div class="text-xs font-bold text-slate-700 mb-1.5">📷 첨부된 현장 사진 (${(ret.photos || []).length}장)</div>
+            ${photosHtml}
+          </div>
+          <div class="rounded-xl border border-slate-200 overflow-hidden">
+            <div class="bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700">반품 품목 및 실제 회수 수량(중량)</div>
+            ${itemsRowsHtml}
+          </div>
+          ${actionPanelHtml}
+        </div>
+      `;
+    }
+
+    function handleModalQtyChange(idx, val) {
+      const num = parseFloat(val);
+      state.modalEditableItems[idx].collectedQty = isNaN(num) || num < 0 ? 0 : num;
+      const anyDiff = state.modalEditableItems.some(it => Number(it.requestedQty) !== Number(it.collectedQty));
+      setModalDiscrepancy(anyDiff);
+    }
+
+    function setModalDiscrepancy(flag) {
+      state.modalHasDiscrepancy = flag;
+      const bFalse = document.getElementById('discBtnFalse');
+      const bTrue = document.getElementById('discBtnTrue');
+      if (bFalse && bTrue) {
+        bFalse.className = 'p-2.5 rounded-xl border text-xs font-bold ' + (!flag ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white text-slate-700');
+        bTrue.className = 'p-2.5 rounded-xl border text-xs font-bold ' + (flag ? 'bg-orange-600 text-white border-orange-700' : 'bg-white text-slate-700');
+      }
+    }
+
+    function submitStatusUpdate(action) {
+      const id = state.activeModalReturnId;
+      const ret = state.returns.find(r => r.id === id);
+      if (!ret) return;
+
+      const payload = { id: id, action: action, actorName: state.currentUser.name };
+
+      if (action === 'APPROVE') {
+        payload.scheduledDate = document.getElementById('modalSchedDate').value;
+        payload.approvalNote = document.getElementById('modalApproveNote').value.trim();
+      } else if (action === 'COLLECT') {
+        const comment = document.getElementById('modalCollectComment').value.trim();
+        const anyDiff = state.modalEditableItems.some(it => Number(it.requestedQty) !== Number(it.collectedQty));
+        const finalDisc = state.modalHasDiscrepancy || anyDiff;
+        if (finalDisc && !comment) {
+          showCustomDialog('반품 등록 수량과 실제 회수 수량에 차이가 있는 경우, 반드시 [회수 완료 코멘트]를 입력해 주세요!');
+          return;
+        }
+        payload.updatedItems = state.modalEditableItems;
+        payload.hasDiscrepancy = finalDisc;
+        payload.collectionComment = comment || '등록 수량과 실물 회수량 100% 일치 확인 완료';
+      } else if (action === 'ERP') {
+        payload.erpSlipNo = document.getElementById('modalErpSlip').value.trim();
+      }
+
+      closeActionModal();
+      showLoading('구글 스프레드시트에 처리 상태 및 코멘트를 업데이트 중입니다...');
+
+      try {
+        const res = await callGasApi('updateReturnStatus', payload);
+        hideLoading();
+        applyServerData(res, false);
+        if (res.notifications && res.notifications[0]) showToast(res.notifications[0]);
+      } catch (err) {
+        hideLoading();
+        showCustomDialog('업데이트 처리 실패: ' + err.message, '처리 오류');
+      }
+    }
+
+    // =========================================================================
+    // 통합 관리 센터: 계정/권한 + 품목 + 사유 + 엑셀 업로드
+    // =========================================================================
+    function renderSettings() {
+      renderAdminUsersTable();
+      renderAdminItemsTable();
+      renderAdminReasonsList();
+    }
+
+    function renderAdminUsersTable() {
+      const tbody = document.getElementById('usersTableBody');
+      tbody.innerHTML = state.users.map((u, idx) => `<tr class="hover:bg-slate-50">
+        <td class="py-2.5 px-3 font-mono font-bold text-slate-800">${u.id}</td>
+        <td class="py-2.5 px-3 font-mono text-slate-500">${u.pin || '1234'}</td>
+        <td class="py-2.5 px-3 font-bold text-slate-900">${u.name}</td>
+        <td class="py-2.5 px-3 text-slate-600">${u.dept || '-'}</td>
+        <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-xs">${u.center}</span></td>
+        <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canRegister ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canRegister', this.checked)" class="w-4 h-4 accent-red-600 cursor-pointer" /></td>
+        <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canApprove ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canApprove', this.checked)" class="w-4 h-4 accent-blue-600 cursor-pointer" /></td>
+        <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canCollect ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canCollect', this.checked)" class="w-4 h-4 accent-emerald-600 cursor-pointer" /></td>
+        <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canErp ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canErp', this.checked)" class="w-4 h-4 accent-purple-600 cursor-pointer" /></td>
+        <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canAdmin ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canAdmin', this.checked)" class="w-4 h-4 accent-slate-900 cursor-pointer" /></td>
+        <td class="py-2.5 px-3 text-center"><button onclick="deleteUserFromUI(${idx})" class="text-xs font-bold text-red-600 hover:underline">삭제</button></td>
+      </tr>`).join('');
+    }
+
+    function toggleUserPerm(idx, key, checked) {
+      state.users[idx][key] = Boolean(checked);
+      syncUsersToSheet();
+    }
+
+    function addNewUserFromUI() {
+      const id = document.getElementById('newUserId').value.trim();
+      const pin = document.getElementById('newUserPin').value.trim() || '1234';
+      const name = document.getElementById('newUserName').value.trim();
+      const dept = document.getElementById('newUserDept').value.trim();
+      const center = document.getElementById('newUserCenter').value;
+
+      if (!id || !name) {
+        showCustomDialog('아이디(사번)와 성명(직급)을 입력해 주세요.');
+        return;
+      }
+
+      const newUser = {
+        id: id,
+        pin: pin,
+        name: name,
+        dept: dept || '미지정',
+        center: center,
+        canRegister: document.getElementById('newUserPermReg').checked,
+        canApprove: document.getElementById('newUserPermApp').checked,
+        canCollect: document.getElementById('newUserPermCol').checked,
+        canErp: document.getElementById('newUserPermErp').checked,
+        canAdmin: document.getElementById('newUserPermAdm').checked,
+        active: true
+      };
+
+      const existIdx = state.users.findIndex(u => u.id.toLowerCase() === id.toLowerCase());
+      if (existIdx >= 0) {
+        state.users[existIdx] = newUser;
+      } else {
+        state.users.push(newUser);
+      }
+
+      document.getElementById('newUserId').value = '';
+      document.getElementById('newUserName').value = '';
+      document.getElementById('newUserDept').value = '';
+      syncUsersToSheet();
+    }
+
+    function deleteUserFromUI(idx) {
+      if (state.users.length <= 1) { showCustomDialog('최소 1명의 계정은 유지되어야 합니다.'); return; }
+      state.users.splice(idx, 1);
+      syncUsersToSheet();
+    }
+
+    async function syncUsersToSheet() {
+      renderAll();
+      showLoading('구글 스프레드시트 [사용자계정관리] 탭에 계정 및 권한을 저장 중...');
+      try {
+        const res = await callGasApi('saveUsers', state.users);
+        hideLoading();
+        applyServerData(res, false);
+        showToast({ title: '👤 계정 저장 완료', message: '계정 및 세부 권한이 구글 시트에 안전하게 저장되었습니다.' });
+      } catch (err) {
+        hideLoading();
+        showCustomDialog('계정 저장 오류: ' + err.message, '저장 오류');
+      }
+    }
+
+    function downloadUserExcelTemplate() {
+      const rows = state.users.map(u => ({
+        '아이디(사번)': u.id,
+        '비밀번호(PIN)': u.pin || '1234',
+        '성명(직급)': u.name,
+        '소속부서': u.dept || '',
+        '관할센터': u.center || '전체센터',
+        '반품등록권한(Y/N)': u.canRegister ? 'Y' : 'N',
+        '센터승인권한(Y/N)': u.canApprove ? 'Y' : 'N',
+        '회수완료권한(Y/N)': u.canCollect ? 'Y' : 'N',
+        'ERP전표권한(Y/N)': u.canErp ? 'Y' : 'N',
+        '관리자설정권한(Y/N)': u.canAdmin ? 'Y' : 'N'
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '사용자계정양식');
+      XLSX.writeFile(wb, '마왕족발_사용자계정_엑셀업로드양식.xlsx');
+    }
+
+    function handleUserExcelUpload(files) {
+      if (!files || files.length === 0) return;
+      const file = files[0];
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+          let count = 0;
+          const userMap = new Map(state.users.map(u => [u.id, u]));
+
+          jsonRows.forEach(r => {
+            const id = String(r['아이디(사번)'] || r['아이디'] || r['사번'] || r['ID'] || '').trim();
+            const name = String(r['성명(직급)'] || r['성명'] || r['이름'] || r['담당자명'] || '').trim();
+            if (!id || !name) return;
+
+            const parseYN = (v, def) => {
+              const s = String(v || '').trim().toUpperCase();
+              if (s === 'Y' || s === 'O' || s === '1' || s === 'TRUE' || s === '가능') return true;
+              if (s === 'N' || s === 'X' || s === '0' || s === 'FALSE' || s === '불가') return false;
+              return def;
+            };
+
+            userMap.set(id, {
+              id: id,
+              pin: String(r['비밀번호(PIN)'] || r['비밀번호'] || '1234').trim(),
+              name: name,
+              dept: String(r['소속부서'] || r['부서'] || '').trim(),
+              center: String(r['관할센터'] || r['센터'] || '전체센터').trim(),
+              canRegister: parseYN(r['반품등록권한(Y/N)'] ?? r['반품등록권한'], true),
+              canApprove: parseYN(r['센터승인권한(Y/N)'] ?? r['센터승인권한'], false),
+              canCollect: parseYN(r['회수완료권한(Y/N)'] ?? r['회수완료권한'], false),
+              canErp: parseYN(r['ERP전표권한(Y/N)'] ?? r['ERP전표권한'], false),
+              canAdmin: parseYN(r['관리자설정권한(Y/N)'] ?? r['관리자권한'], false),
+              active: true
+            });
+            count++;
+          });
+
+          if (count === 0) {
+            showCustomDialog('엑셀 파일에서 [아이디(사번)]과 [성명(직급)] 열을 찾을 수 없습니다.');
+            return;
+          }
+
+          state.users = Array.from(userMap.values());
+          showCustomDialog(`총 ${count}명의 사용자 계정 및 권한을 엑셀에서 읽어왔습니다. 구글 스프레드시트에 일괄 저장합니다!`);
+          syncUsersToSheet();
+        } catch (err) {
+          showCustomDialog('엑셀 파일 읽기 오류: ' + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function renderAdminItemsTable() {
+      document.getElementById('totalItemsCountBadge').innerText = state.items.length;
+      const q = (document.getElementById('adminItemSearchInput').value || '').trim().toLowerCase();
+      const filtered = state.items.filter(it => !q || String(it.code).toLowerCase().includes(q) || it.name.toLowerCase().includes(q));
+      const tbody = document.getElementById('adminItemsTableBody');
+      tbody.innerHTML = filtered.slice(0, 150).map(it => `<tr class="hover:bg-slate-50">
+        <td class="py-2 px-3.5 font-mono font-bold text-slate-800">${it.code}</td>
+        <td class="py-2 px-3.5 font-bold text-slate-900">${it.name}</td>
+        <td class="py-2 px-3.5 text-slate-500">${it.spec || '-'}</td>
+        <td class="py-2 px-3.5 font-semibold">${it.unit}</td>
+        <td class="py-2 px-3.5 text-right font-mono">${Number(it.price || 0).toLocaleString()}원</td>
+        <td class="py-2 px-3.5 text-center">${it.isWeightItem ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-xs">중량(kg)</span>' : '-'}</td>
+        <td class="py-2 px-3.5 text-center"><button onclick="deleteItemFromUI('${it.code}')" class="text-xs font-bold text-red-600 hover:underline">삭제</button></td>
+      </tr>`).join('');
+    }
+
+    function addNewItemFromUI() {
+      const code = document.getElementById('newItemCode').value.trim();
+      const name = document.getElementById('newItemName').value.trim();
+      const spec = document.getElementById('newItemSpec').value.trim();
+      const unit = document.getElementById('newItemUnit').value.trim() || 'EA';
+      const price = parseInt(document.getElementById('newItemPrice').value, 10) || 0;
+      const isWeight = document.getElementById('newItemIsWeight').checked || name.includes('(R)') || unit.toLowerCase() === 'kg';
+
+      if (!code || !name) {
+        showCustomDialog('품목코드와 품목명을 모두 입력해 주세요.');
+        return;
+      }
+
+      const newItem = { code, name, spec: spec || (isWeight ? '중량(kg)' : '단품'), unit: isWeight ? 'kg' : unit, price, isWeightItem: isWeight };
+      upsertItemsToSheet([newItem]);
+
+      document.getElementById('newItemCode').value = '';
+      document.getElementById('newItemName').value = '';
+      document.getElementById('newItemSpec').value = '';
+    }
+
+    function deleteItemFromUI(code) {
+      state.items = state.items.filter(it => String(it.code) !== String(code));
+      renderAll();
+      showLoading('구글 스프레드시트에서 품목을 삭제 중...');
+      try {
+        const res = await callGasApi('deleteItem', code);
+        hideLoading();
+        applyServerData(res, false);
+      } catch (err) {
+        hideLoading();
+        showCustomDialog('품목 삭제 실패: ' + err.message, '오류');
+      }
+    }
+
+    function upsertItemsToSheet(newItemsArray) {
+      const map = new Map(state.items.map(i => [String(i.code), i]));
+      newItemsArray.forEach(ni => map.set(String(ni.code), ni));
+      state.items = Array.from(map.values());
+      renderAll();
+
+      showLoading(`구글 스프레드시트 [품목목록] 탭에 ${newItemsArray.length}개 품목을 저장 중...`);
+      try {
+        const res = await callGasApi('bulkUpsertItems', newItemsArray);
+        hideLoading();
+        applyServerData(res, false);
+        showCustomDialog(`${newItemsArray.length}개 품목이 구글 스프레드시트에 성공적으로 반영되었습니다.`, '품목 저장 완료');
+      } catch (err) {
+        hideLoading();
+        showCustomDialog('품목 저장 오류: ' + err.message, '저장 오류');
+      }
+    }
+
+    function downloadItemExcelTemplate() {
+      const rows = state.items.slice(0, 30).map(it => ({
+        '품목코드': it.code,
+        '품목명': it.name,
+        '규격': it.spec || '',
+        '단위': it.unit || 'EA',
+        '공급단가(VAT별도)': it.price || 0,
+        '중량(kg)입력품목여부(Y/N)': it.isWeightItem ? 'Y' : 'N'
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '품목마스터양식');
+      XLSX.writeFile(wb, '마왕족발_품목코드_엑셀업로드양식.xlsx');
+    }
+
+    function handleItemExcelUpload(files) {
+      if (!files || files.length === 0) return;
+      const file = files[0];
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+          const parsedItems = [];
+          jsonRows.forEach(r => {
+            const code = String(r['품목코드'] || r['코드'] || r['품번'] || '').trim();
+            const name = String(r['품목명'] || r['품명'] || r['상품명'] || '').trim();
+            if (!code || !name) return;
+
+            const spec = String(r['규격'] || '').trim();
+            const unit = String(r['단위'] || 'EA').trim();
+            const rawPrice = String(r['공급단가(VAT별도)'] || r['단가'] || r['공급단가'] || '0').replace(/,/g, '');
+            const price = parseInt(rawPrice, 10) || 0;
+            const ynVal = String(r['중량(kg)입력품목여부(Y/N)'] || r['중량품목'] || '').trim().toUpperCase();
+            const isWeight = ynVal === 'Y' || name.includes('(R)') || unit.toLowerCase() === 'kg';
+
+            parsedItems.push({ code, name, spec, unit: isWeight ? 'kg' : unit, price, isWeightItem: isWeight });
+          });
+
+          if (parsedItems.length === 0) {
+            showCustomDialog('엑셀 파일에서 [품목코드]와 [품목명(또는 품명)] 열을 찾을 수 없습니다.');
+            return;
+          }
+
+          showCustomDialog(`총 ${parsedItems.length}개의 품목 데이터를 엑셀에서 읽어왔습니다. 구글 스프레드시트에 일괄 업로드합니다!`);
+          upsertItemsToSheet(parsedItems);
+        } catch (err) {
+          showCustomDialog('엑셀 파일 읽기 오류: ' + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function renderAdminReasonsList() {
+      const listEl = document.getElementById('settingsReasonsList');
+      listEl.innerHTML = state.reasons.map((r, idx) => `<div class="p-3.5 flex items-center justify-between bg-white">
+        <div>
+          <div class="font-bold text-sm text-slate-900">${r.label}</div>
+          <div class="text-xs text-slate-500">${r.description || ''}</div>
+        </div>
+        <button onclick="deleteReasonFromUI(${idx})" class="px-2.5 py-1 rounded-lg text-xs font-bold text-red-600 hover:bg-red-50">삭제</button>
+      </div>`).join('');
+    }
+
+    function addReasonFromUI() {
+      const label = document.getElementById('newReasonLabel').value.trim();
+      const desc = document.getElementById('newReasonDesc').value.trim();
+      if (!label) return;
+      state.reasons.push({ id: 'reason-' + Date.now(), order: state.reasons.length + 1, label, description: desc || '관리자 추가 사유', active: true });
+      document.getElementById('newReasonLabel').value = '';
+      document.getElementById('newReasonDesc').value = '';
+      syncReasonsToSheet();
+    }
+
+    function deleteReasonFromUI(idx) {
+      if (state.reasons.length <= 1) return;
+      state.reasons.splice(idx, 1);
+      syncReasonsToSheet();
+    }
+
+    async function syncReasonsToSheet() {
+      renderAll();
+      showLoading('구글 스프레드시트 [반품사유설정] 탭에 저장 중...');
+      try {
+        const res = await callGasApi('saveReasons', state.reasons);
+        hideLoading();
+        applyServerData(res, false);
+      } catch (err) {
+        hideLoading();
+        showCustomDialog('사유 저장 실패: ' + err.message, '저장 오류');
+      }
+    }
+
+    function renderNotifications() {
+      const container = document.getElementById('notificationsListContainer');
+      if (state.notifications.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 text-sm">알림 내역이 없습니다.</div>`;
+        return;
+      }
+      container.innerHTML = state.notifications.map(n => {
+        const unread = !state.readNotifIds.includes(n.id);
+        return `<div onclick="handleNotifClick('${n.id}', '${n.returnId}')" class="p-4 rounded-2xl border cursor-pointer transition ${
+          unread ? 'bg-red-50/40 border-red-300' : 'bg-white border-slate-200'
+        }">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-sm text-slate-900">${n.title}</span>
+            <span class="text-xs text-slate-400">${formatDateStr(n.createdAt)}</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-700 mt-1">${n.message}</p>
+          ${n.comment ? `<div class="mt-1.5 p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">💬 코멘트: "${n.comment}"</div>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    function handleNotifClick(notifId, returnId) {
+      if (!state.readNotifIds.includes(notifId)) {
+        state.readNotifIds.push(notifId);
+        localStorage.setItem('mawang_read_notifs', JSON.stringify(state.readNotifIds));
+      }
+      renderNotifications();
+      updateBadges();
+      if (returnId) openActionModal(returnId);
+    }
+
+    function markAllNotificationsRead() {
+      state.readNotifIds = state.notifications.map(n => n.id);
+      localStorage.setItem('mawang_read_notifs', JSON.stringify(state.readNotifIds));
+      renderNotifications();
+      updateBadges();
+    }
+
+    function updateBadges() {
+      const unread = state.notifications.filter(n => !state.readNotifIds.includes(n.id)).length;
+      const dBadge = document.getElementById('navBadgeDesktop');
+      const mBadge = document.getElementById('navBadgeMobile');
+      if (unread > 0) {
+        dBadge.innerText = unread; mBadge.innerText = unread;
+        dBadge.classList.remove('hidden'); mBadge.classList.remove('hidden');
+      } else {
+        dBadge.classList.add('hidden'); mBadge.classList.add('hidden');
+      }
+    }
+
+    function triggerTestAlert() {
+      showToast({
+        type: 'RETURN_COLLECTED',
+        returnId: state.returns[0]?.id || '',
+        title: '🚚 [회수완료 앱 알림 테스트] 마왕족발 강남역점',
+        message: '평택센터에서 회수 완료를 눌렀습니다. 등록자님께 코멘트와 함께 즉시 알림이 전송됩니다.',
+        comment: '요청 2팩 중 1팩은 매장에서 자체 폐기하여 실물 1팩만 회수 완료했습니다.'
+      });
+    }
+
+    function downloadErpExcel() {
+      const rows = [];
+      state.returns.forEach(ret => {
+        (ret.items || []).forEach(it => {
+          const q = (ret.status === 'COLLECTED' || ret.status === 'ERP_REGISTERED') ? Number(it.collectedQty) : Number(it.requestedQty);
+          const isJeonju = ret.center.includes('전주');
+          rows.push({
+            '접수번호': ret.id,
+            '접수일시': formatDateStr(ret.createdAt),
+            '진행상태': ret.status,
+            '관할센터': ret.center,
+            '가맹점명': ret.storeName,
+            '품목코드': it.itemCode,
+            '품명': it.itemName,
+            '단위': it.unit,
+            '요청수량': it.requestedQty,
+            '실회수수량': q,
+            '차이여부': ret.hasDiscrepancy ? '차이있음' : '100%일치',
+            '[물류담]납품수량칸': isJeonju ? -q : 0,
+            '[물류담]반품수량칸': isJeonju ? 0 : q,
+            '반품사유': ret.reasonLabel,
+            '가맹팀등록메모': ret.requesterMemo || '',
+            '센터회수코멘트': ret.collectionComment || '',
+            '등록자': ret.requesterName
+          });
+        });
+      });
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '반품내역_ERP전표용');
+      XLSX.writeFile(wb, '마왕족발_반품내역_물류담ERP.xlsx');
+    }
+
+    function formatDateStr(iso) {
+      if (!iso) return '-';
+      try {
+        const d = new Date(iso);
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      } catch (e) { return iso; }
+    }
+
+    function saveLocalPreview() {
+      localStorage.setItem('mawang_gas_preview_v3', JSON.stringify({
+        returns: state.returns,
+        users: state.users,
+        reasons: state.reasons,
+        stores: state.stores,
+        items: state.items,
+        notifications: state.notifications
+      }));
+    }
+
+    function getLocalFallbackData() {
+      return {
+        users: DEFAULT_USERS_LIST,
+        returns: [
+          {
+            id: 'RT-20261104-003',
+            createdAt: '2026-11-04T11:20:00+09:00',
+            storeCode: '1042',
+            storeName: '마왕족발 강남역점',
+            center: '평택센터',
+            requesterId: 'sv-kim',
+            requesterName: '김태형 팀장',
+            reasonId: 'reason-3',
+            reasonLabel: '3. 진공 풀림',
+            requesterMemo: '금일 오전 입고분 중 F족발(R) 2팩 진공 풀림 반품 요청합니다.',
+            items: [{ itemCode: '35', itemName: 'F족발(R)', unit: 'kg', unitPrice: 12500, requestedQty: 14.8, collectedQty: 14.8, isWeightItem: true }],
+            photos: [],
+            status: 'PENDING'
+          },
+          {
+            id: 'RT-20261104-002',
+            createdAt: '2026-11-04T10:15:00+09:00',
+            storeCode: '2015',
+            storeName: '마왕족발 대구수성점',
+            center: '영천센터',
+            requesterId: 'sv-kim',
+            requesterName: '김태형 팀장',
+            reasonId: 'reason-2',
+            reasonLabel: '2. 형태 불량 / 파손',
+            requesterMemo: '마쉐프덮밥용기(세트) 박스 하단 눌림으로 3박스 반품 요청합니다.',
+            items: [{ itemCode: '260', itemName: '마쉐프덮밥용기(세트)', unit: 'BOX', unitPrice: 48000, requestedQty: 3, collectedQty: 2, isWeightItem: false }],
+            photos: [],
+            status: 'COLLECTED',
+            hasDiscrepancy: true,
+            collectionComment: '가맹점 방문 회수 시 1박스는 매장에서 정상품 선별하여 이미 사용하셨다고 하여, 실제 파손분 2박스만 회수 완료했습니다.'
+          }
+        ],
+        reasons: [
+          { id: 'reason-1', order: 1, label: '1. 콜라겐 불량', description: '콜라겐 부위 상태 불량', active: true },
+          { id: 'reason-2', order: 2, label: '2. 형태 불량 / 파손', description: '모양 불량, 포장 터짐, 용기 파손', active: true },
+          { id: 'reason-3', order: 3, label: '3. 진공 풀림', description: '유통 중 진공 포장 풀림', active: true },
+          { id: 'reason-4', order: 4, label: '4. 비계 / 지방 과다', description: '비계 또는 지방 비율 초과', active: true },
+          { id: 'reason-5', order: 5, label: '5. 변질 / 이취 / 과숙성', description: '냄새, 변질, 소비기한 임박', active: true },
+          { id: 'reason-6', order: 6, label: '6. 오발주 / 배송오류', description: '가맹점 오발주, 센터 오출고', active: true },
+          { id: 'reason-7', order: 7, label: '7. 기타 품질불량 / 회수', description: '중량 미달 등 기타 사유', active: true }
+        ],
+        stores: [
+          { code: '1042', name: '마왕족발 강남역점', center: '평택센터' },
+          { code: '2015', name: '마왕족발 대구수성점', center: '영천센터' },
+          { code: '3011', name: '마왕족발 전주혁신점', center: '전주센터' }
+        ],
+        items: [
+          { code: '35', name: 'F족발(R)', spec: '중량(kg)', unit: 'kg', price: 12500, isWeightItem: true },
+          { code: '34', name: 'B족발(R)', spec: '중량(kg)', unit: 'kg', price: 11800, isWeightItem: true },
+          { code: '41', name: 'D보쌈(R)', spec: '중량(kg)', unit: 'kg', price: 13200, isWeightItem: true },
+          { code: '260', name: '마쉐프덮밥용기(세트)', spec: '300입/BOX', unit: 'BOX', price: 48000, isWeightItem: false }
+        ],
+        notifications: []
+      };
+    }
+  </script>
+</body>
+</html>
