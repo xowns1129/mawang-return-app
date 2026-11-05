@@ -44,12 +44,12 @@
 
         <div>
           <label class="block text-xs font-extrabold text-slate-700 mb-1.5">아이디 (사번)</label>
-          <input id="loginIdInput" type="text" required placeholder="아이디 입력 (예: admin, sv-kim, center-pt)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-red-600 outline-none text-sm font-bold" />
+          <input id="loginIdInput" type="text" required oninput="clearLoginError()" placeholder="아이디 입력 (예: admin, sv-kim, center-pt)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-red-600 outline-none text-sm font-bold" />
         </div>
 
         <div>
           <label class="block text-xs font-extrabold text-slate-700 mb-1.5">비밀번호 (PIN)</label>
-          <input id="loginPinInput" type="password" required placeholder="비밀번호 입력 (초기 기본값: 1234)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-red-600 outline-none text-sm font-bold" />
+          <input id="loginPinInput" type="password" required oninput="clearLoginError()" placeholder="비밀번호 입력 (초기 기본값: 1234)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-red-600 outline-none text-sm font-bold" />
         </div>
 
         <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
@@ -121,6 +121,85 @@
     </div>
   </div>
 
+    <!-- =====================================================================
+       마이페이지 (MY) 모달 : 내 프로필, 등록한 반품 내역, 비밀번호(PIN) 변경
+       ===================================================================== -->
+  <div id="myPageModal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <!-- Header -->
+      <div class="bg-[#0f2444] text-white px-5 py-4 flex items-center justify-between border-b border-blue-950 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-base font-black">👤 내 정보 관리 (MY)</span>
+          <span id="myModalBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-200 border border-blue-400/30"></span>
+        </div>
+        <button onclick="closeMyPageModal()" class="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition">✕</button>
+      </div>
+
+      <!-- Body (scrollable) -->
+      <div class="p-5 space-y-4 overflow-y-auto text-xs">
+        <!-- 1. 기본 프로필 정보 -->
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2.5">
+          <div class="text-xs font-bold text-slate-500 border-b border-slate-200 pb-1.5">내 계정 프로필</div>
+          <div class="grid grid-cols-2 gap-2 text-slate-800">
+            <div><span class="text-slate-400">성명:</span> <strong id="myProfileName" class="font-bold text-slate-900 ml-1"></strong></div>
+            <div><span class="text-slate-400">아이디:</span> <span id="myProfileId" class="font-mono font-bold text-slate-700 ml-1"></span></div>
+            <div><span class="text-slate-400">소속:</span> <span id="myProfileDept" class="font-semibold text-slate-700 ml-1"></span></div>
+            <div><span class="text-slate-400">관할센터:</span> <span id="myProfileCenter" class="font-bold text-blue-700 ml-1"></span></div>
+          </div>
+          <div class="pt-2 border-t border-slate-200">
+            <span class="text-[11px] font-bold text-slate-500 block mb-1.5">보유 시스템 권한:</span>
+            <div class="flex flex-wrap items-center gap-1.5" id="myProfilePerms"></div>
+          </div>
+        </div>
+
+        <!-- 2. 내가 등록한 반품 내역 -->
+        <div class="bg-white rounded-xl p-4 border border-slate-200 space-y-2.5 shadow-xs">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <div class="font-bold text-slate-900 flex items-center gap-1.5">
+              <span>📋</span> <span>내가 등록한 반품 내역</span>
+            </div>
+            <span id="myReturnsTotalBadge" class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-extrabold text-[11px]">총 0건</span>
+          </div>
+          <!-- 5대 상태 미니 카운터 -->
+          <div class="grid grid-cols-5 gap-1.5 text-center" id="myReturnsMiniCounters"></div>
+          <button type="button" onclick="filterMyReturnsFromModal()" class="w-full py-2.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-xs transition flex items-center justify-center gap-1">
+            <span>대시보드에서 내 반품만 보기 ➔</span>
+          </button>
+        </div>
+
+        <!-- 3. 비밀번호 (PIN) 변경 -->
+        <div class="bg-white rounded-xl p-4 border border-slate-200 space-y-3 shadow-xs">
+          <div class="font-bold text-slate-900 flex items-center gap-1.5 border-b border-slate-100 pb-2">
+            <span>🔒</span> <span>비밀번호 (PIN) 변경</span>
+          </div>
+          <div id="myPinErrorMsg" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hidden"></div>
+          <div id="myPinSuccessMsg" class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold hidden"></div>
+
+          <div class="space-y-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">현재 비밀번호</label>
+              <input type="password" id="myCurrentPinInput" placeholder="현재 비밀번호 입력" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold outline-none focus:border-blue-600" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">새 비밀번호</label>
+                <input type="password" id="myNewPinInput" placeholder="새 비밀번호 (4자리 이상)" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold outline-none focus:border-blue-600" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">새 비밀번호 확인</label>
+                <input type="password" id="myNewPinConfirmInput" placeholder="새 비밀번호 재입력" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold outline-none focus:border-blue-600" />
+              </div>
+            </div>
+          </div>
+
+          <button type="button" onclick="submitChangePin()" class="w-full py-2.5 rounded-lg bg-[#0f2444] hover:bg-slate-800 text-white font-bold text-xs transition shadow-xs">
+            비밀번호 변경 저장
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="appWrapper" class="min-h-screen flex flex-col transition-all hidden">
 
     <!-- 상단 헤더 -->
@@ -149,16 +228,19 @@
           <button onclick="switchTab('REPORT')" id="navBtn-REPORT" class="hidden px-3.5 py-1.5 rounded-md text-xs font-bold transition text-amber-300 hover:text-white">
             통계리포트
           </button>
-          <button onclick="switchTab('SETTINGS')" id="navBtn-SETTINGS" class="px-3.5 py-1.5 rounded-md text-xs font-bold transition text-slate-300 hover:text-white">
+          <button onclick="switchTab('SETTINGS')" id="navBtn-SETTINGS" class="hidden px-3.5 py-1.5 rounded-md text-xs font-bold transition text-slate-300 hover:text-white">
             시스템관리
           </button>
         </nav>
 
-        <!-- 우측 사용자 정보 & 로그아웃 -->
+        <!-- 우측 사용자 정보 & MY & 로그아웃 -->
         <div class="flex items-center gap-2 shrink-0">
           <button onclick="openApiConfigModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#162a4a] hover:bg-blue-900 text-slate-200 text-xs font-bold border border-blue-900/50 transition">
             <span id="headerApiStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
             <span>시트 연동</span>
+          </button>
+          <button type="button" onclick="openMyPageModal()" class="flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition shadow-xs">
+            <span>👤</span> <span>MY</span>
           </button>
           <div class="flex items-center gap-2 bg-[#162a4a] border border-blue-900/50 rounded-lg px-2.5 py-1">
             <span id="loggedInUserLabel" class="text-xs font-bold text-amber-300 truncate max-w-[130px] sm:max-w-[180px]"></span>
@@ -191,7 +273,7 @@
     <div id="loadingOverlay" class="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center hidden">
       <div class="bg-white px-6 py-5 rounded-2xl shadow-2xl flex items-center gap-3.5 border border-slate-200">
         <div class="w-6 h-6 border-3 border-red-600 border-t-transparent rounded-full animate-spin"></div>
-        <div id="loadingText" class="text-sm font-bold text-slate-800">구글 스프레드시트와 동기화 중입니다...</div>
+        <div id="loadingText" class="text-sm font-bold text-slate-800">불러오는 중</div>
       </div>
     </div>
 
@@ -202,17 +284,17 @@
       <section id="tab-DASHBOARD" class="space-y-4">
         <!-- [발주닷컴 스타일] 상단 검색 및 조회 조건 패널 -->
         <div class="bg-white rounded-lg border border-slate-300 p-4 shadow-xs space-y-3">
-          <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
             <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
-              <h3 class="font-black text-slate-900 text-sm tracking-tight">물류담 반품 전표 조회 조건 (발주닷컴 B2B)</h3>
+              <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+              <span class="font-bold text-slate-800 text-xs sm:text-sm">반품 전표 조회</span>
             </div>
-            <div class="flex items-center gap-2">
-              <button onclick="refreshFromGoogleSheet(true)" class="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-300 transition">
-                <span>🔄</span> <span>실시간 동기화</span>
+            <div class="flex items-center gap-1.5">
+              <button onclick="refreshFromGoogleSheet(true)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-300 transition">
+                <span>🔄</span> <span>새로고침</span>
               </button>
-              <button onclick="downloadErpExcel()" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded bg-[#0f2444] hover:bg-blue-900 text-white text-xs font-bold shadow-xs transition">
-                <span>📥</span> <span>물류담 전표 엑셀 다운로드</span>
+              <button onclick="downloadErpExcel()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#0f2444] hover:bg-blue-900 text-white text-xs font-bold transition">
+                <span>📥</span> <span>엑셀 다운로드</span>
               </button>
             </div>
           </div>
@@ -221,13 +303,13 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 text-xs">
             <!-- 1. 센터 선택 라운드 칩 -->
             <div class="lg:col-span-4">
-              <label class="block font-bold text-slate-700 mb-1">🏢 관할 물류센터</label>
+              <label class="block font-bold text-slate-700 mb-1">관할센터</label>
               <div id="centerTabs" class="flex flex-wrap gap-1"></div>
             </div>
 
             <!-- 2. 진행 상태 드롭다운 -->
             <div class="lg:col-span-3">
-              <label class="block font-bold text-slate-700 mb-1">📊 전표 진행상태</label>
+              <label class="block font-bold text-slate-700 mb-1">진행상태</label>
               <select id="dashStatusSelect" onchange="setStatusFilter(this.value)" class="w-full px-3 py-2 rounded border border-slate-300 bg-white font-bold text-xs outline-none focus:border-blue-600">
                 <option value="ALL">전체 상태 조회</option>
                 <option value="PENDING">⏳ 1. 접수/승인대기</option>
@@ -241,11 +323,11 @@
 
             <!-- 3. 검색어 입력창 -->
             <div class="lg:col-span-5">
-              <label class="block font-bold text-slate-700 mb-1">🔍 가맹점 / 품목 / 등록자 / 전표번호 검색</label>
+              <label class="block font-bold text-slate-700 mb-1">검색</label>
               <div class="flex items-center gap-1.5">
-                <input id="searchInput" oninput="renderDashboard()" type="text" placeholder="가맹점명, 품목명, 등록자, 전표번호 입력..." class="flex-1 px-3 py-2 rounded border border-slate-300 bg-white text-xs outline-none focus:border-blue-600" />
+                <input id="searchInput" oninput="renderDashboard()" type="text" placeholder="가맹점, 품목, 등록자, 전표번호..." class="flex-1 px-3 py-2 rounded border border-slate-300 bg-white text-xs outline-none focus:border-blue-600" />
                 <button id="discrepancyFilterBtn" onclick="toggleDiscrepancyFilter()" class="shrink-0 px-3 py-2 rounded border text-xs font-bold transition bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100">
-                  ⚠️ 실회수차이건
+                  ⚠️ 수량차이
                 </button>
               </div>
             </div>
@@ -257,16 +339,9 @@
 
         <!-- [발주닷컴 정통 스타일] 메인 B2B ERP 데이터 그리드 테이블 -->
         <div class="bg-white rounded-lg border border-slate-300 shadow-xs overflow-hidden">
-          <!-- 테이블 상단 건수 및 유틸 바 -->
-          <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-slate-700">
-            <div class="flex items-center gap-2">
-              <span class="text-blue-900 font-extrabold" id="dashSearchSummary">총 0건의 반품 전표</span>
-              <span class="text-slate-400">|</span>
-              <span class="text-[11px] text-slate-500 font-normal">행을 클릭하면 상세 사진 및 승인/회수/폐기/거부 처리 창이 열립니다.</span>
-            </div>
-            <div class="text-[11px] text-slate-500">
-              더블클릭 또는 [관리] 버튼으로 상세 처리
-            </div>
+          <!-- 테이블 상단 유틸 바 -->
+          <div class="bg-slate-50 px-3 py-1.5 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-slate-700">
+            <span class="text-slate-800 font-bold" id="dashSearchSummary">전체 0건</span>
           </div>
 
           <!-- ERP 데이터 테이블 -->
@@ -275,16 +350,16 @@
               <thead class="bg-slate-100 text-slate-800 font-extrabold border-b border-slate-300 sticky top-0 text-[11px] whitespace-nowrap select-none">
                 <tr>
                   <th class="py-2.5 px-2 text-center w-10 border-r border-slate-200">No</th>
-                  <th class="py-2.5 px-2 text-center w-28 border-r border-slate-200">접수일시</th>
+                  <th class="py-2 px-2 text-center w-24 border-r border-slate-200">접수일</th>
                   <th class="py-2.5 px-2 text-center w-28 border-r border-slate-200">전표번호</th>
                   <th class="py-2.5 px-2 text-center w-16 border-r border-slate-200">센터</th>
-                  <th class="py-2.5 px-3 w-36 border-r border-slate-200">가맹점명</th>
-                  <th class="py-2.5 px-3 min-w-[180px] max-w-[260px] border-r border-slate-200">반품 품목(수량)</th>
-                  <th class="py-2.5 px-2.5 w-28 border-r border-slate-200">반품사유</th>
+                  <th class="py-2 px-2.5 w-32 border-r border-slate-200">가맹점</th>
+                  <th class="py-2 px-2.5 min-w-[180px] max-w-[240px] border-r border-slate-200">품목(수량)</th>
+                  <th class="py-2 px-2 w-24 border-r border-slate-200">사유</th>
                   <th class="py-2.5 px-1.5 text-center w-14 border-r border-slate-200">사진</th>
                   <th class="py-2.5 px-2 text-center w-16 border-r border-slate-200">신청자</th>
                   <th class="py-2.5 px-2 text-center w-24 border-r border-slate-200">상태</th>
-                  <th class="py-2.5 px-3 min-w-[140px] max-w-[200px] border-r border-slate-200">특이사항/코멘트</th>
+                  <th class="py-2 px-2.5 min-w-[130px] max-w-[180px] border-r border-slate-200">비고</th>
                   <th class="py-2.5 px-2 text-center w-20">관리</th>
                 </tr>
               </thead>
@@ -300,27 +375,22 @@
           ⛔ 현재 로그인된 계정(<span id="regNoPermUserName"></span>)은 [반품 등록 권한]이 없습니다. 관리자에게 문의하거나 반품 등록 권한이 있는 계정으로 로그인해 주세요.
         </div>
 
-        <div class="bg-white rounded-lg p-4 shadow-xs border border-slate-200 flex items-center justify-between">
-          <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900">반품 신청서 접수</h2>
-            <p class="text-xs text-slate-500 mt-0.5">반품할 품목과 사유를 입력하고 현장 사진을 첨부하여 신청합니다.</p>
-          </div>
-          <span class="text-[11px] font-bold px-2.5 py-1 rounded bg-blue-50 text-blue-700 border border-blue-200">
-            신규 신청
-          </span>
+        <div class="bg-white rounded-lg p-3 shadow-xs border border-slate-200 flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-900">반품 신청</h2>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">신규</span>
         </div>
 
         <!-- 1. 가맹점 및 센터 선택 -->
         <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
-          <h3 class="font-bold text-slate-800 text-sm sm:text-base border-b border-slate-100 pb-2.5">1. 가맹점 및 관할 물류센터 선택</h3>
+          <h3 class="font-bold text-slate-800 text-sm sm:text-base border-b border-slate-100 pb-2.5">가맹점 / 센터</h3>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             <div class="md:col-span-2 relative">
-              <label class="block text-xs font-bold text-slate-600 mb-1">가맹점 검색 또는 직접 입력 *</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">가맹점</label>
               <input id="regStoreInput" oninput="handleStoreSearch(this.value)" onfocus="handleStoreSearch(this.value)" type="text" placeholder="가맹점명 입력 (예: 강남역점, 동탄, 대구...)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-red-500 outline-none text-sm font-semibold" />
               <div id="storeDropdown" class="absolute z-30 mt-1 w-full bg-white rounded-xl shadow-xl border border-slate-200 max-h-56 overflow-y-auto divide-y divide-slate-100 hidden"></div>
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">관할 물류센터 *</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">센터</label>
               <select id="regCenterSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold text-sm bg-slate-50">
                 <option value="평택센터">평택센터</option>
                 <option value="영천센터">영천센터</option>
@@ -335,12 +405,12 @@
         <!-- 2. 반품 품목 추가 -->
         <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
           <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-            <h3 class="font-bold text-slate-800 text-sm sm:text-base">2. 반품 품목 및 수량(중량) 입력</h3>
-            <span class="text-xs text-slate-500">돈육(R) 품목은 중량(kg) 입력</span>
+            <h3 class="font-bold text-slate-800 text-sm sm:text-base">반품 품목</h3>
+            <span class="text-xs text-slate-500"></span>
           </div>
           <div class="relative">
             <div class="flex gap-2">
-              <input id="regItemInput" oninput="handleItemSearch(this.value)" onfocus="handleItemSearch(this.value)" type="text" placeholder="품목코드 또는 품목명 검색 (예: 35, F족발, D보쌈, 마쉐프용기...)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-red-500 outline-none text-sm" />
+              <input id="regItemInput" oninput="handleItemSearch(this.value)" onfocus="handleItemSearch(this.value)" type="text" placeholder="품목 검색..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-red-500 outline-none text-sm" />
               <button type="button" onclick="addManualItem()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold shrink-0">+ 직접추가</button>
             </div>
             <div id="itemDropdown" class="absolute z-20 mt-1 w-full bg-white rounded-xl shadow-xl border border-slate-200 max-h-60 overflow-y-auto divide-y divide-slate-100 hidden"></div>
@@ -352,18 +422,18 @@
 
         <!-- 3. 반품 사유 선택 및 등록자 추가 메모 -->
         <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
-          <h3 class="font-bold text-slate-800 text-sm sm:text-base border-b border-slate-100 pb-2.5">3. 반품 사유 선택 및 추가 메모</h3>
+          <h3 class="font-bold text-slate-800 text-sm sm:text-base border-b border-slate-100 pb-2.5">반품 사유</h3>
           <div id="reasonRadioGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">📝 반품 등록자 추가 메모 (가맹점 요청사항 / 특이사항)</label>
-            <textarea id="regMemoInput" rows="3" placeholder="예: 금일 입고된 F족발 2팩 진공이 풀려 있습니다. 내일 배송 시 기사님 회수 부탁드립니다." class="w-full p-3.5 rounded-xl border border-slate-200 focus:border-red-500 outline-none text-sm resize-none"></textarea>
+            <label class="block text-xs font-bold text-slate-600 mb-1">메모</label>
+            <textarea id="regMemoInput" rows="3" placeholder="특이사항 메모 입력..." class="w-full p-3.5 rounded-xl border border-slate-200 focus:border-red-500 outline-none text-sm resize-none"></textarea>
           </div>
         </div>
 
         <!-- 4. 현장 사진 첨부 (최대 10장) -->
         <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-4">
           <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-            <h3 class="font-bold text-slate-800 text-sm sm:text-base">4. 현장 검수 사진 첨부 (최대 10장)</h3>
+            <h3 class="font-bold text-slate-800 text-sm sm:text-base">사진 첨부</h3>
             <span id="photoCounterBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">0 / 10장</span>
           </div>
 
@@ -372,10 +442,10 @@
 
           <div class="flex flex-wrap gap-2.5">
             <button type="button" onclick="document.getElementById('cameraInput').click()" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold">
-              📷 스마트폰 카메라 촬영
+              📷 카메라
             </button>
             <button type="button" onclick="document.getElementById('galleryInput').click()" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs sm:text-sm font-bold">
-              🖼️ 사진 앨범에서 다중 선택 (최대 10장)
+              🖼️ 앨범
             </button>
           </div>
 
@@ -383,7 +453,7 @@
         </div>
 
         <button id="submitReturnBtn" type="button" onclick="submitNewReturn()" class="w-full py-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xs transition flex items-center justify-center gap-1.5">
-          <span>✓</span> <span>반품 신청서 접수</span>
+          <span>✓</span> <span>신청하기</span>
         </button>
       </section>
 
@@ -646,9 +716,9 @@
             <div>
               <div class="flex items-center gap-1.5">
                 <span class="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-black">ADMIN</span>
-                <span class="text-xs text-blue-200 font-bold">통계 분석 & 품질 관제</span>
+                <span class="text-xs text-blue-200 font-bold">통계</span>
               </div>
-              <h2 class="text-lg font-black tracking-tight mt-1">반품 운영 리포트 & 품목별 사진 갤러리</h2>
+              <h2 class="text-lg font-black tracking-tight mt-1">품질 리포트</h2>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="downloadReportExcel()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition">
@@ -727,7 +797,7 @@
               </div>
               <div class="mt-3">
                 <div class="text-2xl font-black text-amber-600" id="kpiRptDiscrepancyCount">0건</div>
-                <p class="text-[11px] text-amber-700/80 mt-0.5" id="kpiRptDiscrepancyRate">발생률 0.0% (신청 대비 실물 차이)</p>
+                <p class="text-[11px] text-amber-700/80 mt-0.5" id="kpiRptDiscrepancyRate"></p>
               </div>
             </div>
 
@@ -738,7 +808,7 @@
               </div>
               <div class="mt-3">
                 <div class="text-base font-black text-purple-700 truncate" id="kpiRptTopReasonName">-</div>
-                <p class="text-[11px] text-slate-400 mt-0.5" id="kpiRptTopReasonShare">전체 중 0% 점유</p>
+                <p class="text-[11px] text-slate-400 mt-0.5" id="kpiRptTopReasonShare"></p>
               </div>
             </div>
           </div>
@@ -816,31 +886,73 @@
           </div>
         </div>
 
-        <!-- [VIEW 2] 🖼️ 품목별 반품 사진 갤러리 (핵심 요구사항!) -->
-        <div id="reportSubPanel-GALLERY" class="space-y-6 hidden">
-          <!-- 사진 갤러리 상단 검색 및 정렬 바 -->
-          <div class="bg-white rounded-2xl p-4 md:p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-2 flex-1 max-w-md">
-              <span class="text-xs font-bold text-slate-500 shrink-0">품목 필터:</span>
-              <input id="rptGalleryItemSearch" type="text" oninput="renderReportItemGallery()" placeholder="품목명 검색 (예: F족발, 보쌈, 소스, 수기명 등)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-red-600" />
+        <!-- [VIEW 2] 🖼️ 반품 사진 갤러리 (매장별 / 품목별 / 불량사유별 3단 분류) -->
+        <div id="reportSubPanel-GALLERY" class="space-y-5 hidden">
+          <!-- 사진 갤러리 상단 검색 및 분류 기준 바 -->
+          <div class="bg-white rounded-2xl p-4 md:p-5 border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-slate-500 shrink-0">분류:</span>
+              <div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-bold border border-slate-200">
+                <button type="button" onclick="setGalleryGroupBy('STORE')" id="galGroupBtn-STORE" class="px-3 py-1.5 rounded-lg bg-red-600 text-white transition font-bold shadow-xs">
+                  🏪 매장별
+                </button>
+                <button type="button" onclick="setGalleryGroupBy('ITEM')" id="galGroupBtn-ITEM" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition font-bold">
+                  🥩 품목별
+                </button>
+                <button type="button" onclick="setGalleryGroupBy('REASON')" id="galGroupBtn-REASON" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition font-bold">
+                  ⚠️ 불량사유별
+                </button>
+              </div>
             </div>
+
+            <div class="flex items-center gap-2 flex-1 max-w-sm">
+              <input id="rptGallerySearch" type="text" oninput="renderReportItemGallery()" placeholder="가맹점명 검색 (예: 대구수성점, 강남역점 등)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-red-600" />
+            </div>
+
             <div class="flex items-center gap-3">
               <label class="flex items-center gap-1.5 text-xs font-bold text-slate-600 cursor-pointer">
                 <input id="rptGalleryOnlyPhotoChk" type="checkbox" checked onchange="renderReportItemGallery()" class="w-4 h-4 rounded accent-red-600" />
-                증빙 사진이 있는 건만 모아보기
+                사진 있는 건만
               </label>
-              <span id="rptGalleryItemCountBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">0개 품목 분류됨</span>
+              <span id="rptGalleryItemCountBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700">0개 분류됨</span>
             </div>
           </div>
 
-          <!-- 품목별 사진 갤러리 컨테이너 -->
+          <!-- 분류별 사진 갤러리 컨테이너 -->
           <div id="rptItemGalleryContainer" class="space-y-6"></div>
         </div>
       </section>
 
     </main>
 
-    <!-- 고화질 사진 확대 라이트박스 팝업 모달 -->
+        <!-- 리포트 즉시 사진 뷰어 팝업 모달 -->
+    <div id="reportPhotoModal" class="fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 hidden" onclick="closeReportPhotoModal()">
+      <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200" onclick="event.stopPropagation()">
+        <!-- 모달 헤더 -->
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white shrink-0">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xl">📷</span>
+            <div>
+              <h3 id="rptPhotoModalTitle" class="text-sm sm:text-base font-bold">반품 증빙 사진</h3>
+              <p id="rptPhotoModalSubtitle" class="text-xs text-slate-300">총 0장</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="rptPhotoModalGoGalleryBtn" onclick="goGalleryFromModal()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition flex items-center gap-1">
+              <span>갤러리 전체보기</span> <span>➔</span>
+            </button>
+            <button type="button" onclick="closeReportPhotoModal()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center font-bold text-sm">
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <!-- 사진 그리드 컨테이너 -->
+        <div id="rptPhotoModalBody" class="p-5 overflow-y-auto max-h-[calc(90vh-130px)]"></div>
+      </div>
+    </div>
+
+<!-- 고화질 사진 확대 라이트박스 팝업 모달 -->
     <div id="reportLightboxModal" class="fixed inset-0 z-[80] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 hidden" onclick="closeReportLightbox()">
       <div class="relative max-w-4xl w-full flex flex-col items-center" onclick="event.stopPropagation()">
         <!-- 닫기 버튼 -->
@@ -884,9 +996,13 @@
         <span class="text-[11px]">알림센터</span>
         <span id="navBadgeMobile" class="absolute top-0.5 right-2.5 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center hidden">0</span>
       </button>
-      <button onclick="switchTab('SETTINGS')" id="mobNav-SETTINGS" class="flex flex-col items-center py-1 px-3 rounded-xl text-slate-500">
+      <button onclick="openMyPageModal()" id="mobNav-MY" class="flex flex-col items-center py-1 px-2.5 rounded-xl text-slate-600 hover:text-blue-600">
+        <span class="text-base">👤</span>
+        <span class="text-[11px]">내 정보</span>
+      </button>
+      <button onclick="switchTab('SETTINGS')" id="mobNav-SETTINGS" class="hidden flex flex-col items-center py-1 px-2.5 rounded-xl text-slate-500">
         <span class="text-base">⚙️</span>
-        <span class="text-[11px]">계정/품목관리</span>
+        <span class="text-[11px]">관리설정</span>
       </button>
       <button onclick="switchTab('REPORT')" id="mobNav-REPORT" class="hidden flex flex-col items-center py-1 px-2.5 rounded-xl text-amber-600 font-bold">
         <span class="text-base">📊</span>
@@ -928,8 +1044,8 @@
       selectedStatusFilter: 'ALL',
       onlyDiscrepancy: false,
       mobileSim: false,
-      returns: [],
-      reasons: [],
+      returns: [{"id": "RT-20261105-051", "createdAt": "2026-11-05T15:50:00+09:00", "storeCode": "4587797", "storeName": "철원동송점", "center": "제주센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "푸드(진공풀림4ea, 생산26/9/16, 접수10/1)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 6.52, "collectedQty": 4.72, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": true, "approvalScheduledDate": "2026-11-05", "approvalNote": "회수 완료", "collectionComment": "센터 실계근 4.72kg 확인 (-1.8kg 감량)"}, {"id": "RT-20261105-006", "createdAt": "2026-11-05T15:35:00+09:00", "storeCode": "9577292", "storeName": "서울석관점", "center": "영천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "푸드(콜라겐불량2ea/멍1ea, 생산26/9/28, 접수10/15)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 11.04, "collectedQty": 11.04, "isWeightItem": true}], "photos": [], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261105-066", "createdAt": "2026-11-05T15:35:00+09:00", "storeCode": "2545892", "storeName": "춘천후평점", "center": "포천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "더블(비계과다1ea, 접수9/21)", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 0.72, "collectedQty": 0.72, "isWeightItem": true}], "photos": [], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 0.72kg 전량 정상 회수 입고"}, {"id": "RT-20261105-021", "createdAt": "2026-11-05T15:20:00+09:00", "storeCode": "22995222", "storeName": "왕십리역점", "center": "포천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "7/2 콜라겐불량", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.45, "collectedQty": 1.45, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-06", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261105-081", "createdAt": "2026-11-05T15:20:00+09:00", "storeCode": "7535892", "storeName": "대구수성점", "center": "평택센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-5", "reasonLabel": "변질/이취", "requesterMemo": "(곰팡이,제조9/10)1개", "items": [{"itemCode": "42", "itemName": "미니족(R)", "spec": "kg", "unit": "kg", "unitPrice": 8998, "requestedQty": 0.76, "collectedQty": 0.76, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 0.76kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3080", "erpRegisteredAt": "2026-11-05T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261105-036", "createdAt": "2026-11-05T15:05:00+09:00", "storeCode": "2129297", "storeName": "울산유곡점", "center": "영천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(형태불량,제조9/1,9/7,9/8)24개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 8.69, "collectedQty": 8.69, "isWeightItem": true}], "photos": [], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "영천센터 검수담당", "discardedAt": "2026-11-05T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261105-096", "createdAt": "2026-11-05T15:05:00+09:00", "storeCode": "33945960", "storeName": "장안점", "center": "포천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-7", "reasonLabel": "기타", "requesterMemo": "더바른(중량미달2ea, 생산10/9, 접수10/22)", "items": [{"itemCode": "43", "itemName": "무뼈족(R)", "spec": "BOX/4KG(20EA)", "unit": "BOX", "unitPrice": 16500, "requestedQty": 0.22, "collectedQty": 0.22, "isWeightItem": true}], "photos": [], "status": "REJECTED", "hasDiscrepancy": false, "rejectedBy": "포천센터 관리자", "rejectedAt": "2026-11-05T11:00:00+09:00", "rejectionReason": "출고 후 접수 기한 경과 및 보관 부주의"}, {"id": "RT-20261105-026", "createdAt": "2026-11-05T12:55:00+09:00", "storeCode": "5529300", "storeName": "진해용원점", "center": "영천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(형태불량,제조9/14)1개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 0.44, "collectedQty": 0.44, "isWeightItem": true}], "photos": [], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-06", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261105-086", "createdAt": "2026-11-05T12:55:00+09:00", "storeCode": "6221860", "storeName": "부산대연점", "center": "포천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-6", "reasonLabel": "오발주", "requesterMemo": "(오발주)회수", "items": [{"itemCode": "217", "itemName": "포장용기(반반)", "spec": "BOX/480EA", "unit": "BOX", "unitPrice": 75152, "requestedQty": 1.0, "collectedQty": 1.0, "isWeightItem": false}], "photos": [], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고", "erpSlipNo": "ERP-3085", "erpRegisteredAt": "2026-11-05T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261105-041", "createdAt": "2026-11-05T12:40:00+09:00", "storeCode": "9844473", "storeName": "김포고촌점", "center": "포천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(포장용기(리뷰)1box, 출고반품, 회수10/2)", "items": [{"itemCode": "213", "itemName": "포장용기(리뷰용)", "spec": "BOX/640EA", "unit": "BOX", "unitPrice": 72105, "requestedQty": 1.0, "collectedQty": 1.0, "isWeightItem": false}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "포천센터 검수담당", "discardedAt": "2026-11-05T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261105-056", "createdAt": "2026-11-05T12:25:00+09:00", "storeCode": "9275592", "storeName": "전남화순점", "center": "영천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림반품)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.43, "collectedQty": 1.43, "isWeightItem": true}], "photos": [], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.43kg 전량 정상 회수 입고"}, {"id": "RT-20261105-011", "createdAt": "2026-11-05T12:10:00+09:00", "storeCode": "2129297", "storeName": "울산유곡점", "center": "평택센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "(콜라겐불량,제조9/18)4개", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 6.41, "collectedQty": 6.41, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261105-071", "createdAt": "2026-11-05T12:10:00+09:00", "storeCode": "5011007", "storeName": "부산사직점", "center": "포천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "(비계,제조7/7)7개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 3.08, "collectedQty": 3.08, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 3.08kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3070", "erpRegisteredAt": "2026-11-05T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261105-016", "createdAt": "2026-11-05T09:45:00+09:00", "storeCode": "26489992", "storeName": "등촌역점", "center": "영천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "더바른(콜라겐불량1ea, 생산26/7/29, 미접수, 회수8/10)", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.18, "collectedQty": 1.18, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-06", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261105-076", "createdAt": "2026-11-05T09:45:00+09:00", "storeCode": "7229234", "storeName": "제주아라점", "center": "전주센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "비계 불량", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 5.3, "collectedQty": 5.3, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 5.3kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3075", "erpRegisteredAt": "2026-11-05T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261105-031", "createdAt": "2026-11-05T09:30:00+09:00", "storeCode": "7319933", "storeName": "원주기업도시점", "center": "포천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "시아스(용기터짐/지점폐기1ea, 소비27/3/17, 접수10/19)", "items": [{"itemCode": "50", "itemName": "순한맛소스", "spec": "3KG*4EA", "unit": "BOX", "unitPrice": 78100, "requestedQty": 0.25, "collectedQty": 0.25, "isWeightItem": false}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-06", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261105-091", "createdAt": "2026-11-05T09:30:00+09:00", "storeCode": "2985445", "storeName": "울산매곡점", "center": "전주센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-6", "reasonLabel": "오발주", "requesterMemo": "(오발주)1박스회수", "items": [{"itemCode": "98", "itemName": "고추장소스(찜닭용)2KG", "spec": "2KG*4EA", "unit": "BOX", "unitPrice": 48290, "requestedQty": 1.0, "collectedQty": 1.0, "isWeightItem": false}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고", "erpSlipNo": "ERP-3090", "erpRegisteredAt": "2026-11-05T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261105-046", "createdAt": "2026-11-05T09:15:00+09:00", "storeCode": "8575511", "storeName": "양주옥정점", "center": "평택센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "푸드(진공풀림1ea, 생산26/9/30, 접수10/15)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.22, "collectedQty": 1.22, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "평택센터 검수담당", "discardedAt": "2026-11-05T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261105-001", "createdAt": "2026-11-05T09:00:00+09:00", "storeCode": "2571557", "storeName": "부산대신점", "center": "영천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "(콜라겐불량,제조9/18,9/24)3개", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 4.34, "collectedQty": 4.34, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261105-061", "createdAt": "2026-11-05T09:00:00+09:00", "storeCode": "7342200", "storeName": "원주단계점", "center": "포천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "더블(비계과다1ea, 접수10/17)", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 1.6, "collectedQty": 1.6, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.6kg 전량 정상 회수 입고"}, {"id": "RT-20261104-042", "createdAt": "2026-11-04T15:47:00+09:00", "storeCode": "2985445", "storeName": "울산매곡점", "center": "포천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(형태불량,제조9/8)10개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 3.58, "collectedQty": 3.58, "isWeightItem": true}], "photos": [], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "포천센터 검수담당", "discardedAt": "2026-11-04T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261104-057", "createdAt": "2026-11-04T15:32:00+09:00", "storeCode": "2610151", "storeName": "포항초곡점", "center": "영천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림,제조8/17)2개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 3.18, "collectedQty": 3.18, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 3.18kg 전량 정상 회수 입고"}, {"id": "RT-20261104-012", "createdAt": "2026-11-04T15:17:00+09:00", "storeCode": "3258989", "storeName": "김해장유점", "center": "포천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "(콜라겐불량,제조9/14)1개", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.49, "collectedQty": 1.49, "isWeightItem": true}], "photos": [], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261104-072", "createdAt": "2026-11-04T15:17:00+09:00", "storeCode": "5529300", "storeName": "진해용원점", "center": "제주센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "(비계,제조6/25)4개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 1.85, "collectedQty": 1.85, "isWeightItem": true}], "photos": [], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.85kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3071", "erpRegisteredAt": "2026-11-04T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261104-027", "createdAt": "2026-11-04T15:02:00+09:00", "storeCode": "7235833", "storeName": "일광신도시점", "center": "전주센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(형태불량,제조9/8)8개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 2.62, "collectedQty": 2.62, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261104-087", "createdAt": "2026-11-04T15:02:00+09:00", "storeCode": "4348810", "storeName": "사가정점", "center": "영천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-6", "reasonLabel": "오발주", "requesterMemo": "(사이즈 반품)", "items": [{"itemCode": "326", "itemName": "하계유니폼(XXXL)-신규", "spec": "EA", "unit": "EA", "unitPrice": 16500, "requestedQty": 3.0, "collectedQty": 3.0, "isWeightItem": false}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 3.0BOX 전량 정상 회수 입고", "erpSlipNo": "ERP-3086", "erpRegisteredAt": "2026-11-04T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261104-017", "createdAt": "2026-11-04T12:52:00+09:00", "storeCode": "6389292", "storeName": "대구월성점", "center": "영천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "(콜라겐불량,제조7/3)1개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.66, "collectedQty": 1.66, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261104-077", "createdAt": "2026-11-04T12:52:00+09:00", "storeCode": "2610151", "storeName": "포항초곡점", "center": "포천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-5", "reasonLabel": "변질/이취", "requesterMemo": "(곰팡이,제조9/17)2개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 2.69, "collectedQty": 2.69, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 2.69kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3076", "erpRegisteredAt": "2026-11-04T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261104-032", "createdAt": "2026-11-04T12:37:00+09:00", "storeCode": "7579654", "storeName": "성남모란점", "center": "영천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "더블(형태불량1ea, 미접수, 회수10/10)", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 0.34, "collectedQty": 0.34, "isWeightItem": true}], "photos": [], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261104-092", "createdAt": "2026-11-04T12:37:00+09:00", "storeCode": "7331880", "storeName": "성남금광점", "center": "포천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-6", "reasonLabel": "오발주", "requesterMemo": "(고추장소스(찖닭)1box, 오발주, 접수9/8)", "items": [{"itemCode": "98", "itemName": "고추장소스(찜닭용)2KG", "spec": "2KG*4EA", "unit": "BOX", "unitPrice": 48290, "requestedQty": 1.0, "collectedQty": 1.0, "isWeightItem": false}], "photos": [], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고", "erpSlipNo": "ERP-3091", "erpRegisteredAt": "2026-11-04T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261104-047", "createdAt": "2026-11-04T12:22:00+09:00", "storeCode": "9599250", "storeName": "광주수완점", "center": "영천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림반품)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.49, "collectedQty": 1.49, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "영천센터 검수담당", "discardedAt": "2026-11-04T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261104-002", "createdAt": "2026-11-04T12:07:00+09:00", "storeCode": "5529300", "storeName": "진해용원점", "center": "영천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "(콜라겐불량,제조9/24)9개", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 14.0, "collectedQty": 14.0, "isWeightItem": true}], "photos": [], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261104-062", "createdAt": "2026-11-04T12:07:00+09:00", "storeCode": "7319933", "storeName": "원주기업도시점", "center": "포천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "더블(비계과다1ea, 접수10/6)", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 1.08, "collectedQty": 0.5, "isWeightItem": true}], "photos": [], "status": "COLLECTED", "hasDiscrepancy": true, "approvalScheduledDate": "2026-11-04", "approvalNote": "회수 완료", "collectionComment": "센터 실계근 0.5kg 확인 (-1.8kg 감량)"}, {"id": "RT-20261104-052", "createdAt": "2026-11-04T09:57:00+09:00", "storeCode": "2371101", "storeName": "전주효자점", "center": "영천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림반품)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 7.76, "collectedQty": 7.76, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 7.76kg 전량 정상 회수 입고"}, {"id": "RT-20261104-007", "createdAt": "2026-11-04T09:42:00+09:00", "storeCode": "3359292", "storeName": "처인구청점", "center": "포천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "푸드(콜라겐불량1ea, 생산26/26/9/29, 접수10/11)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 0.84, "collectedQty": 0.84, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261104-067", "createdAt": "2026-11-04T09:42:00+09:00", "storeCode": "4119845", "storeName": "안산선부점", "center": "평택센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "8/9 비계과다", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 2.53, "collectedQty": 2.53, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 2.53kg 전량 정상 회수 입고"}, {"id": "RT-20261104-022", "createdAt": "2026-11-04T09:27:00+09:00", "storeCode": "312234737", "storeName": "전남영광점", "center": "포천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "(콜라겐불량반품)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 4.49, "collectedQty": 4.49, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-05", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261104-082", "createdAt": "2026-11-04T09:27:00+09:00", "storeCode": "7342200", "storeName": "원주단계점", "center": "포천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-5", "reasonLabel": "변질/이취", "requesterMemo": "더바른(곰팡이1ea, 생산26/9/20, 접수10/10)", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.46, "collectedQty": 1.46, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.46kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3081", "erpRegisteredAt": "2026-11-04T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261104-037", "createdAt": "2026-11-04T09:12:00+09:00", "storeCode": "2771774", "storeName": "울산무거점", "center": "제주센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(형태불량,제조9/8)4개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 1.28, "collectedQty": 1.28, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "제주센터 검수담당", "discardedAt": "2026-11-04T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261104-097", "createdAt": "2026-11-04T09:12:00+09:00", "storeCode": "2371101", "storeName": "전주효자점", "center": "전주센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-7", "reasonLabel": "기타", "requesterMemo": "(1팩반품)", "items": [{"itemCode": "66", "itemName": "유자무쌈", "spec": "2.8KG*4EA", "unit": "BOX", "unitPrice": 6463, "requestedQty": 1.0, "collectedQty": 1.0, "isWeightItem": false}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "REJECTED", "hasDiscrepancy": false, "rejectedBy": "전주센터 관리자", "rejectedAt": "2026-11-04T11:00:00+09:00", "rejectionReason": "출고 후 접수 기한 경과 및 보관 부주의"}, {"id": "RT-20261103-018", "createdAt": "2026-11-03T15:59:00+09:00", "storeCode": "7468276", "storeName": "경주황성점", "center": "전주센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "(콜라겐불량,제조7/10)2개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 3.46, "collectedQty": 3.46, "isWeightItem": true}], "photos": [], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261103-078", "createdAt": "2026-11-03T15:59:00+09:00", "storeCode": "5529277", "storeName": "문경점", "center": "평택센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-5", "reasonLabel": "변질/이취", "requesterMemo": "(곰팡이,제조9/17)2개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 3.38, "collectedQty": 3.38, "isWeightItem": true}], "photos": [], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 3.38kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3077", "erpRegisteredAt": "2026-11-03T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261103-033", "createdAt": "2026-11-03T15:44:00+09:00", "storeCode": "3518592", "storeName": "전남영광점", "center": "영천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(형태불량반품)", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 1.52, "collectedQty": 1.52, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261103-093", "createdAt": "2026-11-03T15:44:00+09:00", "storeCode": "2545892", "storeName": "춘천후평점", "center": "포천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-7", "reasonLabel": "기타", "requesterMemo": "더바른(농1ea, 접수10/22)", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 5.56, "collectedQty": 5.56, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 5.56kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3092", "erpRegisteredAt": "2026-11-03T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261103-048", "createdAt": "2026-11-03T15:29:00+09:00", "storeCode": "6480812", "storeName": "제천하소점", "center": "영천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림,제조9/21)2개", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 2.79, "collectedQty": 2.79, "isWeightItem": true}], "photos": [], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 2.79kg 전량 정상 회수 입고"}, {"id": "RT-20261103-003", "createdAt": "2026-11-03T15:14:00+09:00", "storeCode": "6929292", "storeName": "대구남산점", "center": "전주센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "(콜라겐불량,제조9/18)1개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.17, "collectedQty": 1.17, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261103-063", "createdAt": "2026-11-03T15:14:00+09:00", "storeCode": "20433255", "storeName": "위례신도시점", "center": "포천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "더블(비계과다1ea, 접수10/4)", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 0.4, "collectedQty": 0.4, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 0.4kg 전량 정상 회수 입고"}, {"id": "RT-20261103-008", "createdAt": "2026-11-03T12:49:00+09:00", "storeCode": "3449565", "storeName": "부천옥길점", "center": "평택센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "푸드(콜라겐불량1ea, 생산26/9/21, 접수10/9)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.52, "collectedQty": 1.52, "isWeightItem": true}], "photos": [], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261103-068", "createdAt": "2026-11-03T12:49:00+09:00", "storeCode": "6550201", "storeName": "원곡점", "center": "영천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "8/9 비계과다", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 1.12, "collectedQty": 1.12, "isWeightItem": true}], "photos": [], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.12kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3067", "erpRegisteredAt": "2026-11-03T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261103-023", "createdAt": "2026-11-03T12:34:00+09:00", "storeCode": "33945960", "storeName": "장안점", "center": "포천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "푸드(멍1ea, 생산26/10/12, 접수10/21)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.46, "collectedQty": 1.46, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261103-083", "createdAt": "2026-11-03T12:34:00+09:00", "storeCode": "2545892", "storeName": "춘천후평점", "center": "포천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-5", "reasonLabel": "변질/이취", "requesterMemo": "더바른(곰팡이2ea, 생산26/9/20, 접수10/8)", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 3.38, "collectedQty": 3.38, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 3.38kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3082", "erpRegisteredAt": "2026-11-03T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261103-038", "createdAt": "2026-11-03T12:19:00+09:00", "storeCode": "2985445", "storeName": "울산매곡점", "center": "영천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(멍,제조9/21)미니족부분", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.09, "collectedQty": 1.09, "isWeightItem": true}], "photos": [], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "영천센터 검수담당", "discardedAt": "2026-11-03T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261103-098", "createdAt": "2026-11-03T12:19:00+09:00", "storeCode": "3051150", "storeName": "수원조원점", "center": "포천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-7", "reasonLabel": "기타", "requesterMemo": "10/23 제품불량", "items": [{"itemCode": "66", "itemName": "유자무쌈", "spec": "2.8KG*4EA", "unit": "BOX", "unitPrice": 25850, "requestedQty": 0.25, "collectedQty": 0.25, "isWeightItem": false}], "photos": [], "status": "REJECTED", "hasDiscrepancy": false, "rejectedBy": "포천센터 관리자", "rejectedAt": "2026-11-03T11:00:00+09:00", "rejectionReason": "출고 후 접수 기한 경과 및 보관 부주의"}, {"id": "RT-20261103-053", "createdAt": "2026-11-03T12:04:00+09:00", "storeCode": "7579654", "storeName": "성남모란점", "center": "포천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "푸드(진공풀림7ea, 생산26/9/15, 접수9/27)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 11.16, "collectedQty": 11.16, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 11.16kg 전량 정상 회수 입고"}, {"id": "RT-20261103-043", "createdAt": "2026-11-03T09:54:00+09:00", "storeCode": "5529277", "storeName": "문경점", "center": "영천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림,제조9/19)1개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.44, "collectedQty": 1.44, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "영천센터 검수담당", "discardedAt": "2026-11-03T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261103-058", "createdAt": "2026-11-03T09:39:00+09:00", "storeCode": "6112111", "storeName": "대구현풍점", "center": "평택센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림,제조8/15)1개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.52, "collectedQty": 0.5, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": true, "approvalScheduledDate": "2026-11-03", "approvalNote": "회수 완료", "collectionComment": "센터 실계근 0.5kg 확인 (-1.8kg 감량)"}, {"id": "RT-20261103-013", "createdAt": "2026-11-03T09:24:00+09:00", "storeCode": "3675641", "storeName": "양산물금점", "center": "영천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "(콜라겐불량,제조9/16)1개", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.45, "collectedQty": 1.45, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261103-073", "createdAt": "2026-11-03T09:24:00+09:00", "storeCode": "6555891", "storeName": "대구감삼역점", "center": "영천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "(비계,제조7/7)4개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 1.58, "collectedQty": 1.58, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.58kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3072", "erpRegisteredAt": "2026-11-03T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261103-028", "createdAt": "2026-11-03T09:09:00+09:00", "storeCode": "7280858", "storeName": "부산정관점", "center": "포천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(멍,제조9/17)1개", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.1, "collectedQty": 1.1, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-04", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261103-088", "createdAt": "2026-11-03T09:09:00+09:00", "storeCode": "5675355", "storeName": "대치점", "center": "평택센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-6", "reasonLabel": "오발주", "requesterMemo": "(마왕떡(정육1box, 오발주, 접수10/12)", "items": [{"itemCode": "121", "itemName": "마왕떡(찜닭용)", "spec": "2kg*1봉", "unit": "PACK", "unitPrice": 5797, "requestedQty": 1.0, "collectedQty": 1.0, "isWeightItem": false}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고", "erpSlipNo": "ERP-3087", "erpRegisteredAt": "2026-11-03T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261102-009", "createdAt": "2026-11-02T15:56:00+09:00", "storeCode": "2845892", "storeName": "용인동백점", "center": "포천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "푸드(콜라겐불량4ea, 생산26/9/21, 접수10/3)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 6.46, "collectedQty": 6.46, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261102-069", "createdAt": "2026-11-02T15:56:00+09:00", "storeCode": "22995222", "storeName": "왕십리역점", "center": "전주센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "8/12 비계과다", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 1.61, "collectedQty": 1.61, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.61kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3068", "erpRegisteredAt": "2026-11-02T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261102-024", "createdAt": "2026-11-02T15:41:00+09:00", "storeCode": "2368123", "storeName": "청주오송점", "center": "제주센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "10/11 형태불량", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 3.85, "collectedQty": 3.85, "isWeightItem": true}], "photos": [], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261102-084", "createdAt": "2026-11-02T15:41:00+09:00", "storeCode": "33945960", "storeName": "장안점", "center": "전주센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-5", "reasonLabel": "변질/이취", "requesterMemo": "더바른(곰팡이1ea, 미접수, 회수 10/13)", "items": [{"itemCode": "43", "itemName": "무뼈족(R)", "spec": "BOX/4KG(20EA)", "unit": "BOX", "unitPrice": 16500, "requestedQty": 0.18, "collectedQty": 0.18, "isWeightItem": true}], "photos": [], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 0.18kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3083", "erpRegisteredAt": "2026-11-02T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261102-039", "createdAt": "2026-11-02T15:26:00+09:00", "storeCode": "3059654", "storeName": "수원시청인계점", "center": "전주센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "제이원(멍1ea, 생산26/9/7, 접수9/16)", "items": [{"itemCode": "36", "itemName": "J족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.5, "collectedQty": 1.5, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "전주센터 검수담당", "discardedAt": "2026-11-02T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261102-099", "createdAt": "2026-11-02T15:26:00+09:00", "storeCode": "2985445", "storeName": "울산매곡점", "center": "포천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-7", "reasonLabel": "기타", "requesterMemo": "(피,제조9/24)미니족부분", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 0.6, "collectedQty": 0.6, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "REJECTED", "hasDiscrepancy": false, "rejectedBy": "포천센터 관리자", "rejectedAt": "2026-11-02T11:00:00+09:00", "rejectionReason": "출고 후 접수 기한 경과 및 보관 부주의"}, {"id": "RT-20261102-054", "createdAt": "2026-11-02T15:11:00+09:00", "storeCode": "5385285", "storeName": "정읍점", "center": "영천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림반품)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 8.48, "collectedQty": 6.68, "isWeightItem": true}], "photos": [], "status": "COLLECTED", "hasDiscrepancy": true, "approvalScheduledDate": "2026-11-02", "approvalNote": "회수 완료", "collectionComment": "센터 실계근 6.68kg 확인 (-1.8kg 감량)"}, {"id": "RT-20261102-059", "createdAt": "2026-11-02T12:46:00+09:00", "storeCode": "6119353", "storeName": "대구옥포점", "center": "포천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림,제조8/3)1개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.63, "collectedQty": 1.63, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.63kg 전량 정상 회수 입고"}, {"id": "RT-20261102-014", "createdAt": "2026-11-02T12:31:00+09:00", "storeCode": "6575892", "storeName": "평택소사벌점", "center": "영천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "8/18 콜라겐불량", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 0.18, "collectedQty": 0.18, "isWeightItem": true}], "photos": [], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261102-074", "createdAt": "2026-11-02T12:31:00+09:00", "storeCode": "6575892", "storeName": "평택소사벌점", "center": "전주센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "6/23 비계과다", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 3.52, "collectedQty": 3.52, "isWeightItem": true}], "photos": [], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 3.52kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3073", "erpRegisteredAt": "2026-11-02T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261102-029", "createdAt": "2026-11-02T12:16:00+09:00", "storeCode": "5329289", "storeName": "포천일동점", "center": "전주센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "더블(형태불량1ea, 미접수, 회수10/21)", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 1.56, "collectedQty": 1.56, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261102-089", "createdAt": "2026-11-02T12:16:00+09:00", "storeCode": "9479949", "storeName": "파주금릉역점", "center": "포천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-6", "reasonLabel": "오발주", "requesterMemo": "(오이냉국1box, 오발주, 접수10/8)", "items": [{"itemCode": "92", "itemName": "오이냉국", "spec": "BOX/60EA", "unit": "BOX", "unitPrice": 18678, "requestedQty": 1.0, "collectedQty": 1.0, "isWeightItem": false}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고", "erpSlipNo": "ERP-3088", "erpRegisteredAt": "2026-11-02T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261102-044", "createdAt": "2026-11-02T12:01:00+09:00", "storeCode": "6480812", "storeName": "제천하소점", "center": "영천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림,제조9/29)1개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 0.32, "collectedQty": 0.32, "isWeightItem": true}], "photos": [], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "영천센터 검수담당", "discardedAt": "2026-11-02T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261102-034", "createdAt": "2026-11-02T09:51:00+09:00", "storeCode": "2039990", "storeName": "부산명지점", "center": "평택센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(형태불량,제조9/8)20개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 7.44, "collectedQty": 7.44, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261102-094", "createdAt": "2026-11-02T09:51:00+09:00", "storeCode": "2545892", "storeName": "춘천후평점", "center": "포천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-7", "reasonLabel": "기타", "requesterMemo": "D보쌈(R) 기타 확인으로 인한 반품 신청", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 1.02, "collectedQty": 1.02, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.02kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3093", "erpRegisteredAt": "2026-11-02T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261102-049", "createdAt": "2026-11-02T09:36:00+09:00", "storeCode": "6480812", "storeName": "제천하소점", "center": "포천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림,제조9/11)2개", "items": [{"itemCode": "43", "itemName": "무뼈족(R)", "spec": "BOX/4KG(20EA)", "unit": "BOX", "unitPrice": 16500, "requestedQty": 0.37, "collectedQty": 0.37, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 0.37kg 전량 정상 회수 입고"}, {"id": "RT-20261102-004", "createdAt": "2026-11-02T09:21:00+09:00", "storeCode": "5515587", "storeName": "구리돌다리점", "center": "포천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "더바른(콜라겐불량5ea, 생산26/10/2, 접수10/18,19)", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 6.98, "collectedQty": 6.98, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261102-064", "createdAt": "2026-11-02T09:21:00+09:00", "storeCode": "2845892", "storeName": "용인동백점", "center": "평택센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "더블(비계과다1ea, 미접수, 회수10/1)", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 0.44, "collectedQty": 0.44, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 0.44kg 전량 정상 회수 입고"}, {"id": "RT-20261102-019", "createdAt": "2026-11-02T09:06:00+09:00", "storeCode": "2535892", "storeName": "춘천우두점", "center": "평택센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "더바른(콜라겐불량9ea, 생산26/7/3, 접수7/12)", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 13.2, "collectedQty": 13.2, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-03", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261102-079", "createdAt": "2026-11-02T09:06:00+09:00", "storeCode": "7468276", "storeName": "경주황성점", "center": "전주센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-5", "reasonLabel": "변질/이취", "requesterMemo": "(곰팡이,제조9/24)2개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 3.14, "collectedQty": 3.14, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 3.14kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3078", "erpRegisteredAt": "2026-11-02T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261101-060", "createdAt": "2026-11-01T15:53:00+09:00", "storeCode": "5385285", "storeName": "정읍점", "center": "영천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림반품)", "items": [{"itemCode": "42", "itemName": "미니족(R)", "spec": "kg", "unit": "kg", "unitPrice": 8998, "requestedQty": 0.81, "collectedQty": 0.81, "isWeightItem": true}], "photos": [], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-01", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 0.81kg 전량 정상 회수 입고"}, {"id": "RT-20261101-015", "createdAt": "2026-11-01T15:38:00+09:00", "storeCode": "4110418", "storeName": "시흥목감점", "center": "평택센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "푸드(콜라겐불량7ea, 생산26/7/31, 접수8/8)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 10.22, "collectedQty": 10.22, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261101-075", "createdAt": "2026-11-01T15:38:00+09:00", "storeCode": "5691550", "storeName": "천안두정점", "center": "영천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "5/8 비계과다", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 2.04, "collectedQty": 2.04, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-01", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 2.04kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3074", "erpRegisteredAt": "2026-11-01T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261101-030", "createdAt": "2026-11-01T15:23:00+09:00", "storeCode": "5675355", "storeName": "대치점", "center": "포천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "더블(형태불량1ea, 미접수, 회수10/21)", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 0.34, "collectedQty": 0.34, "isWeightItem": true}], "photos": [], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261101-090", "createdAt": "2026-11-01T15:23:00+09:00", "storeCode": "7319933", "storeName": "원주기업도시점", "center": "평택센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-6", "reasonLabel": "오발주", "requesterMemo": "(핫마요소스1box, 오발주, 회수9/21)", "items": [{"itemCode": "79", "itemName": "핫마요소스", "spec": "40G*60EA", "unit": "BOX", "unitPrice": 24000, "requestedQty": 1.0, "collectedQty": 1.0, "isWeightItem": false}], "photos": [], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-01", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고", "erpSlipNo": "ERP-3089", "erpRegisteredAt": "2026-11-01T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261101-045", "createdAt": "2026-11-01T15:08:00+09:00", "storeCode": "7468276", "storeName": "경주황성점", "center": "포천센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림,제조9/24)1개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.5, "collectedQty": 1.5, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "포천센터 검수담당", "discardedAt": "2026-11-01T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261101-035", "createdAt": "2026-11-01T12:58:00+09:00", "storeCode": "2129297", "storeName": "울산유곡점", "center": "평택센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(멍,제조9/14)2개", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 2.82, "collectedQty": 2.82, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261101-095", "createdAt": "2026-11-01T12:58:00+09:00", "storeCode": "9315989", "storeName": "노원상계점", "center": "포천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-7", "reasonLabel": "기타", "requesterMemo": "푸드(피1ea, 생산26/9/27, 접수10/15)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.24, "collectedQty": 1.24, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-01", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.24kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3094", "erpRegisteredAt": "2026-11-01T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261101-050", "createdAt": "2026-11-01T12:43:00+09:00", "storeCode": "3759293", "storeName": "광주상무점", "center": "포천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림반품)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 2.71, "collectedQty": 2.71, "isWeightItem": true}], "photos": [], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-01", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 2.71kg 전량 정상 회수 입고"}, {"id": "RT-20261101-005", "createdAt": "2026-11-01T12:28:00+09:00", "storeCode": "20433255", "storeName": "위례신도시점", "center": "평택센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "푸드(콜라겐불량5ea, 생산26/10/8, 접수10/18)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 7.66, "collectedQty": 7.66, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261101-065", "createdAt": "2026-11-01T12:28:00+09:00", "storeCode": "5675355", "storeName": "대치점", "center": "전주센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "더블(비계과다1ea, 회수9/19)", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 0.36, "collectedQty": 0.5, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": true, "approvalScheduledDate": "2026-11-01", "approvalNote": "회수 완료", "collectionComment": "센터 실계근 0.5kg 확인 (-1.8kg 감량)"}, {"id": "RT-20261101-020", "createdAt": "2026-11-01T12:13:00+09:00", "storeCode": "20433255", "storeName": "위례신도시점", "center": "포천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "더바른(멍1ea,콜라겐불량1ea, 생산26/6/27, 접수7/5)", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 3.18, "collectedQty": 3.18, "isWeightItem": true}], "photos": [], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261101-080", "createdAt": "2026-11-01T12:13:00+09:00", "storeCode": "7535892", "storeName": "대구수성점", "center": "평택센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-5", "reasonLabel": "변질/이취", "requesterMemo": "(곰팡이,제조9/18)2개", "items": [{"itemCode": "34", "itemName": "B족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 2.92, "collectedQty": 2.92, "isWeightItem": true}], "photos": [], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-01", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 2.92kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3079", "erpRegisteredAt": "2026-11-01T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261101-025", "createdAt": "2026-11-01T09:48:00+09:00", "storeCode": "3675641", "storeName": "양산물금점", "center": "평택센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "(형태불량,제조9/22)7개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 2.76, "collectedQty": 2.76, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "APPROVED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-02", "approvalNote": "배송 차량 회수 예정"}, {"id": "RT-20261101-085", "createdAt": "2026-11-01T09:48:00+09:00", "storeCode": "8350999", "storeName": "전남고흥점", "center": "제주센터", "requesterId": "sv-kim", "requesterName": "김태형", "requesterRole": "가맹1팀", "reasonId": "reason-6", "reasonLabel": "오발주", "requesterMemo": "(오발주반품)", "items": [{"itemCode": "208", "itemName": "실링기필름(반자동이지)J", "spec": "BOX/2EA", "unit": "BOX", "unitPrice": 104940, "requestedQty": 1.0, "collectedQty": 1.0, "isWeightItem": false}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-01", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고", "erpSlipNo": "ERP-3084", "erpRegisteredAt": "2026-11-01T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}, {"id": "RT-20261101-040", "createdAt": "2026-11-01T09:33:00+09:00", "storeCode": "8170333", "storeName": "신길대방점", "center": "포천센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-2", "reasonLabel": "용기 파손", "requesterMemo": "시아스(갈릭소스/용기터짐/지점폐기1ea, 소비기한27/2/10)", "items": [{"itemCode": "56", "itemName": "갈릭소스", "spec": "2KG*1EA", "unit": "PACK", "unitPrice": 9790, "requestedQty": 0.17, "collectedQty": 0.17, "isWeightItem": false}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "DISCARD_ONSITE", "hasDiscrepancy": false, "discardedBy": "포천센터 검수담당", "discardedAt": "2026-11-01T16:00:00+09:00", "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"}, {"id": "RT-20261101-100", "createdAt": "2026-11-01T09:33:00+09:00", "storeCode": "7538400", "storeName": "부산연산점", "center": "전주센터", "requesterId": "sv-choi", "requesterName": "최민서", "requesterRole": "품질관리팀", "reasonId": "reason-7", "reasonLabel": "기타", "requesterMemo": "매운맛소스 기타 확인으로 인한 반품 신청", "items": [{"itemCode": "51", "itemName": "매운맛소스", "spec": "3KG*4EA", "unit": "BOX", "unitPrice": 86350, "requestedQty": 1.0, "collectedQty": 1.0, "isWeightItem": false}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "REJECTED", "hasDiscrepancy": false, "rejectedBy": "전주센터 관리자", "rejectedAt": "2026-11-01T11:00:00+09:00", "rejectionReason": "출고 후 접수 기한 경과 및 보관 부주의"}, {"id": "RT-20261101-055", "createdAt": "2026-11-01T09:18:00+09:00", "storeCode": "5831984", "storeName": "전북부안점", "center": "포천센터", "requesterId": "sv-park", "requesterName": "박준혁", "requesterRole": "가맹1팀", "reasonId": "reason-3", "reasonLabel": "진공 풀림", "requesterMemo": "(진공풀림반품)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 3.04, "collectedQty": 3.04, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "COLLECTED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-01", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 3.04kg 전량 정상 회수 입고"}, {"id": "RT-20261101-010", "createdAt": "2026-11-01T09:03:00+09:00", "storeCode": "4587797", "storeName": "철원동송점", "center": "평택센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-1", "reasonLabel": "콜라겐 불량", "requesterMemo": "푸드(콜라겐불량2ea, 생산26/9/28, 접수10/8)", "items": [{"itemCode": "35", "itemName": "F족발(R)", "spec": "kg", "unit": "kg", "unitPrice": 12157, "requestedQty": 1.92, "collectedQty": 1.92, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "PENDING", "hasDiscrepancy": false}, {"id": "RT-20261101-070", "createdAt": "2026-11-01T09:03:00+09:00", "storeCode": "3675641", "storeName": "양산물금점", "center": "포천센터", "requesterId": "sv-lee", "requesterName": "이수진", "requesterRole": "가맹2팀", "reasonId": "reason-4", "reasonLabel": "지방 과다", "requesterMemo": "(비계,제조7/2)8개", "items": [{"itemCode": "41", "itemName": "D보쌈(R)", "spec": "kg", "unit": "kg", "unitPrice": 19569, "requestedQty": 3.33, "collectedQty": 3.33, "isWeightItem": true}], "photos": ["https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80", "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"], "status": "ERP_REGISTERED", "hasDiscrepancy": false, "approvalScheduledDate": "2026-11-01", "approvalNote": "회수 완료", "collectionComment": "실물 검수 완료. 3.33kg 전량 정상 회수 입고", "erpSlipNo": "ERP-3069", "erpRegisteredAt": "2026-11-01T17:30:00+09:00", "erpRegisteredBy": "본사 관리자"}],
+        reasons: [],
       stores: [],
       items: [],
       notifications: [],
@@ -1277,13 +1393,148 @@
     }
 
     function showLoading(text) {
-      document.getElementById('loadingText').innerText = text || '구글 스프레드시트에 저장 중입니다...';
+      document.getElementById('loadingText').innerText = text || '저장 중';
       document.getElementById('loadingOverlay').classList.remove('hidden');
     }
 
     function hideLoading() {
       document.getElementById('loadingOverlay').classList.add('hidden');
     }
+
+    // =========================================================================
+    // 마이페이지 (MY) 기능: 프로필 조회, 내 등록 반품 바로보기, 비밀번호 변경
+    // =========================================================================
+    function openMyPageModal() {
+      const u = state.currentUser;
+      if (!u) return;
+
+      document.getElementById('myProfileName').innerText = u.name;
+      document.getElementById('myProfileId').innerText = u.id;
+      document.getElementById('myProfileDept').innerText = u.dept || '본사';
+      document.getElementById('myProfileCenter').innerText = u.center;
+      document.getElementById('myModalBadge').innerText = u.center;
+
+      const permsContainer = document.getElementById('myProfilePerms');
+      const permList = [
+        { label: '등록권한', has: u.canRegister, cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+        { label: '승인권한', has: u.canApprove, cls: 'bg-blue-100 text-blue-800 border-blue-300' },
+        { label: '회수권한', has: u.canCollect, cls: 'bg-purple-100 text-purple-800 border-purple-300' },
+        { label: 'ERP권한', has: u.canErp, cls: 'bg-indigo-100 text-indigo-800 border-indigo-300' },
+        { label: '관리자권한', has: u.canAdmin, cls: 'bg-red-100 text-red-800 border-red-300' }
+      ];
+      permsContainer.innerHTML = permList.map(p => {
+        return p.has
+          ? `<span class="px-2 py-0.5 rounded border text-[10px] font-bold ${p.cls}">✓ ${p.label}</span>`
+          : `<span class="px-2 py-0.5 rounded border text-[10px] font-semibold bg-slate-100 text-slate-400 border-slate-200">✕ ${p.label}</span>`;
+      }).join('');
+
+      const myReturns = state.returns.filter(r => r.requesterId === u.id || r.requesterName === u.name);
+      document.getElementById('myReturnsTotalBadge').innerText = `총 ${myReturns.length}건`;
+
+      const myPending = myReturns.filter(r => r.status === 'PENDING').length;
+      const myApproved = myReturns.filter(r => r.status === 'APPROVED').length;
+      const myDiscard = myReturns.filter(r => r.status === 'DISCARD_ONSITE').length;
+      const myCollected = myReturns.filter(r => r.status === 'COLLECTED').length;
+      const myErp = myReturns.filter(r => r.status === 'ERP_REGISTERED').length;
+
+      document.getElementById('myReturnsMiniCounters').innerHTML = `
+        <div class="p-2 rounded-lg bg-amber-50 border border-amber-200">
+          <div class="text-[10px] font-bold text-amber-800">접수대기</div>
+          <div class="text-sm font-black text-amber-900">${myPending}</div>
+        </div>
+        <div class="p-2 rounded-lg bg-blue-50 border border-blue-200">
+          <div class="text-[10px] font-bold text-blue-800">회수진행</div>
+          <div class="text-sm font-black text-blue-900">${myApproved}</div>
+        </div>
+        <div class="p-2 rounded-lg bg-purple-50 border border-purple-200">
+          <div class="text-[10px] font-bold text-purple-800">자체폐기</div>
+          <div class="text-sm font-black text-purple-900">${myDiscard}</div>
+        </div>
+        <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200">
+          <div class="text-[10px] font-bold text-emerald-800">회수완료</div>
+          <div class="text-sm font-black text-emerald-900">${myCollected}</div>
+        </div>
+        <div class="p-2 rounded-lg bg-slate-100 border border-slate-200">
+          <div class="text-[10px] font-bold text-slate-700">전표마감</div>
+          <div class="text-sm font-black text-slate-900">${myErp}</div>
+        </div>
+      `;
+
+      document.getElementById('myCurrentPinInput').value = '';
+      document.getElementById('myNewPinInput').value = '';
+      document.getElementById('myNewPinConfirmInput').value = '';
+      document.getElementById('myPinErrorMsg').classList.add('hidden');
+      document.getElementById('myPinSuccessMsg').classList.add('hidden');
+
+      document.getElementById('myPageModal').classList.remove('hidden');
+    }
+
+    function closeMyPageModal() {
+      document.getElementById('myPageModal').classList.add('hidden');
+    }
+
+    function filterMyReturnsFromModal() {
+      closeMyPageModal();
+      switchTab('DASHBOARD');
+      state.selectedCenterFilter = '전체센터';
+      state.selectedStatusFilter = 'ALL';
+      state.onlyDiscrepancy = false;
+      const sInput = document.getElementById('searchInput');
+      if (sInput) {
+        sInput.value = state.currentUser.name;
+      }
+      renderDashboard();
+    }
+
+    function submitChangePin() {
+      const curPin = document.getElementById('myCurrentPinInput').value.trim();
+      const newPin = document.getElementById('myNewPinInput').value.trim();
+      const confirmPin = document.getElementById('myNewPinConfirmInput').value.trim();
+      const errBox = document.getElementById('myPinErrorMsg');
+      const succBox = document.getElementById('myPinSuccessMsg');
+
+      errBox.classList.add('hidden');
+      succBox.classList.add('hidden');
+
+      if (String(state.currentUser.pin || '1234') !== String(curPin)) {
+        errBox.innerText = '현재 비밀번호가 일치하지 않습니다.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (!newPin || newPin.length < 4) {
+        errBox.innerText = '새 비밀번호는 4자리 이상 입력해 주세요.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (newPin !== confirmPin) {
+        errBox.innerText = '새 비밀번호와 확인 입력이 일치하지 않습니다.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      state.currentUser.pin = newPin;
+      const found = state.users.find(u => u.id === state.currentUser.id);
+      if (found) found.pin = newPin;
+
+      const savedRaw = localStorage.getItem('mawang_device_saved_creds');
+      if (savedRaw) {
+        try {
+          const saved = JSON.parse(savedRaw);
+          saved.pin = newPin;
+          localStorage.setItem('mawang_device_saved_creds', JSON.stringify(saved));
+        } catch(e) {}
+      }
+
+      syncUsersToSheet();
+
+      succBox.innerText = '✓ 비밀번호가 성공적으로 변경되었습니다!';
+      succBox.classList.remove('hidden');
+      document.getElementById('myCurrentPinInput').value = '';
+      document.getElementById('myNewPinInput').value = '';
+      document.getElementById('myNewPinConfirmInput').value = '';
+      showToast({ title: '🔑 비밀번호 변경', message: '비밀번호가 성공적으로 변경되었습니다.' });
+    }
+
 
     function playChime(type) {
       try {
@@ -1360,19 +1611,126 @@
       renderAll();
     }
 
+        // =========================================================================
+    // 구글 스프레드시트 실시간 라이브 연동 엔진 (GViz Direct Sync)
+    // - Web App URL 설정 유무와 무관하게 구글 시트의 100건 데이터를 1초 만에 화면에 직접 반영
+    // =========================================================================
+    const LIVE_SPREADSHEET_ID = '1tqxBGTrJeqNf4LR5W2j0n7fciR1_dm3rqzwPLHvGq5g';
+    const LIVE_RETURNS_GID = '996891310';
+
+    function fetchDirectFromGoogleSheetGviz(showSpinner) {
+      if (showSpinner) showLoading('불러오는 중');
+
+      // 이전 스크립트 태그 정리
+      const existing = document.getElementById('gviz_live_sync_script');
+      if (existing) existing.remove();
+
+      window.handleGoogleSheetLiveReturns = function(gvizData) {
+        hideLoading();
+        try {
+          const rows = (gvizData && gvizData.table && gvizData.table.rows) ? gvizData.table.rows : [];
+          if (rows.length === 0) {
+            state.returns = [];
+            renderAll();
+            updateApiStatusUI();
+            return;
+          }
+
+          const liveReturns = [];
+          rows.forEach(r => {
+            const c = r.c || [];
+            // Col 26 (27번째 열 상세 JSON) 우선 파싱
+            if (c[26] && c[26].v) {
+              try {
+                const parsed = JSON.parse(c[26].v);
+                if (parsed && parsed.id) {
+                  liveReturns.push(parsed);
+                  return;
+                }
+              } catch (e) {}
+            }
+
+            // JSON 미존재 시 1~26열 컬럼 데이터로 자동 복원
+            if (c[0] && c[0].v) {
+              const statusVal = String(c[2] ? c[2].v : '');
+              let normStatus = 'PENDING';
+              if (statusVal.includes('회수완료')) normStatus = 'COLLECTED';
+              else if (statusVal.includes('전표완료') || statusVal.includes('마감')) normStatus = 'ERP_REGISTERED';
+              else if (statusVal.includes('승인')) normStatus = 'APPROVED';
+              else if (statusVal.includes('폐기')) normStatus = 'DISCARD_ONSITE';
+              else if (statusVal.includes('거부') || statusVal.includes('반려')) normStatus = 'REJECTED';
+
+              liveReturns.push({
+                id: String(c[0].v),
+                createdAt: String(c[1] ? c[1].v : new Date().toISOString()),
+                status: normStatus,
+                center: String(c[3] ? c[3].v : '전체센터'),
+                storeCode: String(c[4] ? c[4].v : ''),
+                storeName: String(c[5] ? c[5].v : '가맹점'),
+                reasonLabel: String(c[6] ? c[6].v : '기타'),
+                requesterMemo: String(c[7] ? c[7].v : ''),
+                items: [{
+                  itemName: String(c[8] ? c[8].v : '반품품목'),
+                  requestedQty: Number(c[9] ? c[9].v : 1),
+                  collectedQty: Number(c[10] ? c[10].v : 1),
+                  unit: ''
+                }],
+                hasDiscrepancy: String(c[11] ? c[11].v : '').includes('차이'),
+                collectionComment: String(c[12] ? c[12].v : ''),
+                requesterName: String(c[16] ? c[16].v : '관리자'),
+                approvedAt: c[17] ? String(c[17].v) : '',
+                approvalScheduledDate: c[18] ? String(c[18].v) : '',
+                approvalNote: c[19] ? String(c[19].v) : '',
+                collectedAt: c[20] ? String(c[20].v) : '',
+                collectedBy: c[21] ? String(c[21].v) : '',
+                erpRegisteredAt: c[22] ? String(c[22].v) : '',
+                erpSlipNo: c[23] ? String(c[23].v) : '',
+                photos: [],
+                drivePhotoLinks: c[25] && c[25].v ? String(c[25].v).split(' , ') : []
+              });
+            }
+          });
+
+          state.returns = liveReturns;
+          const currentCache = {
+            users: state.users,
+            returns: liveReturns,
+            reasons: state.reasons,
+            stores: state.stores,
+            items: state.items,
+            notifications: state.notifications
+          };
+          localStorage.setItem('mawang_gas_preview_v3', JSON.stringify(currentCache));
+          renderAll();
+          updateApiStatusUI();
+          console.log(`구글 스프레드시트 실시간 동기화 완료: ${liveReturns.length}건 로드됨!`);
+        } catch (err) {
+          console.error('GViz parsing error:', err);
+        }
+      };
+
+      const script = document.createElement('script');
+      script.id = 'gviz_live_sync_script';
+      script.src = `https://docs.google.com/spreadsheets/d/${LIVE_SPREADSHEET_ID}/gviz/tq?tqx=responseHandler:window.handleGoogleSheetLiveReturns&gid=${LIVE_RETURNS_GID}&t=${Date.now()}`;
+      script.onerror = () => {
+        hideLoading();
+        console.warn('Google Sheet GViz direct fetch failed');
+      };
+      document.body.appendChild(script);
+    }
+
+
     async function refreshFromGoogleSheet(showSpinner, retryCount) {
       const attempt = retryCount || 0;
       const url = getGasApiUrl();
 
-      // GAS 환경도 아니고 외부 URL도 미설정인 경우 로컬 캐시 유지
+      // GAS 환경도 아니고 외부 URL도 미설정인 경우 구글 스프레드시트 GViz 실시간 직접 동기화!
       if (!isGasEnv && !url) {
-        const saved = localStorage.getItem('mawang_gas_preview_v3');
-        if (saved) applyServerData(JSON.parse(saved), showSpinner);
-        updateApiStatusUI();
+        fetchDirectFromGoogleSheetGviz(showSpinner);
         return;
       }
 
-      if (showSpinner) showLoading('구글 스프레드시트 데이터를 동기화하는 중...');
+      if (showSpinner) showLoading('불러오는 중');
       try {
         const res = await callGasApi('getAppData');
         hideLoading();
@@ -1384,8 +1742,7 @@
         if (attempt < 2) {
           setTimeout(() => refreshFromGoogleSheet(false, attempt + 1), 1500);
         } else {
-          const saved = localStorage.getItem('mawang_gas_preview_v3');
-          if (saved) applyServerData(JSON.parse(saved), false);
+          fetchDirectFromGoogleSheetGviz(false);
         }
       }
     }
@@ -1542,13 +1899,14 @@
       centers.forEach(c => stats[c] = { total: 0, approved: 0, collected: 0, erp: 0, disc: 0 });
 
       returns.forEach(r => {
-        const c = r.center || '기타';
-        if (!stats[c]) stats[c] = { total: 0, approved: 0, collected: 0, erp: 0, disc: 0 };
-        stats[c].total++;
-        if (r.status === 'APPROVED' || r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') stats[c].approved++;
-        if (r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') stats[c].collected++;
-        if (r.status === 'ERP_REGISTERED') stats[c].erp++;
-        if (r.hasDiscrepancy) stats[c].disc++;
+        const c = (r.center || '').replace(/센터$/, '').trim();
+        if (stats[c]) {
+          stats[c].total++;
+          if (r.status === 'APPROVED' || r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') stats[c].approved++;
+          if (r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') stats[c].collected++;
+          if (r.status === 'ERP_REGISTERED') stats[c].erp++;
+          if (r.hasDiscrepancy) stats[c].disc++;
+        }
       });
 
       tbody.innerHTML = centers.map(c => {
@@ -1559,7 +1917,14 @@
 
         return `
           <tr class="hover:bg-slate-50 transition">
-            <td class="py-2.5 px-3 font-bold text-slate-800">${c}센터</td>
+            <td class="py-2.5 px-3 font-bold text-slate-800">
+              <div class="flex items-center gap-1.5">
+                <span>${c}센터</span>
+                <button type="button" onclick="openReportPhotosModal('CENTER', '${c}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold border border-slate-200 transition">
+                  📷 사진
+                </button>
+              </div>
+            </td>
             <td class="py-2.5 px-3 text-center font-extrabold text-slate-900">${s.total}건</td>
             <td class="py-2.5 px-3 text-center text-blue-700 font-bold">${s.approved}건 <span class="text-[10px] text-slate-400">(${appRate}%)</span></td>
             <td class="py-2.5 px-3 text-center text-emerald-700 font-bold">${s.collected}건 <span class="text-[10px] text-slate-400">(${colRate}%)</span></td>
@@ -1589,10 +1954,19 @@
 
       container.innerHTML = sorted.map(([reason, count]) => {
         const pct = Math.round((count / total) * 100);
+        const reasonPhotos = returns.filter(r => (r.reasonLabel || '기타') === reason).reduce((acc, r) => acc + (r.photos || []).length, 0);
+        const safeReason = reason.replace(/'/g, "\\'");
         return `
-          <div class="space-y-1">
+          <div class="space-y-1 p-1.5 rounded-xl hover:bg-slate-50 transition">
             <div class="flex items-center justify-between text-xs font-bold">
-              <span class="text-slate-700 truncate">${reason}</span>
+              <div class="flex items-center gap-1.5 truncate">
+                <span class="text-slate-800 truncate">${reason}</span>
+                ${reasonPhotos > 0 ? `
+                  <button type="button" onclick="openReportPhotosModal('REASON', '${safeReason}')" class="px-2 py-0.5 rounded bg-red-50 hover:bg-red-100 text-red-600 text-[10px] font-bold border border-red-200 transition shrink-0 flex items-center gap-0.5">
+                    📷 사진 ${reasonPhotos}장
+                  </button>
+                ` : ''}
+              </div>
               <span class="text-slate-900 shrink-0">${count}건 <span class="text-slate-400 text-[11px]">(${pct}%)</span></span>
             </div>
             <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -1637,10 +2011,23 @@
 
         const rankBadge = idx === 0 ? 'bg-red-600 text-white' : idx === 1 ? 'bg-amber-500 text-white' : idx === 2 ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-600';
 
+        const storeReturns = returns.filter(r => (r.storeName || '') === s.storeName);
+        const storePhotos = storeReturns.reduce((acc, r) => acc + (r.photos || []).length, 0);
+        const safeStore = s.storeName.replace(/'/g, "\\'");
+
         return `
           <tr class="hover:bg-slate-50 transition">
             <td class="py-2 px-2 text-center"><span class="w-5 h-5 inline-flex items-center justify-center rounded-full text-[10px] font-black ${rankBadge}">${idx + 1}</span></td>
-            <td class="py-2 px-3 font-bold text-slate-900">${s.storeName}</td>
+            <td class="py-2 px-3 font-bold text-slate-900">
+              <div class="flex items-center gap-1.5">
+                <span>${s.storeName}</span>
+                ${storePhotos > 0 ? `
+                  <button type="button" onclick="openReportPhotosModal('STORE', '${safeStore}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold border border-slate-200 transition shrink-0">
+                    📷 ${storePhotos}장
+                  </button>
+                ` : ''}
+              </div>
+            </td>
             <td class="py-2 px-2 text-center text-slate-500">${s.center}</td>
             <td class="py-2 px-2 text-center font-extrabold text-red-600">${s.count}건</td>
             <td class="py-2 px-3 text-slate-600 truncate max-w-[140px] text-[11px]">${topReason}</td>
@@ -1662,23 +2049,34 @@
 
       container.innerHTML = discList.map(r => {
         const itemDiffs = (r.items || []).map(it => {
-          const req = it.requestedQty ?? it.qty ?? 0;
-          const col = it.collectedQty ?? req;
-          const diff = col - req;
+          const name = it.itemName || it.name || '품목';
+          const req = Number(it.requestedQty ?? it.qty ?? 0);
+          const col = Number(it.collectedQty ?? req);
+          const diff = Math.round((col - req) * 10) / 10;
           const diffColor = diff < 0 ? 'text-red-600' : diff > 0 ? 'text-blue-600' : 'text-slate-500';
-          return `${it.name}: 신청 ${req}${it.unit || ''} ➔ 회수 ${col}${it.unit || ''} (<strong class="${diffColor}">${diff > 0 ? '+' : ''}${diff}</strong>)`;
+          const diffStr = diff > 0 ? `+${diff}` : `${diff}`;
+          return `${name}: 신청 ${req}${it.unit || ''} ➔ 회수 ${col}${it.unit || ''} (<strong class="${diffColor}">${diffStr}</strong>)`;
         }).join(' · ');
+
+        const centerLabel = (r.center || '').includes('센터') ? r.center : `${String(r.center || "").replace(/센터$/, "")}센터`;
 
         return `
           <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs space-y-1">
             <div class="flex items-center justify-between font-bold text-slate-900">
-              <span class="text-amber-900 font-extrabold">${r.storeName} (${r.center}센터)</span>
+              <span class="text-amber-900 font-extrabold">${r.storeName} (${centerLabel})</span>
               <span class="text-[11px] text-slate-500">${(r.createdAt || '').slice(0, 10)}</span>
             </div>
             <div class="text-slate-700 font-medium text-[11px]">${itemDiffs}</div>
             <div class="mt-1 p-2 rounded-lg bg-white border border-amber-200/80 text-[11px] text-amber-950">
               <span class="font-extrabold text-amber-800">센터 회수 코멘트:</span> ${r.collectionComment || '코멘트 미입력'}
             </div>
+            ${(r.photos && r.photos.length > 0) ? `
+              <div class="pt-1 flex items-center gap-2">
+                <button type="button" onclick="openReportPhotosModal('RETURN', '${r.id}')" class="px-2 py-0.5 rounded bg-red-50 hover:bg-red-100 text-red-700 font-bold text-[10px] border border-red-200 flex items-center gap-1">
+                  📷 실물 증빙 사진 (${r.photos.length}장 보기)
+                </button>
+              </div>
+            ` : ''}
           </div>
         `;
       }).join('');
@@ -1687,50 +2085,70 @@
     // =========================================================================
     // 품목별 반품 이미지 갤러리 렌더링 (핵심 기능)
     // =========================================================================
+        // =========================================================================
+    // 반품 사진 갤러리 3단 분류 (매장별 / 품목별 / 불량사유별) & 리포트 사진 팝업 모달
+    // =========================================================================
+    let currentGalleryGroupBy = 'STORE'; // 'STORE' | 'ITEM' | 'REASON'
+    let currentPhotoModalFilter = { type: '', value: '' };
+
+    function setGalleryGroupBy(mode) {
+      currentGalleryGroupBy = mode;
+      ['STORE', 'ITEM', 'REASON'].forEach(m => {
+        const btn = document.getElementById(`galGroupBtn-${m}`);
+        if (btn) {
+          if (m === mode) {
+            btn.className = 'px-3 py-1.5 rounded-lg bg-red-600 text-white transition font-bold shadow-xs';
+          } else {
+            btn.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition font-bold';
+          }
+        }
+      });
+      const searchInput = document.getElementById('rptGallerySearch');
+      if (searchInput) {
+        if (mode === 'STORE') searchInput.placeholder = '가맹점명 검색 (예: 대구수성점, 전주혁신점 등)';
+        else if (mode === 'ITEM') searchInput.placeholder = '품목명 검색 (예: F족발, 보쌈, 소스 등)';
+        else if (mode === 'REASON') searchInput.placeholder = '불량사유 검색 (예: 진공, 콜라겐, 파손 등)';
+      }
+      renderReportItemGallery();
+    }
+
     function renderReportItemGallery() {
       const container = document.getElementById('rptItemGalleryContainer');
       const badge = document.getElementById('rptGalleryItemCountBadge');
       if (!container) return;
 
       const returns = getFilteredReportReturns();
-      const searchKeyword = (document.getElementById('rptGalleryItemSearch') ? document.getElementById('rptGalleryItemSearch').value : '').trim().toLowerCase();
+      const searchInput = document.getElementById('rptGallerySearch');
+      const searchKeyword = (searchInput ? searchInput.value : '').trim().toLowerCase();
       const onlyWithPhoto = document.getElementById('rptGalleryOnlyPhotoChk') ? document.getElementById('rptGalleryOnlyPhotoChk').checked : true;
 
-      // 품목별로 반품 데이터 그룹화
-      // itemKey -> { code, name, spec, unit, isWeight, totalCount, totalPhotos, entries: [ { returnId, storeName, center, createdAt, reasonLabel, requestedQty, unit, requesterMemo, photos, status } ] }
-      const itemGroupMap = new Map();
+      // Group map based on currentGalleryGroupBy
+      const groupMap = new Map();
 
       returns.forEach(r => {
         const photos = r.photos || [];
         if (onlyWithPhoto && photos.length === 0) return;
 
-        // 반품 전표 내 품목 순회
-        const items = (r.items && r.items.length > 0) ? r.items : [{ code: 'MANUAL', name: r.reasonLabel || '수기품목', spec: '', unit: '', requestedQty: 1 }];
+        const items = (r.items && r.items.length > 0) ? r.items : [{ itemCode: 'MANUAL', itemName: r.reasonLabel || '반품품목', spec: '', unit: '', requestedQty: 1 }];
 
-        items.forEach(it => {
-          const itemName = it.name || '품목명 미지정';
-          const itemCode = it.code || '수기';
-
-          // 검색어 필터링
-          if (searchKeyword && !itemName.toLowerCase().includes(searchKeyword) && !String(itemCode).toLowerCase().includes(searchKeyword)) {
+        if (currentGalleryGroupBy === 'STORE') {
+          const storeName = r.storeName || '미지정매장';
+          if (searchKeyword && !storeName.toLowerCase().includes(searchKeyword) && !String(r.center || '').toLowerCase().includes(searchKeyword)) {
             return;
           }
-
-          const groupKey = `${itemCode}__${itemName}`;
-          if (!itemGroupMap.has(groupKey)) {
-            itemGroupMap.set(groupKey, {
-              code: itemCode,
-              name: itemName,
-              spec: it.spec || '',
-              unit: it.unit || '',
-              totalCount: 0,
+          const groupKey = storeName;
+          if (!groupMap.has(groupKey)) {
+            groupMap.set(groupKey, {
+              title: storeName,
+              subTitle: `${String(r.center || "").replace(/센터$/, "")}센터`,
+              icon: '🏪',
               totalPhotos: 0,
+              returnsCount: 0,
               entries: []
             });
           }
-
-          const grp = itemGroupMap.get(groupKey);
-          grp.totalCount++;
+          const grp = groupMap.get(groupKey);
+          grp.returnsCount++;
           grp.totalPhotos += photos.length;
           grp.entries.push({
             returnId: r.id,
@@ -1738,50 +2156,106 @@
             center: r.center,
             createdAt: r.createdAt,
             reasonLabel: r.reasonLabel,
-            requestedQty: it.requestedQty ?? it.qty ?? 1,
-            unit: it.unit || '',
+            items: items,
             requesterMemo: r.requesterMemo,
             collectionComment: r.collectionComment,
-            hasDiscrepancy: r.hasDiscrepancy,
-            photos: photos,
-            status: r.status
+            photos: photos
           });
-        });
+        } else if (currentGalleryGroupBy === 'ITEM') {
+          items.forEach(it => {
+            const itemName = it.itemName || it.name || '품목';
+            const itemCode = it.itemCode || it.code || '수기';
+            if (searchKeyword && !itemName.toLowerCase().includes(searchKeyword) && !String(itemCode).toLowerCase().includes(searchKeyword)) {
+              return;
+            }
+            const groupKey = `${itemCode}__${itemName}`;
+            if (!groupMap.has(groupKey)) {
+              groupMap.set(groupKey, {
+                title: itemCode !== 'MANUAL' && itemCode !== '수기' ? `[${itemCode}] ${itemName}` : itemName,
+                subTitle: `${it.spec || ''} ${it.unit || ''}`.trim(),
+                icon: '🥩',
+                totalPhotos: 0,
+                returnsCount: 0,
+                entries: []
+              });
+            }
+            const grp = groupMap.get(groupKey);
+            grp.returnsCount++;
+            grp.totalPhotos += photos.length;
+            grp.entries.push({
+              returnId: r.id,
+              storeName: r.storeName,
+              center: r.center,
+              createdAt: r.createdAt,
+              reasonLabel: r.reasonLabel,
+              items: [it],
+              requesterMemo: r.requesterMemo,
+              collectionComment: r.collectionComment,
+              photos: photos
+            });
+          });
+        } else if (currentGalleryGroupBy === 'REASON') {
+          const reasonLabel = r.reasonLabel || '기타 사유';
+          if (searchKeyword && !reasonLabel.toLowerCase().includes(searchKeyword)) {
+            return;
+          }
+          const groupKey = reasonLabel;
+          if (!groupMap.has(groupKey)) {
+            groupMap.set(groupKey, {
+              title: reasonLabel,
+              subTitle: '품질 하자 분류',
+              icon: '⚠️',
+              totalPhotos: 0,
+              returnsCount: 0,
+              entries: []
+            });
+          }
+          const grp = groupMap.get(groupKey);
+          grp.returnsCount++;
+          grp.totalPhotos += photos.length;
+          grp.entries.push({
+            returnId: r.id,
+            storeName: r.storeName,
+            center: r.center,
+            createdAt: r.createdAt,
+            reasonLabel: r.reasonLabel,
+            items: items,
+            requesterMemo: r.requesterMemo,
+            collectionComment: r.collectionComment,
+            photos: photos
+          });
+        }
       });
 
-      // 사진 수 많은 순, 접수 건수 많은 순 정렬
-      const sortedGroups = Array.from(itemGroupMap.values()).sort((a, b) => {
+      const sortedGroups = Array.from(groupMap.values()).sort((a, b) => {
         if (b.totalPhotos !== a.totalPhotos) return b.totalPhotos - a.totalPhotos;
-        return b.totalCount - a.totalCount;
+        return b.returnsCount - a.returnsCount;
       });
 
-      if (badge) badge.innerText = `${sortedGroups.length}개 품목 분류됨`;
+      const unitText = currentGalleryGroupBy === 'STORE' ? '개 매장' : currentGalleryGroupBy === 'ITEM' ? '개 품목' : '개 사유';
+      if (badge) badge.innerText = `${sortedGroups.length}${unitText} 분류됨`;
 
       if (sortedGroups.length === 0) {
         container.innerHTML = `
           <div class="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-400 space-y-2">
             <span class="text-3xl">🖼️</span>
-            <p class="font-bold text-sm">해당 조건에 일치하는 반품 품목 및 사진이 없습니다.</p>
-            <p class="text-xs text-slate-400">검색어를 변경하거나 '증빙 사진이 있는 건만 모아보기' 체크를 해제해 보세요.</p>
+            <p class="font-bold text-sm">해당 조건에 일치하는 반품 사진 및 내역이 없습니다.</p>
+            <p class="text-xs text-slate-400">검색어를 변경하거나 다른 분류 탭을 선택해 보세요.</p>
           </div>
         `;
         return;
       }
 
       container.innerHTML = sortedGroups.map(grp => {
-        const itemTitle = grp.code !== 'MANUAL' && grp.code !== '수기'
-          ? `[${grp.code}] ${grp.name}`
-          : grp.name;
-
-        // 각 반품 건 카드
         const entriesHtml = grp.entries.map(entry => {
+          const itemText = (entry.items || []).map(i => `${i.itemName || i.name}(${i.requestedQty || i.qty || 1}${i.unit || ''})`).join(', ');
+
           const photoThumbnails = entry.photos.map((pUrl, pIdx) => {
-            // 따옴표 이스케이프
-            const safeStore = (entry.storeName || '').replace(/'/g, "\'");
-            const safeItem = (grp.name || '').replace(/'/g, "\'");
-            const safeReason = (entry.reasonLabel || '').replace(/'/g, "\'");
+            const safeStore = (entry.storeName || '').replace(/'/g, "\\'");
+            const safeItem = (itemText || '').replace(/'/g, "\\'");
+            const safeReason = (entry.reasonLabel || '').replace(/'/g, "\\'");
             const safeDate = (entry.createdAt || '').slice(0, 16);
-            const safeMemo = (entry.requesterMemo || '').replace(/'/g, "\'");
+            const safeMemo = (entry.requesterMemo || '').replace(/'/g, "\\'");
 
             return `
               <div onclick="openReportLightbox('${pUrl}', '${safeStore}', '${safeItem}', '${safeReason}', '${safeDate}', '${safeMemo}')" class="group relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border border-slate-200 cursor-pointer shadow-xs bg-slate-100 hover:scale-105 transition shrink-0">
@@ -1794,25 +2268,24 @@
           return `
             <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-slate-200/80 pb-2 text-xs">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <span class="font-extrabold text-slate-900 text-sm">${entry.storeName}</span>
-                  <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px]">${entry.center}센터</span>
-                  <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-bold text-[10px]">사유: ${entry.reasonLabel}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px]">${String(entry.center || "").replace(/센터$/, "")}센터</span>
+                  <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-bold text-[10px]">${entry.reasonLabel}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-bold text-[10px]">${itemText}</span>
                 </div>
-                <div class="text-slate-400 text-[11px]">
+                <div class="text-slate-400 text-[11px] shrink-0">
                   <span>접수: ${(entry.createdAt || '').slice(0, 10)}</span>
-                  <span class="ml-2 font-bold text-slate-700">수량: ${entry.requestedQty}${grp.unit}</span>
                 </div>
               </div>
 
               ${entry.requesterMemo ? `<p class="text-xs text-slate-600 bg-white p-2.5 rounded-xl border border-slate-200/60 font-medium">📝 <strong>신청자 메모:</strong> ${entry.requesterMemo}</p>` : ''}
               ${entry.collectionComment ? `<p class="text-xs text-amber-900 bg-amber-50 p-2.5 rounded-xl border border-amber-200 font-medium">⚠️ <strong>센터 회수 코멘트:</strong> ${entry.collectionComment}</p>` : ''}
 
-              <!-- 증빙 사진 목록 -->
               <div>
                 <div class="text-[11px] font-extrabold text-slate-500 mb-1.5 flex items-center justify-between">
-                  <span>📷 현장 증빙 사진 (${entry.photos.length}장)</span>
-                  <span class="text-[10px] text-slate-400">클릭 시 고화질 확대</span>
+                  <span>증빙 사진 (${entry.photos.length}장)</span>
+                  <span class="text-[10px] text-slate-400">클릭 시 확대</span>
                 </div>
                 ${entry.photos.length > 0 ? `
                   <div class="flex items-center gap-2 overflow-x-auto pb-1 hide-scroll">
@@ -1830,19 +2303,17 @@
           <div class="bg-white rounded-3xl p-5 md:p-6 border border-slate-200 shadow-sm space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div class="flex items-center gap-2.5">
-                <div class="w-10 h-10 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center font-black text-lg shrink-0">📦</div>
+                <span class="text-2xl">${grp.icon}</span>
                 <div>
-                  <h3 class="font-black text-slate-900 text-base sm:text-lg">${itemTitle}</h3>
-                  <p class="text-xs text-slate-400">${grp.spec ? '규격: ' + grp.spec + ' · ' : ''}단위: ${grp.unit || '-'}</p>
+                  <h4 class="font-extrabold text-slate-900 text-base">${grp.title}</h4>
+                  <p class="text-xs text-slate-400">${grp.subTitle}</p>
                 </div>
               </div>
-              <div class="flex items-center gap-2 text-xs font-bold">
-                <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700">총 ${grp.totalCount}건 접수</span>
-                <span class="px-3 py-1 rounded-full bg-red-100 text-red-800">📷 사진 총 ${grp.totalPhotos}장</span>
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full bg-red-50 text-red-700 font-extrabold text-xs">사진 ${grp.totalPhotos}장</span>
+                <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">반품 ${grp.returnsCount}건</span>
               </div>
             </div>
-
-            <!-- 해당 품목 반품 내역 리스트 -->
             <div class="space-y-3">
               ${entriesHtml}
             </div>
@@ -1852,8 +2323,122 @@
     }
 
     // =========================================================================
-    // 사진 라이트박스 팝업 (확대 뷰어)
+    // 리포트 ➔ 사진 1클릭 팝업 모달 로직
     // =========================================================================
+    function openReportPhotosModal(filterType, filterValue) {
+      currentPhotoModalFilter = { type: filterType, value: filterValue };
+      const modal = document.getElementById('reportPhotoModal');
+      const titleEl = document.getElementById('rptPhotoModalTitle');
+      const subEl = document.getElementById('rptPhotoModalSubtitle');
+      const bodyEl = document.getElementById('rptPhotoModalBody');
+      if (!modal || !bodyEl) return;
+
+      const returns = getFilteredReportReturns();
+      let matched = [];
+
+      if (filterType === 'STORE') {
+        matched = returns.filter(r => (r.storeName || '') === filterValue);
+        titleEl.innerText = `🏪 ${filterValue} 반품 증빙 사진`;
+      } else if (filterType === 'REASON') {
+        matched = returns.filter(r => (r.reasonLabel || '기타') === filterValue);
+        titleEl.innerText = `⚠️ ${filterValue} 증빙 사진`;
+      } else if (filterType === 'CENTER') {
+        matched = returns.filter(r => String(r.center || '').includes(filterValue));
+        titleEl.innerText = `🏢 ${filterValue}센터 반품 증빙 사진`;
+      } else if (filterType === 'RETURN') {
+        matched = returns.filter(r => r.id === filterValue);
+        const stName = matched[0] ? matched[0].storeName : filterValue;
+        titleEl.innerText = `📋 [${stName}] 반품 현장 사진`;
+      }
+
+      // Collect all photo items
+      const photoCards = [];
+      matched.forEach(r => {
+        const photos = r.photos || [];
+        const itemSummary = (r.items || []).map(i => `${i.itemName || i.name}(${i.requestedQty || i.qty || 1}${i.unit || ''})`).join(', ') || '품목';
+        photos.forEach((pUrl, idx) => {
+          photoCards.push({
+            url: pUrl,
+            returnId: r.id,
+            storeName: r.storeName,
+            center: r.center,
+            reasonLabel: r.reasonLabel,
+            itemName: itemSummary,
+            createdAt: (r.createdAt || '').slice(0, 10),
+            memo: r.requesterMemo || r.collectionComment || ''
+          });
+        });
+      });
+
+      subEl.innerText = `반품 ${matched.length}건 · 사진 총 ${photoCards.length}장`;
+
+      if (photoCards.length === 0) {
+        bodyEl.innerHTML = `
+          <div class="py-12 text-center text-slate-400 space-y-2">
+            <span class="text-3xl">📷</span>
+            <p class="font-bold text-sm">등록된 증빙 사진이 없습니다.</p>
+            <p class="text-xs text-slate-400">현장 사진 미첨부 상태로 등록된 반품 전표입니다.</p>
+          </div>
+        `;
+      } else {
+        bodyEl.innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+            ${photoCards.map((pc, pIdx) => {
+              const safeStore = (pc.storeName || '').replace(/'/g, "\\'");
+              const safeItem = (pc.itemName || '').replace(/'/g, "\\'");
+              const safeReason = (pc.reasonLabel || '').replace(/'/g, "\\'");
+              const safeDate = pc.createdAt;
+              const safeMemo = (pc.memo || '').replace(/'/g, "\\'");
+
+              return `
+                <div onclick="openReportLightbox('${pc.url}', '${safeStore}', '${safeItem}', '${safeReason}', '${safeDate}', '${safeMemo}')" class="group relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 cursor-pointer shadow-xs hover:shadow-md transition hover:-translate-y-0.5">
+                  <div class="aspect-square w-full overflow-hidden bg-slate-200 relative">
+                    <img src="${pc.url}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <span class="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition flex items-center justify-center text-white text-xs opacity-0 group-hover:opacity-100 font-bold">🔍 확대</span>
+                  </div>
+                  <div class="p-2.5 space-y-1 text-[11px]">
+                    <div class="font-bold text-slate-900 truncate">${pc.storeName}</div>
+                    <div class="flex items-center gap-1">
+                      <span class="px-1.5 py-0.2 rounded bg-red-100 text-red-800 font-bold text-[10px] truncate">${pc.reasonLabel}</span>
+                      <span class="text-slate-400 text-[10px]">${pc.createdAt}</span>
+                    </div>
+                    <div class="text-slate-500 text-[10px] truncate">${pc.itemName}</div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeReportPhotoModal() {
+      const modal = document.getElementById('reportPhotoModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function goGalleryFromModal() {
+      closeReportPhotoModal();
+      setReportViewMode('GALLERY');
+      if (currentPhotoModalFilter.type === 'STORE') {
+        setGalleryGroupBy('STORE');
+        const sInput = document.getElementById('rptGallerySearch');
+        if (sInput) sInput.value = currentPhotoModalFilter.value;
+      } else if (currentPhotoModalFilter.type === 'REASON') {
+        setGalleryGroupBy('REASON');
+        const sInput = document.getElementById('rptGallerySearch');
+        if (sInput) sInput.value = currentPhotoModalFilter.value;
+      } else if (currentPhotoModalFilter.type === 'ITEM') {
+        setGalleryGroupBy('ITEM');
+        const sInput = document.getElementById('rptGallerySearch');
+        if (sInput) sInput.value = currentPhotoModalFilter.value;
+      }
+      renderReportItemGallery();
+    }
+
+
     function openReportLightbox(imgUrl, storeName, itemName, reason, dateStr, memo) {
       const modal = document.getElementById('reportLightboxModal');
       const img = document.getElementById('rptLightboxImg');
@@ -2014,25 +2599,29 @@
 
     function renderUserHeaderInfo() {
       document.getElementById('loggedInUserLabel').innerText = `${state.currentUser.name} (${state.currentUser.center})`;
-      const perms = [];
-      if (state.currentUser.canRegister) perms.push('등록');
-      if (state.currentUser.canApprove) perms.push('승인');
-      if (state.currentUser.canCollect) perms.push('회수');
-      if (state.currentUser.canErp) perms.push('ERP');
-      if (state.currentUser.canAdmin) perms.push('관리자');
-      document.getElementById('currentUserPermBadge').innerText = `권한: ${perms.join('·') || '조회전용'}`;
+      let badgeLabel = '조회전용';
+      if (state.currentUser.canAdmin) badgeLabel = '관리자';
+      else if (state.currentUser.canErp) badgeLabel = 'ERP';
+      else if (state.currentUser.canCollect) badgeLabel = '물류센터';
+      else if (state.currentUser.canRegister) badgeLabel = '가맹팀';
+      document.getElementById('currentUserPermBadge').innerText = badgeLabel;
 
-      // 관리자 전용 탭 버튼 가시성 제어
-      const isAdmin = Boolean(state.currentUser.canAdmin);
+      // 관리자 전용 탭 버튼 가시성 제어 (통합 관리자만 리포트 및 계정/품목관리 열람)
+      const isAdmin = Boolean(state.currentUser && state.currentUser.canAdmin);
       const rptBtn = document.getElementById('navBtn-REPORT');
       const mobRptBtn = document.getElementById('mobNav-REPORT');
       if (rptBtn) rptBtn.classList.toggle('hidden', !isAdmin);
       if (mobRptBtn) mobRptBtn.classList.toggle('hidden', !isAdmin);
+
+      const setBtn = document.getElementById('navBtn-SETTINGS');
+      const mobSetBtn = document.getElementById('mobNav-SETTINGS');
+      if (setBtn) setBtn.classList.toggle('hidden', !isAdmin);
+      if (mobSetBtn) mobSetBtn.classList.toggle('hidden', !isAdmin);
     }
 
     function switchTab(tab) {
-      if (tab === 'REPORT' && (!state.currentUser || !state.currentUser.canAdmin)) {
-        showCustomDialog('관리자(ADMIN) 권한이 있는 계정만 열람할 수 있는 리포트입니다.', '접근 제한');
+      if ((tab === 'REPORT' || tab === 'SETTINGS') && (!state.currentUser || !state.currentUser.canAdmin)) {
+        showCustomDialog('통합 관리자(ADMIN) 권한이 있는 계정만 열람 및 설정할 수 있는 메뉴입니다.', '접근 제한');
         switchTab('DASHBOARD');
         return;
       }
@@ -2202,7 +2791,7 @@
       // 건수 요약 텍스트
       const summaryEl = document.getElementById('dashSearchSummary');
       if (summaryEl) {
-        summaryEl.innerText = `총 ${filtered.length}건의 반품 전표 조회됨 (전체 ${state.returns.length}건 중)`;
+        summaryEl.innerText = `전체 ${filtered.length}건`;
       }
 
       // 5. [발주닷컴 B2B 데이터 테이블] 바디 렌더링
@@ -2310,7 +2899,32 @@
       state.onlyDiscrepancy = !state.onlyDiscrepancy;
       renderDashboard();
     }
-function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationStatic(); }
+function renderRegistrationStatic() {
+      const reasonEl = document.getElementById('reasonRadioGrid');
+      if (reasonEl && state.reasons) {
+        const cur = state.regSelectedReasonId || (state.reasons[0] && state.reasons[0].id);
+        reasonEl.innerHTML = state.reasons.filter(r => r.active !== false).map(r => {
+          const isSel = r.id === cur;
+          const selCls = isSel ? 'border-red-600 bg-red-50/50 text-red-700 font-bold' : 'border-slate-200 hover:border-slate-300 text-slate-700 bg-white';
+          return `
+            <label onclick="selectReason('${r.id}')" class="flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition text-xs font-semibold ${selCls}">
+              <input type="radio" name="regReasonRadio" value="${r.id}" ${isSel ? 'checked' : ''} class="w-3.5 h-3.5 text-red-600 accent-red-600 focus:ring-0 cursor-pointer" />
+              <span class="truncate">${r.label}</span>
+            </label>
+          `;
+        }).join('');
+      }
+      const quickEl = document.getElementById('quickItemsChips');
+      if (quickEl && state.items) {
+        quickEl.innerHTML = state.items.slice(0, 5).map(it => `
+          <button type="button" onclick="selectItemForReg('${it.code}')" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+            + ${it.name}
+          </button>
+        `).join('');
+      }
+    }
+
+    function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationStatic(); }
 
     function handleStoreSearch(val) {
       const q = (val || '').trim().toLowerCase();
@@ -2622,10 +3236,10 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
         <div>
           <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${it.itemCode || '수기'}</span>
           <span class="font-bold text-sm text-slate-900">${it.itemName || it.name}</span>
-          <div class="text-xs text-slate-500 mt-0.5">가맹팀 요청: <strong>${it.requestedQty} ${it.unit}</strong></div>
+          <div class="text-xs text-slate-500 mt-0.5">요청: <strong>${it.requestedQty} ${it.unit}</strong></div>
         </div>
         <div class="text-right">
-          <span class="block text-[10px] font-bold text-emerald-700">확정 회수/폐기 수량</span>
+          <span class="block text-[10px] font-bold text-emerald-700">회수수량</span>
           ${canEditQty
             ? `<div class="flex items-center gap-1 mt-0.5"><input type="number" step="0.01" value="${it.collectedQty !== undefined ? it.collectedQty : it.requestedQty}" onchange="handleModalQtyChange(${idx}, this.value)" class="w-20 px-2 py-1 rounded-lg border border-emerald-400 bg-emerald-50 text-right font-extrabold text-sm text-emerald-950 outline-none" /><span class="text-xs font-bold">${it.unit}</span></div>`
             : `<span class="font-extrabold text-sm text-emerald-700">${it.collectedQty !== undefined ? it.collectedQty : it.requestedQty} ${it.unit}</span>`
@@ -2671,54 +3285,43 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
                 <span>⚙️</span> <span>센터 반품 처리 방식 선택</span>
               </div>
 
-              <!-- 1안: 실물 회수 승인 -->
-              <div class="bg-blue-50/80 rounded-2xl p-4 border border-blue-200 space-y-3">
-                <div class="flex items-center justify-between font-bold text-blue-950 text-xs">
-                  <span>🚚 1안. 실물 회수 접수 승인 (물류센터 입고 예정)</span>
-                  <span class="text-[11px] text-blue-700">익일 배송차량 회수</span>
-                </div>
+              <!-- 실물 회수 승인 -->
+              <div class="bg-slate-50 rounded-lg p-3 border border-slate-200 space-y-2">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input id="modalSchedDate" type="date" value="${ret.approvalScheduledDate || tomorrow}" class="px-3 py-2 rounded-xl border border-blue-300 bg-white text-xs font-bold outline-none" />
-                  <input id="modalApproveNote" type="text" value="${ret.approvalNote || '익일 배송기사 방문 시 실물 회수 예정'}" class="sm:col-span-2 px-3 py-2 rounded-xl border border-blue-300 bg-white text-xs outline-none" />
+                  <input id="modalSchedDate" type="date" value="${ret.approvalScheduledDate || tomorrow}" class="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs font-bold outline-none" />
+                  <input id="modalApproveNote" type="text" placeholder="메모 입력" value="${ret.approvalNote || ''}" class="sm:col-span-2 px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs outline-none" />
                 </div>
-                <button onclick="submitStatusUpdate('APPROVE')" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-xs transition">
-                  ✅ 실물 회수 승인 (회수 대기 전환)
+                <button onclick="submitStatusUpdate('APPROVE')" class="w-full py-2 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition">
+                  회수 승인
                 </button>
               </div>
 
-              <!-- 2안 & 3안 버튼 -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" onclick="toggleDiscardPanel()" class="p-3 rounded-2xl bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-left transition space-y-1">
-                  <div class="text-xs font-extrabold flex items-center gap-1">
-                    <span>🗑️</span> <span>2안. 매장 자체폐기 승인</span>
-                  </div>
-                  <p class="text-[11px] text-purple-700">실물 회수 불가/변질 시 매장 자체폐기 후 바로 ERP 전표로 연계</p>
+              <!-- 자체폐기 & 반품 거부 -->
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="toggleDiscardPanel()" class="py-2.5 px-3 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-bold transition text-center">
+                  자체폐기
                 </button>
-
-                <button type="button" onclick="toggleRejectPanel()" class="p-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 text-left transition space-y-1">
-                  <div class="text-xs font-extrabold flex items-center gap-1">
-                    <span>❌</span> <span>3안. 반품 거부 (반려)</span>
-                  </div>
-                  <p class="text-[11px] text-rose-700">매장 부주의, 기한 경과 등으로 접수 불가 시 반려 처리</p>
+                <button type="button" onclick="toggleRejectPanel()" class="py-2.5 px-3 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 text-xs font-bold transition text-center">
+                  반품 거부
                 </button>
               </div>
 
               <!-- 자체폐기 입력 패널 (토글) -->
               <div id="modalDiscardPanel" class="p-4 rounded-2xl bg-purple-100 border border-purple-300 space-y-2.5 hidden">
                 <div class="text-xs font-extrabold text-purple-950 flex items-center justify-between">
-                  <span>🗑️ 매장 자체폐기(미회수 반품) 승인 코멘트</span>
+                  <span>자체폐기 코멘트</span>
                   <button type="button" onclick="toggleDiscardPanel()" class="text-slate-400 hover:text-slate-700 text-xs font-bold">✕ 닫기</button>
                 </div>
                 <input id="modalDiscardCommentInput" type="text" placeholder="자체폐기 확인 메모 (예: 사진 검수 완료, 변질품 매장 즉시 자체폐기 승인)" class="w-full px-3 py-2 rounded-xl border border-purple-300 bg-white text-xs outline-none" />
                 <button onclick="submitStatusUpdate('DISCARD_ONSITE')" class="w-full py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs shadow-md transition">
-                  🗑️ 자체폐기 승인 확정 (실물 미회수 ➔ ERP 대기)
+                  자체폐기 승인
                 </button>
               </div>
 
               <!-- 반품 거부 입력 패널 (토글) -->
               <div id="modalRejectPanel" class="p-4 rounded-2xl bg-rose-100 border border-rose-300 space-y-2.5 hidden">
                 <div class="text-xs font-extrabold text-rose-950 flex items-center justify-between">
-                  <span>❌ 반품 거부(반려) 사유 선택 및 입력</span>
+                  <span>반품 거부 사유</span>
                   <button type="button" onclick="toggleRejectPanel()" class="text-slate-400 hover:text-slate-700 text-xs font-bold">✕ 닫기</button>
                 </div>
                 <select id="modalRejectSelect" class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white text-xs font-bold outline-none">
@@ -2730,7 +3333,7 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
                 </select>
                 <input id="modalRejectDetailInput" type="text" placeholder="상세 거부 사유 입력 (가맹팀 및 매장 알림 전송)" class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white text-xs outline-none" />
                 <button onclick="submitStatusUpdate('REJECT')" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-md transition">
-                  ❌ 반품 거부 확정 처리 (등록자 알림 발송)
+                  반품 거부 확정
                 </button>
               </div>
             </div>
@@ -2747,26 +3350,26 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
             <div class="space-y-3 pt-2">
               <div class="bg-emerald-50 rounded-2xl p-4 border-2 border-emerald-300 space-y-3">
                 <div class="flex items-center justify-between">
-                  <span class="font-bold text-emerald-950 text-sm">🚚 [센터 실물 회수] 검수 완료 및 차이 코멘트</span>
+                  <span class="font-bold text-emerald-950 text-sm">실물 회수 검수</span>
                   <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">등록자 앱 알림 발송</span>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                  <button type="button" id="discBtnFalse" onclick="setModalDiscrepancy(false)" class="p-2.5 rounded-xl border text-xs font-bold ${!state.modalHasDiscrepancy ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white text-slate-700'}">✅ 100% 등록대로 회수됨</button>
-                  <button type="button" id="discBtnTrue" onclick="setModalDiscrepancy(true)" class="p-2.5 rounded-xl border text-xs font-bold ${state.modalHasDiscrepancy ? 'bg-orange-600 text-white border-orange-700' : 'bg-white text-slate-700'}">⚠️ 실회수 수량/상태 차이 있음</button>
+                  <button type="button" id="discBtnFalse" onclick="setModalDiscrepancy(false)" class="p-2.5 rounded-xl border text-xs font-bold ${!state.modalHasDiscrepancy ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white text-slate-700'}">일치 회수</button>
+                  <button type="button" id="discBtnTrue" onclick="setModalDiscrepancy(true)" class="p-2.5 rounded-xl border text-xs font-bold ${state.modalHasDiscrepancy ? 'bg-orange-600 text-white border-orange-700' : 'bg-white text-slate-700'}">수량 차이 있음</button>
                 </div>
-                <textarea id="modalCollectComment" rows="2" placeholder="회수 완료 코멘트를 입력해 주세요. (예: F족발 1박스 실물 훼손 추가 등)" class="w-full p-2.5 rounded-xl border border-emerald-300 bg-white text-xs outline-none">${ret.collectionComment || ''}</textarea>
+                <textarea id="modalCollectComment" rows="2" placeholder="회수 코멘트 입력" class="w-full p-2.5 rounded-xl border border-emerald-300 bg-white text-xs outline-none">${ret.collectionComment || ''}</textarea>
                 <button onclick="submitStatusUpdate('COLLECT')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition">
-                  📦 실물 회수 완료 확정 (ERP 마감 대기 전환)
+                  회수 완료 확정
                 </button>
               </div>
 
               <!-- 회수 중 자체폐기 전환 or 회수 불가 거부 버튼 -->
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button type="button" onclick="toggleDiscardPanel()" class="py-2.5 px-3 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-xs border border-purple-300 transition">
-                  🗑️ 실물 회수 대신 자체폐기로 전환...
+                  자체폐기 전환
                 </button>
                 <button type="button" onclick="toggleRejectPanel()" class="py-2.5 px-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold text-xs border border-rose-300 transition">
-                  ❌ 실물 부재 / 회수 불가 (반품 거부)...
+                  회수 불가 거부
                 </button>
               </div>
 
@@ -2819,7 +3422,7 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
             <div class="p-2.5 rounded-xl bg-white border border-indigo-200 text-xs text-indigo-900 font-semibold">💡 ${erpGuide}</div>
             <input id="modalErpSlip" type="text" value="${ret.erpSlipNo || '물류담 반품전표 입력완료'}" class="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 bg-white text-xs font-bold outline-none" />
             <button onclick="submitStatusUpdate('ERP')" class="w-full py-3 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs shadow-md transition">
-              🎉 물류담 ERP 반품 전표 등록 완료 마감
+              전표 마감 완료
             </button>
           </div>`;
         } else {
@@ -2831,7 +3434,7 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
         <div class="bg-[#0f2444] text-white px-5 py-4 flex items-center justify-between border-b border-blue-950">
           <div>
             <div class="flex items-center gap-1.5">
-              <span class="px-2 py-0.5 rounded bg-blue-600 text-[10px] font-bold">${ret.center}센터</span>
+              <span class="px-2 py-0.5 rounded bg-blue-600 text-[10px] font-bold">${(ret.center || "").includes("센터") ? ret.center : `${ret.center}센터`}</span>
               <span class="font-black text-base sm:text-lg">${ret.storeName}</span>
             </div>
             <p class="text-[11px] text-blue-200 mt-0.5">전표번호: ${ret.id} · 등록자: ${ret.requesterName} (${(ret.createdAt || '').slice(0, 16)})</p>
@@ -2843,14 +3446,14 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
             <div><span class="text-xs text-slate-500">반품 사유:</span> <strong class="text-sm text-red-700 ml-1">${ret.reasonLabel}</strong></div>
             ${getStatusBadgeHtml(ret.status, ret.hasDiscrepancy)}
           </div>
-          ${ret.requesterMemo ? `<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-slate-800"><strong>📝 등록자 메모:</strong> ${ret.requesterMemo}</div>` : ''}
+          ${ret.requesterMemo ? `<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-slate-800"><strong>메모:</strong> ${ret.requesterMemo}</div>` : ''}
           ${ret.collectionComment ? `<div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-950 font-semibold"><strong>🚚 센터 회수 코멘트:</strong> ${ret.collectionComment}</div>` : ''}
           <div>
-            <div class="text-xs font-bold text-slate-700 mb-1.5">📷 현장 증빙 사진 (${(ret.photos || []).length}장)</div>
+            <div class="text-xs font-bold text-slate-700 mb-1.5">사진 (${(ret.photos || []).length}장)</div>
             ${photosHtml}
           </div>
           <div class="rounded-xl border border-slate-200 overflow-hidden">
-            <div class="bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700">반품 품목 및 실물 회수/폐기 수량</div>
+            <div class="bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700">품목 / 수량</div>
             ${itemsRowsHtml}
           </div>
           ${actionPanelHtml}
@@ -3143,7 +3746,7 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
           }
 
           state.users = Array.from(userMap.values());
-          showCustomDialog(`총 ${count}명의 사용자 계정 및 권한을 엑셀에서 읽어왔습니다. 구글 스프레드시트에 일괄 저장합니다!`);
+          showCustomDialog(`총 ${count}명의 사용자 계정을 일괄 저장합니다.`);
           syncUsersToSheet();
         } catch (err) {
           showCustomDialog('엑셀 파일 읽기 오류: ' + err.message);
@@ -3192,7 +3795,7 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
     async function deleteItemFromUI(code) {
       state.items = state.items.filter(it => String(it.code) !== String(code));
       renderAll();
-      showLoading('구글 스프레드시트에서 품목을 삭제 중...');
+      showLoading('품목 삭제 중');
       try {
         const res = await callGasApi('deleteItem', code);
         hideLoading();
@@ -3209,12 +3812,12 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
       state.items = Array.from(map.values());
       renderAll();
 
-      showLoading(`구글 스프레드시트 [품목목록] 탭에 ${newItemsArray.length}개 품목을 저장 중...`);
+      showLoading(`품목 ${newItemsArray.length}개 저장 중`);
       try {
         const res = await callGasApi('bulkUpsertItems', newItemsArray);
         hideLoading();
         applyServerData(res, false);
-        showCustomDialog(`${newItemsArray.length}개 품목이 구글 스프레드시트에 성공적으로 반영되었습니다.`, '품목 저장 완료');
+        showCustomDialog(`${newItemsArray.length}개 품목이 성공적으로 반영되었습니다.`, '품목 저장 완료');
       } catch (err) {
         hideLoading();
         showCustomDialog('품목 저장 오류: ' + err.message, '저장 오류');
@@ -3268,7 +3871,7 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
             return;
           }
 
-          showCustomDialog(`총 ${parsedItems.length}개의 품목 데이터를 엑셀에서 읽어왔습니다. 구글 스프레드시트에 일괄 업로드합니다!`);
+          showCustomDialog(`총 ${parsedItems.length}개의 품목 데이터를 일괄 등록합니다.`);
           upsertItemsToSheet(parsedItems);
         } catch (err) {
           showCustomDialog('엑셀 파일 읽기 오류: ' + err.message);
@@ -3306,14 +3909,14 @@ function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationSt
 
     async function syncReasonsToSheet() {
       renderAll();
-      if (isGasEnv) {
-        showLoading('구글 스프레드시트 [반품사유설정] 탭에 저장 중...');
-        google.script.run
-          .withSuccessHandler((res) => { hideLoading(); applyServerData(res, false); })
-          .withFailureHandler(() => hideLoading())
-          .apiSaveReasons(state.reasons);
-      } else {
-        saveLocalPreview();
+      showLoading('사유 저장 중');
+      try {
+        const res = await callGasApi('saveReasons', state.reasons);
+        hideLoading();
+        applyServerData(res, false);
+      } catch (err) {
+        hideLoading();
+        showCustomDialog('사유 저장 실패: ' + err.message, '저장 오류');
       }
     }
 

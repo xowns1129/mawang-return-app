@@ -23,6 +23,43 @@ const PHOTO_FOLDER_NAME = '마왕족발_반품현장사진_보관함';
 /**
  * 안전하게 대상 스프레드시트를 가져오는 헬퍼 함수
  */
+
+/**
+ * 스프레드시트 열릴 때 커스텀 관리 메뉴 등록
+ */
+function onOpen() {
+  try {
+    SpreadsheetApp.getUi()
+      .createMenu('🚀 마왕족발 반품관제')
+      .addItem('📥 100건 샘플 반품데이터 즉시 채우기', 'populate100SampleReturns')
+      .addItem('🔄 전체 시트 초기화 (초기DB 재생성)', 'setupInitialDatabase')
+      .addToUi();
+  } catch (e) {}
+}
+
+/**
+ * [100건 샘플 반품데이터 즉시 일괄 채우기]
+ * Apps Script 편집기에서 실행하거나 시트 상단 메뉴 [마왕족발 반품관제]에서 실행 가능
+ */
+function populate100SampleReturns() {
+  const ss = getTargetSpreadsheet();
+  let retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
+  if (!retSheet) {
+    ensureSheetsInitialized();
+    retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
+  }
+  const lastRow = retSheet.getLastRow();
+  if (lastRow >= 2) {
+    retSheet.getRange(2, 1, lastRow - 1, 27).clearContent();
+  }
+  const samples = getInitialSampleReturns();
+  const rows = samples.map(item => returnItemToRowValues(item));
+  retSheet.getRange(2, 1, rows.length, 27).setValues(rows);
+  SpreadsheetApp.flush();
+  Logger.log(`총 ${rows.length}건의 반품 데이터가 반품내역 시트에 성공적으로 등록되었습니다.`);
+  return { ok: true, count: rows.length };
+}
+
 function getTargetSpreadsheet() {
   try {
     const active = SpreadsheetApp.getActiveSpreadsheet();
@@ -223,15 +260,60 @@ function apiGetAppData() {
     ensureSheetsInitialized();
   }
 
-  // 1. 반품내역 읽기
+  // 1. 반품내역 읽기 (27열 JSON 및 1~26열 범용 자동 복원)
   const retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
   const returns = [];
   if (retSheet && retSheet.getLastRow() >= 2) {
     const rows = retSheet.getRange(2, 1, retSheet.getLastRow() - 1, 27).getValues();
     for (let i = rows.length - 1; i >= 0; i--) {
-      const jsonStr = rows[i][26];
-      if (jsonStr) {
-        try { returns.push(JSON.parse(jsonStr)); } catch (e) {}
+      const r = rows[i];
+      if (!r[0]) continue;
+      
+      let parsedObj = null;
+      if (r[26]) {
+        try { parsedObj = JSON.parse(r[26]); } catch (e) {}
+      }
+
+      if (parsedObj && parsedObj.id) {
+        returns.push(parsedObj);
+      } else {
+        // 1~26열 기반 강력 복원
+        const statusVal = String(r[2] || '');
+        let normStatus = 'PENDING';
+        if (statusVal.indexOf('회수완료') !== -1) normStatus = 'COLLECTED';
+        else if (statusVal.indexOf('전표완료') !== -1 || statusVal.indexOf('마감') !== -1) normStatus = 'ERP_REGISTERED';
+        else if (statusVal.indexOf('승인') !== -1) normStatus = 'APPROVED';
+        else if (statusVal.indexOf('폐기') !== -1) normStatus = 'DISCARD_ONSITE';
+        else if (statusVal.indexOf('거부') !== -1 || statusVal.indexOf('반려') !== -1) normStatus = 'REJECTED';
+
+        returns.push({
+          id: String(r[0]),
+          createdAt: r[1] ? String(r[1]) : new Date().toISOString(),
+          status: normStatus,
+          center: String(r[3] || '전체센터'),
+          storeCode: String(r[4] || ''),
+          storeName: String(r[5] || '가맹점'),
+          reasonLabel: String(r[6] || '기타'),
+          requesterMemo: String(r[7] || ''),
+          items: [{
+            itemName: String(r[8] || '반품품목'),
+            requestedQty: Number(r[9] || 1),
+            collectedQty: Number(r[10] || 1),
+            unit: ''
+          }],
+          hasDiscrepancy: String(r[11] || '').indexOf('차이') !== -1,
+          collectionComment: String(r[12] || ''),
+          requesterName: String(r[16] || '관리자'),
+          approvedAt: r[17] ? String(r[17]) : '',
+          approvalScheduledDate: r[18] ? String(r[18]) : '',
+          approvalNote: r[19] ? String(r[19]) : '',
+          collectedAt: r[20] ? String(r[20]) : '',
+          collectedBy: r[21] ? String(r[21]) : '',
+          erpRegisteredAt: r[22] ? String(r[22]) : '',
+          erpSlipNo: r[23] ? String(r[23]) : '',
+          photos: [],
+          drivePhotoLinks: r[25] ? String(r[25]).split(' , ') : []
+        });
       }
     }
   }
@@ -335,19 +417,42 @@ function apiGetAppData() {
   };
 }
 
-function savePhotosToGoogleDrive(returnId, storeName, base64Photos) {
+/**
+ * 구글 드라이브 사진 저장 (매장별 > 품목별/불량사유별 하위 폴더 자동 분류)
+ */
+function savePhotosToGoogleDrive(returnId, storeName, base64Photos, itemName, reasonLabel) {
   if (!base64Photos || base64Photos.length === 0) return { driveLinks: [], displayPhotos: [] };
 
-  let folder = null;
+  let mainFolder = null;
   try {
     const folders = DriveApp.getFoldersByName(PHOTO_FOLDER_NAME);
-    if (folders.hasNext()) {
-      folder = folders.next();
-    } else {
-      folder = DriveApp.createFolder(PHOTO_FOLDER_NAME);
-    }
+    mainFolder = folders.hasNext() ? folders.next() : DriveApp.createFolder(PHOTO_FOLDER_NAME);
   } catch (e) {
-    folder = null;
+    mainFolder = null;
+  }
+
+  // 1. 매장별 폴더 생성/가져오기
+  let storeFolder = mainFolder;
+  if (mainFolder && storeName) {
+    try {
+      const cleanStore = String(storeName).replace(/[*?:/\\|]/g, '').trim();
+      const sFolders = mainFolder.getFoldersByName(cleanStore);
+      storeFolder = sFolders.hasNext() ? sFolders.next() : mainFolder.createFolder(cleanStore);
+    } catch (e) {
+      storeFolder = mainFolder;
+    }
+  }
+
+  // 2. 품목별(불량사유별) 세부 폴더 생성/가져오기
+  let targetFolder = storeFolder;
+  if (storeFolder && (itemName || reasonLabel)) {
+    try {
+      const cleanSub = `${itemName || '품목'}_${reasonLabel || '사유'}`.replace(/[*?:/\\|]/g, '').trim();
+      const subFolders = storeFolder.getFoldersByName(cleanSub);
+      targetFolder = subFolders.hasNext() ? subFolders.next() : storeFolder.createFolder(cleanSub);
+    } catch (e) {
+      targetFolder = storeFolder;
+    }
   }
 
   const driveLinks = [];
@@ -358,7 +463,7 @@ function savePhotosToGoogleDrive(returnId, storeName, base64Photos) {
       displayPhotos.push(dataUrl);
       return;
     }
-    if (!folder) {
+    if (!targetFolder) {
       displayPhotos.push(dataUrl);
       return;
     }
@@ -369,7 +474,7 @@ function savePhotosToGoogleDrive(returnId, storeName, base64Photos) {
       const byteCharacters = Utilities.base64Decode(parts[1]);
       const fileName = `${returnId}_${storeName}_사진${idx + 1}.jpg`;
       const blob = Utilities.newBlob(byteCharacters, mimeType, fileName);
-      const file = folder.createFile(blob);
+      const file = targetFolder.createFile(blob);
       try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (shareErr) {}
       driveLinks.push(file.getUrl());
       displayPhotos.push(dataUrl);
@@ -394,7 +499,8 @@ function apiCreateReturn(payload) {
     const seq = String(retSheet.getLastRow()).padStart(3, '0');
     const returnId = `RT-${datePart}-${seq}`;
 
-    const photoResult = savePhotosToGoogleDrive(returnId, payload.storeName, payload.photos || []);
+    const firstItem = (payload.items && payload.items[0]) ? (payload.items[0].itemName || payload.items[0].name || '') : '';
+    const photoResult = savePhotosToGoogleDrive(returnId, payload.storeName, payload.photos || [], firstItem, payload.reasonLabel);
 
     const newReturn = {
       id: returnId,
@@ -724,7 +830,7 @@ function apiSaveReasons(reasonsList) {
   }
 }
 
-function appendOrUpdateReturnRow(sheet, ret, existingRowIndex) {
+function returnItemToRowValues(ret) {
   const statusMap = {
     PENDING: '1.접수대기',
     APPROVED: '2.센터승인(회수대기)',
@@ -745,8 +851,9 @@ function appendOrUpdateReturnRow(sheet, ret, existingRowIndex) {
   const isJeonju = String(ret.center).indexOf('전주') !== -1;
   const erpDelivQty = isJeonju ? -colSum : 0;
   const erpReturnQty = isJeonju ? 0 : colSum;
+  const requesterFull = `${ret.requesterName || ''} (${ret.requesterRole || ''})`.trim();
 
-  const rowValues = [
+  return [
     ret.id,
     formatKstDate(ret.createdAt),
     statusMap[ret.status] || ret.status,
@@ -763,7 +870,7 @@ function appendOrUpdateReturnRow(sheet, ret, existingRowIndex) {
     supplySum,
     erpDelivQty,
     erpReturnQty,
-    ret.requesterName,
+    requesterFull,
     ret.approvedAt ? formatKstDate(ret.approvedAt) : '',
     ret.approvalScheduledDate || '',
     ret.approvalNote || '',
@@ -775,7 +882,10 @@ function appendOrUpdateReturnRow(sheet, ret, existingRowIndex) {
     (ret.drivePhotoLinks || []).join(' , '),
     JSON.stringify(ret)
   ];
+}
 
+function appendOrUpdateReturnRow(sheet, ret, existingRowIndex) {
+  const rowValues = returnItemToRowValues(ret);
   if (existingRowIndex) {
     sheet.getRange(existingRowIndex, 1, 1, rowValues.length).setValues([rowValues]);
   } else {
@@ -810,75 +920,3294 @@ function formatKstDate(isoStr) {
 
 function getInitialSampleReturns() {
   return [
-    {
-      id: 'RT-20261104-001',
-      createdAt: '2026-11-04T09:30:00+09:00',
-      storeCode: '3011',
-      storeName: '마왕족발 전주혁신점',
-      center: '전주센터',
-      requesterId: 'sv-park',
-      requesterName: '박준혁 과장',
-      requesterRole: '본사 가맹관리팀',
-      reasonId: 'reason-4',
-      reasonLabel: '4. 비계 / 지방 과다',
-      requesterMemo: 'B족발(R) 지방 과다 클레임 1박스(10.2kg) 반품 등록합니다.',
-      items: [{ itemCode: '34', itemName: 'B족발(R)', spec: 'kg단위(중량)', unit: 'kg', unitPrice: 11800, requestedQty: 10.2, collectedQty: 10.2, isWeightItem: true }],
-      photos: [],
-      drivePhotoLinks: [],
-      status: 'ERP_REGISTERED',
-      approvedAt: '2026-11-04T10:00:00+09:00',
-      approvedBy: '전주센터 담당자',
-      approvalScheduledDate: '2026-11-04',
-      collectedAt: '2026-11-04T13:00:00+09:00',
-      collectedBy: '전주센터 담당자',
-      hasDiscrepancy: false,
-      collectionComment: '요청 중량(10.2kg)과 실물 계근 중량 100% 일치 확인 완료.',
-      erpRegisteredAt: '2026-11-04T14:00:00+09:00',
-      erpRegisteredBy: '전주센터 담당자',
-      erpSlipNo: '물류담 11/04 반품전표 반영완료 (전주 음수차감)'
-    },
-    {
-      id: 'RT-20261104-002',
-      createdAt: '2026-11-04T10:15:00+09:00',
-      storeCode: '2015',
-      storeName: '마왕족발 대구수성점',
-      center: '영천센터',
-      requesterId: 'sv-kim',
-      requesterName: '김태형 팀장',
-      requesterRole: '본사 가맹관리팀',
-      reasonId: 'reason-2',
-      reasonLabel: '2. 형태 불량 / 파손',
-      requesterMemo: '마쉐프덮밥용기(세트) 박스 하단 눌림으로 3박스 반품 요청합니다.',
-      items: [{ itemCode: '260', itemName: '마쉐프덮밥용기(세트)', spec: '300입/BOX', unit: 'BOX', unitPrice: 48000, requestedQty: 3, collectedQty: 2, isWeightItem: false }],
-      photos: [],
-      drivePhotoLinks: [],
-      status: 'COLLECTED',
-      approvedAt: '2026-11-04T10:40:00+09:00',
-      approvedBy: '영천센터 담당자',
-      approvalScheduledDate: '2026-11-04',
-      collectedAt: '2026-11-04T14:20:00+09:00',
-      collectedBy: '영천센터 담당자',
-      hasDiscrepancy: true,
-      collectionComment: '가맹점 방문 회수 시 1박스는 매장에서 정상품 선별하여 이미 사용하셨다고 하여, 실제 파손분 2박스만 회수 완료했습니다.'
-    },
-    {
-      id: 'RT-20261104-003',
-      createdAt: '2026-11-04T11:20:00+09:00',
-      storeCode: '1042',
-      storeName: '마왕족발 강남역점',
-      center: '평택센터',
-      requesterId: 'sv-kim',
-      requesterName: '김태형 팀장',
-      requesterRole: '본사 가맹관리팀',
-      reasonId: 'reason-3',
-      reasonLabel: '3. 진공 풀림',
-      requesterMemo: '금일 오전 입고분 중 F족발(R) 2팩 진공 풀림 반품 요청합니다. 익일 배송편 회수 부탁드립니다.',
-      items: [{ itemCode: '35', itemName: 'F족발(R)', spec: 'kg단위(중량)', unit: 'kg', unitPrice: 12500, requestedQty: 14.8, collectedQty: 14.8, isWeightItem: true }],
-      photos: [],
-      drivePhotoLinks: [],
-      status: 'PENDING'
-    }
-  ];
+  {
+    "id": "RT-20261105-051",
+    "createdAt": "2026-11-05T15:50:00+09:00",
+    "storeCode": "4587797",
+    "storeName": "철원동송점",
+    "center": "제주센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "푸드(진공풀림4ea, 생산26/9/16, 접수10/1)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 6.52,
+        "collectedQty": 4.72,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": true,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "회수 완료",
+    "collectionComment": "센터 실계근 4.72kg 확인 (-1.8kg 감량)"
+  },
+  {
+    "id": "RT-20261105-006",
+    "createdAt": "2026-11-05T15:35:00+09:00",
+    "storeCode": "9577292",
+    "storeName": "서울석관점",
+    "center": "영천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "푸드(콜라겐불량2ea/멍1ea, 생산26/9/28, 접수10/15)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 11.04,
+        "collectedQty": 11.04,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261105-066",
+    "createdAt": "2026-11-05T15:35:00+09:00",
+    "storeCode": "2545892",
+    "storeName": "춘천후평점",
+    "center": "포천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "더블(비계과다1ea, 접수9/21)",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 0.72,
+        "collectedQty": 0.72,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 0.72kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261105-021",
+    "createdAt": "2026-11-05T15:20:00+09:00",
+    "storeCode": "22995222",
+    "storeName": "왕십리역점",
+    "center": "포천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "7/2 콜라겐불량",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.45,
+        "collectedQty": 1.45,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-06",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261105-081",
+    "createdAt": "2026-11-05T15:20:00+09:00",
+    "storeCode": "7535892",
+    "storeName": "대구수성점",
+    "center": "평택센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-5",
+    "reasonLabel": "변질/이취",
+    "requesterMemo": "(곰팡이,제조9/10)1개",
+    "items": [
+      {
+        "itemCode": "42",
+        "itemName": "미니족(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 8998,
+        "requestedQty": 0.76,
+        "collectedQty": 0.76,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 0.76kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3080",
+    "erpRegisteredAt": "2026-11-05T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261105-036",
+    "createdAt": "2026-11-05T15:05:00+09:00",
+    "storeCode": "2129297",
+    "storeName": "울산유곡점",
+    "center": "영천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(형태불량,제조9/1,9/7,9/8)24개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 8.69,
+        "collectedQty": 8.69,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "영천센터 검수담당",
+    "discardedAt": "2026-11-05T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261105-096",
+    "createdAt": "2026-11-05T15:05:00+09:00",
+    "storeCode": "33945960",
+    "storeName": "장안점",
+    "center": "포천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-7",
+    "reasonLabel": "기타",
+    "requesterMemo": "더바른(중량미달2ea, 생산10/9, 접수10/22)",
+    "items": [
+      {
+        "itemCode": "43",
+        "itemName": "무뼈족(R)",
+        "spec": "BOX/4KG(20EA)",
+        "unit": "BOX",
+        "unitPrice": 16500,
+        "requestedQty": 0.22,
+        "collectedQty": 0.22,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "REJECTED",
+    "hasDiscrepancy": false,
+    "rejectedBy": "포천센터 관리자",
+    "rejectedAt": "2026-11-05T11:00:00+09:00",
+    "rejectionReason": "출고 후 접수 기한 경과 및 보관 부주의"
+  },
+  {
+    "id": "RT-20261105-026",
+    "createdAt": "2026-11-05T12:55:00+09:00",
+    "storeCode": "5529300",
+    "storeName": "진해용원점",
+    "center": "영천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(형태불량,제조9/14)1개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 0.44,
+        "collectedQty": 0.44,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-06",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261105-086",
+    "createdAt": "2026-11-05T12:55:00+09:00",
+    "storeCode": "6221860",
+    "storeName": "부산대연점",
+    "center": "포천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-6",
+    "reasonLabel": "오발주",
+    "requesterMemo": "(오발주)회수",
+    "items": [
+      {
+        "itemCode": "217",
+        "itemName": "포장용기(반반)",
+        "spec": "BOX/480EA",
+        "unit": "BOX",
+        "unitPrice": 75152,
+        "requestedQty": 1.0,
+        "collectedQty": 1.0,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3085",
+    "erpRegisteredAt": "2026-11-05T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261105-041",
+    "createdAt": "2026-11-05T12:40:00+09:00",
+    "storeCode": "9844473",
+    "storeName": "김포고촌점",
+    "center": "포천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(포장용기(리뷰)1box, 출고반품, 회수10/2)",
+    "items": [
+      {
+        "itemCode": "213",
+        "itemName": "포장용기(리뷰용)",
+        "spec": "BOX/640EA",
+        "unit": "BOX",
+        "unitPrice": 72105,
+        "requestedQty": 1.0,
+        "collectedQty": 1.0,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "포천센터 검수담당",
+    "discardedAt": "2026-11-05T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261105-056",
+    "createdAt": "2026-11-05T12:25:00+09:00",
+    "storeCode": "9275592",
+    "storeName": "전남화순점",
+    "center": "영천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림반품)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.43,
+        "collectedQty": 1.43,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.43kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261105-011",
+    "createdAt": "2026-11-05T12:10:00+09:00",
+    "storeCode": "2129297",
+    "storeName": "울산유곡점",
+    "center": "평택센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "(콜라겐불량,제조9/18)4개",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 6.41,
+        "collectedQty": 6.41,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261105-071",
+    "createdAt": "2026-11-05T12:10:00+09:00",
+    "storeCode": "5011007",
+    "storeName": "부산사직점",
+    "center": "포천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "(비계,제조7/7)7개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 3.08,
+        "collectedQty": 3.08,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 3.08kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3070",
+    "erpRegisteredAt": "2026-11-05T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261105-016",
+    "createdAt": "2026-11-05T09:45:00+09:00",
+    "storeCode": "26489992",
+    "storeName": "등촌역점",
+    "center": "영천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "더바른(콜라겐불량1ea, 생산26/7/29, 미접수, 회수8/10)",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.18,
+        "collectedQty": 1.18,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-06",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261105-076",
+    "createdAt": "2026-11-05T09:45:00+09:00",
+    "storeCode": "7229234",
+    "storeName": "제주아라점",
+    "center": "전주센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "비계 불량",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 5.3,
+        "collectedQty": 5.3,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 5.3kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3075",
+    "erpRegisteredAt": "2026-11-05T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261105-031",
+    "createdAt": "2026-11-05T09:30:00+09:00",
+    "storeCode": "7319933",
+    "storeName": "원주기업도시점",
+    "center": "포천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "시아스(용기터짐/지점폐기1ea, 소비27/3/17, 접수10/19)",
+    "items": [
+      {
+        "itemCode": "50",
+        "itemName": "순한맛소스",
+        "spec": "3KG*4EA",
+        "unit": "BOX",
+        "unitPrice": 78100,
+        "requestedQty": 0.25,
+        "collectedQty": 0.25,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-06",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261105-091",
+    "createdAt": "2026-11-05T09:30:00+09:00",
+    "storeCode": "2985445",
+    "storeName": "울산매곡점",
+    "center": "전주센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-6",
+    "reasonLabel": "오발주",
+    "requesterMemo": "(오발주)1박스회수",
+    "items": [
+      {
+        "itemCode": "98",
+        "itemName": "고추장소스(찜닭용)2KG",
+        "spec": "2KG*4EA",
+        "unit": "BOX",
+        "unitPrice": 48290,
+        "requestedQty": 1.0,
+        "collectedQty": 1.0,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3090",
+    "erpRegisteredAt": "2026-11-05T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261105-046",
+    "createdAt": "2026-11-05T09:15:00+09:00",
+    "storeCode": "8575511",
+    "storeName": "양주옥정점",
+    "center": "평택센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "푸드(진공풀림1ea, 생산26/9/30, 접수10/15)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.22,
+        "collectedQty": 1.22,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "평택센터 검수담당",
+    "discardedAt": "2026-11-05T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261105-001",
+    "createdAt": "2026-11-05T09:00:00+09:00",
+    "storeCode": "2571557",
+    "storeName": "부산대신점",
+    "center": "영천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "(콜라겐불량,제조9/18,9/24)3개",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 4.34,
+        "collectedQty": 4.34,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261105-061",
+    "createdAt": "2026-11-05T09:00:00+09:00",
+    "storeCode": "7342200",
+    "storeName": "원주단계점",
+    "center": "포천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "더블(비계과다1ea, 접수10/17)",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 1.6,
+        "collectedQty": 1.6,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.6kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261104-042",
+    "createdAt": "2026-11-04T15:47:00+09:00",
+    "storeCode": "2985445",
+    "storeName": "울산매곡점",
+    "center": "포천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(형태불량,제조9/8)10개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 3.58,
+        "collectedQty": 3.58,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "포천센터 검수담당",
+    "discardedAt": "2026-11-04T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261104-057",
+    "createdAt": "2026-11-04T15:32:00+09:00",
+    "storeCode": "2610151",
+    "storeName": "포항초곡점",
+    "center": "영천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림,제조8/17)2개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 3.18,
+        "collectedQty": 3.18,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 3.18kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261104-012",
+    "createdAt": "2026-11-04T15:17:00+09:00",
+    "storeCode": "3258989",
+    "storeName": "김해장유점",
+    "center": "포천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "(콜라겐불량,제조9/14)1개",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.49,
+        "collectedQty": 1.49,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261104-072",
+    "createdAt": "2026-11-04T15:17:00+09:00",
+    "storeCode": "5529300",
+    "storeName": "진해용원점",
+    "center": "제주센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "(비계,제조6/25)4개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 1.85,
+        "collectedQty": 1.85,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.85kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3071",
+    "erpRegisteredAt": "2026-11-04T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261104-027",
+    "createdAt": "2026-11-04T15:02:00+09:00",
+    "storeCode": "7235833",
+    "storeName": "일광신도시점",
+    "center": "전주센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(형태불량,제조9/8)8개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 2.62,
+        "collectedQty": 2.62,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261104-087",
+    "createdAt": "2026-11-04T15:02:00+09:00",
+    "storeCode": "4348810",
+    "storeName": "사가정점",
+    "center": "영천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-6",
+    "reasonLabel": "오발주",
+    "requesterMemo": "(사이즈 반품)",
+    "items": [
+      {
+        "itemCode": "326",
+        "itemName": "하계유니폼(XXXL)-신규",
+        "spec": "EA",
+        "unit": "EA",
+        "unitPrice": 16500,
+        "requestedQty": 3.0,
+        "collectedQty": 3.0,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 3.0BOX 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3086",
+    "erpRegisteredAt": "2026-11-04T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261104-017",
+    "createdAt": "2026-11-04T12:52:00+09:00",
+    "storeCode": "6389292",
+    "storeName": "대구월성점",
+    "center": "영천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "(콜라겐불량,제조7/3)1개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.66,
+        "collectedQty": 1.66,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261104-077",
+    "createdAt": "2026-11-04T12:52:00+09:00",
+    "storeCode": "2610151",
+    "storeName": "포항초곡점",
+    "center": "포천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-5",
+    "reasonLabel": "변질/이취",
+    "requesterMemo": "(곰팡이,제조9/17)2개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 2.69,
+        "collectedQty": 2.69,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 2.69kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3076",
+    "erpRegisteredAt": "2026-11-04T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261104-032",
+    "createdAt": "2026-11-04T12:37:00+09:00",
+    "storeCode": "7579654",
+    "storeName": "성남모란점",
+    "center": "영천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "더블(형태불량1ea, 미접수, 회수10/10)",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 0.34,
+        "collectedQty": 0.34,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261104-092",
+    "createdAt": "2026-11-04T12:37:00+09:00",
+    "storeCode": "7331880",
+    "storeName": "성남금광점",
+    "center": "포천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-6",
+    "reasonLabel": "오발주",
+    "requesterMemo": "(고추장소스(찖닭)1box, 오발주, 접수9/8)",
+    "items": [
+      {
+        "itemCode": "98",
+        "itemName": "고추장소스(찜닭용)2KG",
+        "spec": "2KG*4EA",
+        "unit": "BOX",
+        "unitPrice": 48290,
+        "requestedQty": 1.0,
+        "collectedQty": 1.0,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3091",
+    "erpRegisteredAt": "2026-11-04T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261104-047",
+    "createdAt": "2026-11-04T12:22:00+09:00",
+    "storeCode": "9599250",
+    "storeName": "광주수완점",
+    "center": "영천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림반품)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.49,
+        "collectedQty": 1.49,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "영천센터 검수담당",
+    "discardedAt": "2026-11-04T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261104-002",
+    "createdAt": "2026-11-04T12:07:00+09:00",
+    "storeCode": "5529300",
+    "storeName": "진해용원점",
+    "center": "영천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "(콜라겐불량,제조9/24)9개",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 14.0,
+        "collectedQty": 14.0,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261104-062",
+    "createdAt": "2026-11-04T12:07:00+09:00",
+    "storeCode": "7319933",
+    "storeName": "원주기업도시점",
+    "center": "포천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "더블(비계과다1ea, 접수10/6)",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 1.08,
+        "collectedQty": 0.5,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "COLLECTED",
+    "hasDiscrepancy": true,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "회수 완료",
+    "collectionComment": "센터 실계근 0.5kg 확인 (-1.8kg 감량)"
+  },
+  {
+    "id": "RT-20261104-052",
+    "createdAt": "2026-11-04T09:57:00+09:00",
+    "storeCode": "2371101",
+    "storeName": "전주효자점",
+    "center": "영천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림반품)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 7.76,
+        "collectedQty": 7.76,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 7.76kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261104-007",
+    "createdAt": "2026-11-04T09:42:00+09:00",
+    "storeCode": "3359292",
+    "storeName": "처인구청점",
+    "center": "포천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "푸드(콜라겐불량1ea, 생산26/26/9/29, 접수10/11)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 0.84,
+        "collectedQty": 0.84,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261104-067",
+    "createdAt": "2026-11-04T09:42:00+09:00",
+    "storeCode": "4119845",
+    "storeName": "안산선부점",
+    "center": "평택센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "8/9 비계과다",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 2.53,
+        "collectedQty": 2.53,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 2.53kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261104-022",
+    "createdAt": "2026-11-04T09:27:00+09:00",
+    "storeCode": "312234737",
+    "storeName": "전남영광점",
+    "center": "포천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "(콜라겐불량반품)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 4.49,
+        "collectedQty": 4.49,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-05",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261104-082",
+    "createdAt": "2026-11-04T09:27:00+09:00",
+    "storeCode": "7342200",
+    "storeName": "원주단계점",
+    "center": "포천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-5",
+    "reasonLabel": "변질/이취",
+    "requesterMemo": "더바른(곰팡이1ea, 생산26/9/20, 접수10/10)",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.46,
+        "collectedQty": 1.46,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.46kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3081",
+    "erpRegisteredAt": "2026-11-04T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261104-037",
+    "createdAt": "2026-11-04T09:12:00+09:00",
+    "storeCode": "2771774",
+    "storeName": "울산무거점",
+    "center": "제주센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(형태불량,제조9/8)4개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 1.28,
+        "collectedQty": 1.28,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "제주센터 검수담당",
+    "discardedAt": "2026-11-04T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261104-097",
+    "createdAt": "2026-11-04T09:12:00+09:00",
+    "storeCode": "2371101",
+    "storeName": "전주효자점",
+    "center": "전주센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-7",
+    "reasonLabel": "기타",
+    "requesterMemo": "(1팩반품)",
+    "items": [
+      {
+        "itemCode": "66",
+        "itemName": "유자무쌈",
+        "spec": "2.8KG*4EA",
+        "unit": "BOX",
+        "unitPrice": 6463,
+        "requestedQty": 1.0,
+        "collectedQty": 1.0,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "REJECTED",
+    "hasDiscrepancy": false,
+    "rejectedBy": "전주센터 관리자",
+    "rejectedAt": "2026-11-04T11:00:00+09:00",
+    "rejectionReason": "출고 후 접수 기한 경과 및 보관 부주의"
+  },
+  {
+    "id": "RT-20261103-018",
+    "createdAt": "2026-11-03T15:59:00+09:00",
+    "storeCode": "7468276",
+    "storeName": "경주황성점",
+    "center": "전주센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "(콜라겐불량,제조7/10)2개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 3.46,
+        "collectedQty": 3.46,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261103-078",
+    "createdAt": "2026-11-03T15:59:00+09:00",
+    "storeCode": "5529277",
+    "storeName": "문경점",
+    "center": "평택센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-5",
+    "reasonLabel": "변질/이취",
+    "requesterMemo": "(곰팡이,제조9/17)2개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 3.38,
+        "collectedQty": 3.38,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 3.38kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3077",
+    "erpRegisteredAt": "2026-11-03T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261103-033",
+    "createdAt": "2026-11-03T15:44:00+09:00",
+    "storeCode": "3518592",
+    "storeName": "전남영광점",
+    "center": "영천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(형태불량반품)",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 1.52,
+        "collectedQty": 1.52,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261103-093",
+    "createdAt": "2026-11-03T15:44:00+09:00",
+    "storeCode": "2545892",
+    "storeName": "춘천후평점",
+    "center": "포천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-7",
+    "reasonLabel": "기타",
+    "requesterMemo": "더바른(농1ea, 접수10/22)",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 5.56,
+        "collectedQty": 5.56,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 5.56kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3092",
+    "erpRegisteredAt": "2026-11-03T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261103-048",
+    "createdAt": "2026-11-03T15:29:00+09:00",
+    "storeCode": "6480812",
+    "storeName": "제천하소점",
+    "center": "영천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림,제조9/21)2개",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 2.79,
+        "collectedQty": 2.79,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 2.79kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261103-003",
+    "createdAt": "2026-11-03T15:14:00+09:00",
+    "storeCode": "6929292",
+    "storeName": "대구남산점",
+    "center": "전주센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "(콜라겐불량,제조9/18)1개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.17,
+        "collectedQty": 1.17,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261103-063",
+    "createdAt": "2026-11-03T15:14:00+09:00",
+    "storeCode": "20433255",
+    "storeName": "위례신도시점",
+    "center": "포천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "더블(비계과다1ea, 접수10/4)",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 0.4,
+        "collectedQty": 0.4,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 0.4kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261103-008",
+    "createdAt": "2026-11-03T12:49:00+09:00",
+    "storeCode": "3449565",
+    "storeName": "부천옥길점",
+    "center": "평택센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "푸드(콜라겐불량1ea, 생산26/9/21, 접수10/9)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.52,
+        "collectedQty": 1.52,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261103-068",
+    "createdAt": "2026-11-03T12:49:00+09:00",
+    "storeCode": "6550201",
+    "storeName": "원곡점",
+    "center": "영천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "8/9 비계과다",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 1.12,
+        "collectedQty": 1.12,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.12kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3067",
+    "erpRegisteredAt": "2026-11-03T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261103-023",
+    "createdAt": "2026-11-03T12:34:00+09:00",
+    "storeCode": "33945960",
+    "storeName": "장안점",
+    "center": "포천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "푸드(멍1ea, 생산26/10/12, 접수10/21)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.46,
+        "collectedQty": 1.46,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261103-083",
+    "createdAt": "2026-11-03T12:34:00+09:00",
+    "storeCode": "2545892",
+    "storeName": "춘천후평점",
+    "center": "포천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-5",
+    "reasonLabel": "변질/이취",
+    "requesterMemo": "더바른(곰팡이2ea, 생산26/9/20, 접수10/8)",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 3.38,
+        "collectedQty": 3.38,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 3.38kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3082",
+    "erpRegisteredAt": "2026-11-03T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261103-038",
+    "createdAt": "2026-11-03T12:19:00+09:00",
+    "storeCode": "2985445",
+    "storeName": "울산매곡점",
+    "center": "영천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(멍,제조9/21)미니족부분",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.09,
+        "collectedQty": 1.09,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "영천센터 검수담당",
+    "discardedAt": "2026-11-03T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261103-098",
+    "createdAt": "2026-11-03T12:19:00+09:00",
+    "storeCode": "3051150",
+    "storeName": "수원조원점",
+    "center": "포천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-7",
+    "reasonLabel": "기타",
+    "requesterMemo": "10/23 제품불량",
+    "items": [
+      {
+        "itemCode": "66",
+        "itemName": "유자무쌈",
+        "spec": "2.8KG*4EA",
+        "unit": "BOX",
+        "unitPrice": 25850,
+        "requestedQty": 0.25,
+        "collectedQty": 0.25,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [],
+    "status": "REJECTED",
+    "hasDiscrepancy": false,
+    "rejectedBy": "포천센터 관리자",
+    "rejectedAt": "2026-11-03T11:00:00+09:00",
+    "rejectionReason": "출고 후 접수 기한 경과 및 보관 부주의"
+  },
+  {
+    "id": "RT-20261103-053",
+    "createdAt": "2026-11-03T12:04:00+09:00",
+    "storeCode": "7579654",
+    "storeName": "성남모란점",
+    "center": "포천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "푸드(진공풀림7ea, 생산26/9/15, 접수9/27)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 11.16,
+        "collectedQty": 11.16,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 11.16kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261103-043",
+    "createdAt": "2026-11-03T09:54:00+09:00",
+    "storeCode": "5529277",
+    "storeName": "문경점",
+    "center": "영천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림,제조9/19)1개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.44,
+        "collectedQty": 1.44,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "영천센터 검수담당",
+    "discardedAt": "2026-11-03T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261103-058",
+    "createdAt": "2026-11-03T09:39:00+09:00",
+    "storeCode": "6112111",
+    "storeName": "대구현풍점",
+    "center": "평택센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림,제조8/15)1개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.52,
+        "collectedQty": 0.5,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": true,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "회수 완료",
+    "collectionComment": "센터 실계근 0.5kg 확인 (-1.8kg 감량)"
+  },
+  {
+    "id": "RT-20261103-013",
+    "createdAt": "2026-11-03T09:24:00+09:00",
+    "storeCode": "3675641",
+    "storeName": "양산물금점",
+    "center": "영천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "(콜라겐불량,제조9/16)1개",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.45,
+        "collectedQty": 1.45,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261103-073",
+    "createdAt": "2026-11-03T09:24:00+09:00",
+    "storeCode": "6555891",
+    "storeName": "대구감삼역점",
+    "center": "영천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "(비계,제조7/7)4개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 1.58,
+        "collectedQty": 1.58,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.58kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3072",
+    "erpRegisteredAt": "2026-11-03T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261103-028",
+    "createdAt": "2026-11-03T09:09:00+09:00",
+    "storeCode": "7280858",
+    "storeName": "부산정관점",
+    "center": "포천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(멍,제조9/17)1개",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.1,
+        "collectedQty": 1.1,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-04",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261103-088",
+    "createdAt": "2026-11-03T09:09:00+09:00",
+    "storeCode": "5675355",
+    "storeName": "대치점",
+    "center": "평택센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-6",
+    "reasonLabel": "오발주",
+    "requesterMemo": "(마왕떡(정육1box, 오발주, 접수10/12)",
+    "items": [
+      {
+        "itemCode": "121",
+        "itemName": "마왕떡(찜닭용)",
+        "spec": "2kg*1봉",
+        "unit": "PACK",
+        "unitPrice": 5797,
+        "requestedQty": 1.0,
+        "collectedQty": 1.0,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3087",
+    "erpRegisteredAt": "2026-11-03T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261102-009",
+    "createdAt": "2026-11-02T15:56:00+09:00",
+    "storeCode": "2845892",
+    "storeName": "용인동백점",
+    "center": "포천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "푸드(콜라겐불량4ea, 생산26/9/21, 접수10/3)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 6.46,
+        "collectedQty": 6.46,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261102-069",
+    "createdAt": "2026-11-02T15:56:00+09:00",
+    "storeCode": "22995222",
+    "storeName": "왕십리역점",
+    "center": "전주센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "8/12 비계과다",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 1.61,
+        "collectedQty": 1.61,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.61kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3068",
+    "erpRegisteredAt": "2026-11-02T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261102-024",
+    "createdAt": "2026-11-02T15:41:00+09:00",
+    "storeCode": "2368123",
+    "storeName": "청주오송점",
+    "center": "제주센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "10/11 형태불량",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 3.85,
+        "collectedQty": 3.85,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261102-084",
+    "createdAt": "2026-11-02T15:41:00+09:00",
+    "storeCode": "33945960",
+    "storeName": "장안점",
+    "center": "전주센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-5",
+    "reasonLabel": "변질/이취",
+    "requesterMemo": "더바른(곰팡이1ea, 미접수, 회수 10/13)",
+    "items": [
+      {
+        "itemCode": "43",
+        "itemName": "무뼈족(R)",
+        "spec": "BOX/4KG(20EA)",
+        "unit": "BOX",
+        "unitPrice": 16500,
+        "requestedQty": 0.18,
+        "collectedQty": 0.18,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 0.18kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3083",
+    "erpRegisteredAt": "2026-11-02T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261102-039",
+    "createdAt": "2026-11-02T15:26:00+09:00",
+    "storeCode": "3059654",
+    "storeName": "수원시청인계점",
+    "center": "전주센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "제이원(멍1ea, 생산26/9/7, 접수9/16)",
+    "items": [
+      {
+        "itemCode": "36",
+        "itemName": "J족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.5,
+        "collectedQty": 1.5,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "전주센터 검수담당",
+    "discardedAt": "2026-11-02T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261102-099",
+    "createdAt": "2026-11-02T15:26:00+09:00",
+    "storeCode": "2985445",
+    "storeName": "울산매곡점",
+    "center": "포천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-7",
+    "reasonLabel": "기타",
+    "requesterMemo": "(피,제조9/24)미니족부분",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 0.6,
+        "collectedQty": 0.6,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "REJECTED",
+    "hasDiscrepancy": false,
+    "rejectedBy": "포천센터 관리자",
+    "rejectedAt": "2026-11-02T11:00:00+09:00",
+    "rejectionReason": "출고 후 접수 기한 경과 및 보관 부주의"
+  },
+  {
+    "id": "RT-20261102-054",
+    "createdAt": "2026-11-02T15:11:00+09:00",
+    "storeCode": "5385285",
+    "storeName": "정읍점",
+    "center": "영천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림반품)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 8.48,
+        "collectedQty": 6.68,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "COLLECTED",
+    "hasDiscrepancy": true,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "회수 완료",
+    "collectionComment": "센터 실계근 6.68kg 확인 (-1.8kg 감량)"
+  },
+  {
+    "id": "RT-20261102-059",
+    "createdAt": "2026-11-02T12:46:00+09:00",
+    "storeCode": "6119353",
+    "storeName": "대구옥포점",
+    "center": "포천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림,제조8/3)1개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.63,
+        "collectedQty": 1.63,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.63kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261102-014",
+    "createdAt": "2026-11-02T12:31:00+09:00",
+    "storeCode": "6575892",
+    "storeName": "평택소사벌점",
+    "center": "영천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "8/18 콜라겐불량",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 0.18,
+        "collectedQty": 0.18,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261102-074",
+    "createdAt": "2026-11-02T12:31:00+09:00",
+    "storeCode": "6575892",
+    "storeName": "평택소사벌점",
+    "center": "전주센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "6/23 비계과다",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 3.52,
+        "collectedQty": 3.52,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 3.52kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3073",
+    "erpRegisteredAt": "2026-11-02T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261102-029",
+    "createdAt": "2026-11-02T12:16:00+09:00",
+    "storeCode": "5329289",
+    "storeName": "포천일동점",
+    "center": "전주센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "더블(형태불량1ea, 미접수, 회수10/21)",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 1.56,
+        "collectedQty": 1.56,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261102-089",
+    "createdAt": "2026-11-02T12:16:00+09:00",
+    "storeCode": "9479949",
+    "storeName": "파주금릉역점",
+    "center": "포천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-6",
+    "reasonLabel": "오발주",
+    "requesterMemo": "(오이냉국1box, 오발주, 접수10/8)",
+    "items": [
+      {
+        "itemCode": "92",
+        "itemName": "오이냉국",
+        "spec": "BOX/60EA",
+        "unit": "BOX",
+        "unitPrice": 18678,
+        "requestedQty": 1.0,
+        "collectedQty": 1.0,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3088",
+    "erpRegisteredAt": "2026-11-02T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261102-044",
+    "createdAt": "2026-11-02T12:01:00+09:00",
+    "storeCode": "6480812",
+    "storeName": "제천하소점",
+    "center": "영천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림,제조9/29)1개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 0.32,
+        "collectedQty": 0.32,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "영천센터 검수담당",
+    "discardedAt": "2026-11-02T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261102-034",
+    "createdAt": "2026-11-02T09:51:00+09:00",
+    "storeCode": "2039990",
+    "storeName": "부산명지점",
+    "center": "평택센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(형태불량,제조9/8)20개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 7.44,
+        "collectedQty": 7.44,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261102-094",
+    "createdAt": "2026-11-02T09:51:00+09:00",
+    "storeCode": "2545892",
+    "storeName": "춘천후평점",
+    "center": "포천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-7",
+    "reasonLabel": "기타",
+    "requesterMemo": "D보쌈(R) 기타 확인으로 인한 반품 신청",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 1.02,
+        "collectedQty": 1.02,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.02kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3093",
+    "erpRegisteredAt": "2026-11-02T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261102-049",
+    "createdAt": "2026-11-02T09:36:00+09:00",
+    "storeCode": "6480812",
+    "storeName": "제천하소점",
+    "center": "포천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림,제조9/11)2개",
+    "items": [
+      {
+        "itemCode": "43",
+        "itemName": "무뼈족(R)",
+        "spec": "BOX/4KG(20EA)",
+        "unit": "BOX",
+        "unitPrice": 16500,
+        "requestedQty": 0.37,
+        "collectedQty": 0.37,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 0.37kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261102-004",
+    "createdAt": "2026-11-02T09:21:00+09:00",
+    "storeCode": "5515587",
+    "storeName": "구리돌다리점",
+    "center": "포천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "더바른(콜라겐불량5ea, 생산26/10/2, 접수10/18,19)",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 6.98,
+        "collectedQty": 6.98,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261102-064",
+    "createdAt": "2026-11-02T09:21:00+09:00",
+    "storeCode": "2845892",
+    "storeName": "용인동백점",
+    "center": "평택센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "더블(비계과다1ea, 미접수, 회수10/1)",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 0.44,
+        "collectedQty": 0.44,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 0.44kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261102-019",
+    "createdAt": "2026-11-02T09:06:00+09:00",
+    "storeCode": "2535892",
+    "storeName": "춘천우두점",
+    "center": "평택센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "더바른(콜라겐불량9ea, 생산26/7/3, 접수7/12)",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 13.2,
+        "collectedQty": 13.2,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-03",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261102-079",
+    "createdAt": "2026-11-02T09:06:00+09:00",
+    "storeCode": "7468276",
+    "storeName": "경주황성점",
+    "center": "전주센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-5",
+    "reasonLabel": "변질/이취",
+    "requesterMemo": "(곰팡이,제조9/24)2개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 3.14,
+        "collectedQty": 3.14,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 3.14kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3078",
+    "erpRegisteredAt": "2026-11-02T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261101-060",
+    "createdAt": "2026-11-01T15:53:00+09:00",
+    "storeCode": "5385285",
+    "storeName": "정읍점",
+    "center": "영천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림반품)",
+    "items": [
+      {
+        "itemCode": "42",
+        "itemName": "미니족(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 8998,
+        "requestedQty": 0.81,
+        "collectedQty": 0.81,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-01",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 0.81kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261101-015",
+    "createdAt": "2026-11-01T15:38:00+09:00",
+    "storeCode": "4110418",
+    "storeName": "시흥목감점",
+    "center": "평택센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "푸드(콜라겐불량7ea, 생산26/7/31, 접수8/8)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 10.22,
+        "collectedQty": 10.22,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261101-075",
+    "createdAt": "2026-11-01T15:38:00+09:00",
+    "storeCode": "5691550",
+    "storeName": "천안두정점",
+    "center": "영천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "5/8 비계과다",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 2.04,
+        "collectedQty": 2.04,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-01",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 2.04kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3074",
+    "erpRegisteredAt": "2026-11-01T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261101-030",
+    "createdAt": "2026-11-01T15:23:00+09:00",
+    "storeCode": "5675355",
+    "storeName": "대치점",
+    "center": "포천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "더블(형태불량1ea, 미접수, 회수10/21)",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 0.34,
+        "collectedQty": 0.34,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261101-090",
+    "createdAt": "2026-11-01T15:23:00+09:00",
+    "storeCode": "7319933",
+    "storeName": "원주기업도시점",
+    "center": "평택센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-6",
+    "reasonLabel": "오발주",
+    "requesterMemo": "(핫마요소스1box, 오발주, 회수9/21)",
+    "items": [
+      {
+        "itemCode": "79",
+        "itemName": "핫마요소스",
+        "spec": "40G*60EA",
+        "unit": "BOX",
+        "unitPrice": 24000,
+        "requestedQty": 1.0,
+        "collectedQty": 1.0,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-01",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3089",
+    "erpRegisteredAt": "2026-11-01T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261101-045",
+    "createdAt": "2026-11-01T15:08:00+09:00",
+    "storeCode": "7468276",
+    "storeName": "경주황성점",
+    "center": "포천센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림,제조9/24)1개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.5,
+        "collectedQty": 1.5,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "포천센터 검수담당",
+    "discardedAt": "2026-11-01T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261101-035",
+    "createdAt": "2026-11-01T12:58:00+09:00",
+    "storeCode": "2129297",
+    "storeName": "울산유곡점",
+    "center": "평택센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(멍,제조9/14)2개",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 2.82,
+        "collectedQty": 2.82,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261101-095",
+    "createdAt": "2026-11-01T12:58:00+09:00",
+    "storeCode": "9315989",
+    "storeName": "노원상계점",
+    "center": "포천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-7",
+    "reasonLabel": "기타",
+    "requesterMemo": "푸드(피1ea, 생산26/9/27, 접수10/15)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.24,
+        "collectedQty": 1.24,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-01",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.24kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3094",
+    "erpRegisteredAt": "2026-11-01T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261101-050",
+    "createdAt": "2026-11-01T12:43:00+09:00",
+    "storeCode": "3759293",
+    "storeName": "광주상무점",
+    "center": "포천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림반품)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 2.71,
+        "collectedQty": 2.71,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-01",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 2.71kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261101-005",
+    "createdAt": "2026-11-01T12:28:00+09:00",
+    "storeCode": "20433255",
+    "storeName": "위례신도시점",
+    "center": "평택센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "푸드(콜라겐불량5ea, 생산26/10/8, 접수10/18)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 7.66,
+        "collectedQty": 7.66,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261101-065",
+    "createdAt": "2026-11-01T12:28:00+09:00",
+    "storeCode": "5675355",
+    "storeName": "대치점",
+    "center": "전주센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "더블(비계과다1ea, 회수9/19)",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 0.36,
+        "collectedQty": 0.5,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": true,
+    "approvalScheduledDate": "2026-11-01",
+    "approvalNote": "회수 완료",
+    "collectionComment": "센터 실계근 0.5kg 확인 (-1.8kg 감량)"
+  },
+  {
+    "id": "RT-20261101-020",
+    "createdAt": "2026-11-01T12:13:00+09:00",
+    "storeCode": "20433255",
+    "storeName": "위례신도시점",
+    "center": "포천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "더바른(멍1ea,콜라겐불량1ea, 생산26/6/27, 접수7/5)",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 3.18,
+        "collectedQty": 3.18,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261101-080",
+    "createdAt": "2026-11-01T12:13:00+09:00",
+    "storeCode": "7535892",
+    "storeName": "대구수성점",
+    "center": "평택센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-5",
+    "reasonLabel": "변질/이취",
+    "requesterMemo": "(곰팡이,제조9/18)2개",
+    "items": [
+      {
+        "itemCode": "34",
+        "itemName": "B족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 2.92,
+        "collectedQty": 2.92,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-01",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 2.92kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3079",
+    "erpRegisteredAt": "2026-11-01T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261101-025",
+    "createdAt": "2026-11-01T09:48:00+09:00",
+    "storeCode": "3675641",
+    "storeName": "양산물금점",
+    "center": "평택센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "(형태불량,제조9/22)7개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 2.76,
+        "collectedQty": 2.76,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "APPROVED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-02",
+    "approvalNote": "배송 차량 회수 예정"
+  },
+  {
+    "id": "RT-20261101-085",
+    "createdAt": "2026-11-01T09:48:00+09:00",
+    "storeCode": "8350999",
+    "storeName": "전남고흥점",
+    "center": "제주센터",
+    "requesterId": "sv-kim",
+    "requesterName": "김태형",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-6",
+    "reasonLabel": "오발주",
+    "requesterMemo": "(오발주반품)",
+    "items": [
+      {
+        "itemCode": "208",
+        "itemName": "실링기필름(반자동이지)J",
+        "spec": "BOX/2EA",
+        "unit": "BOX",
+        "unitPrice": 104940,
+        "requestedQty": 1.0,
+        "collectedQty": 1.0,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-01",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 1.0BOX 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3084",
+    "erpRegisteredAt": "2026-11-01T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  },
+  {
+    "id": "RT-20261101-040",
+    "createdAt": "2026-11-01T09:33:00+09:00",
+    "storeCode": "8170333",
+    "storeName": "신길대방점",
+    "center": "포천센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-2",
+    "reasonLabel": "용기 파손",
+    "requesterMemo": "시아스(갈릭소스/용기터짐/지점폐기1ea, 소비기한27/2/10)",
+    "items": [
+      {
+        "itemCode": "56",
+        "itemName": "갈릭소스",
+        "spec": "2KG*1EA",
+        "unit": "PACK",
+        "unitPrice": 9790,
+        "requestedQty": 0.17,
+        "collectedQty": 0.17,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "DISCARD_ONSITE",
+    "hasDiscrepancy": false,
+    "discardedBy": "포천센터 검수담당",
+    "discardedAt": "2026-11-01T16:00:00+09:00",
+    "discardComment": "사진 검수 완료. 부패 위험으로 매장 자체폐기 승인"
+  },
+  {
+    "id": "RT-20261101-100",
+    "createdAt": "2026-11-01T09:33:00+09:00",
+    "storeCode": "7538400",
+    "storeName": "부산연산점",
+    "center": "전주센터",
+    "requesterId": "sv-choi",
+    "requesterName": "최민서",
+    "requesterRole": "품질관리팀",
+    "reasonId": "reason-7",
+    "reasonLabel": "기타",
+    "requesterMemo": "매운맛소스 기타 확인으로 인한 반품 신청",
+    "items": [
+      {
+        "itemCode": "51",
+        "itemName": "매운맛소스",
+        "spec": "3KG*4EA",
+        "unit": "BOX",
+        "unitPrice": 86350,
+        "requestedQty": 1.0,
+        "collectedQty": 1.0,
+        "isWeightItem": false
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "REJECTED",
+    "hasDiscrepancy": false,
+    "rejectedBy": "전주센터 관리자",
+    "rejectedAt": "2026-11-01T11:00:00+09:00",
+    "rejectionReason": "출고 후 접수 기한 경과 및 보관 부주의"
+  },
+  {
+    "id": "RT-20261101-055",
+    "createdAt": "2026-11-01T09:18:00+09:00",
+    "storeCode": "5831984",
+    "storeName": "전북부안점",
+    "center": "포천센터",
+    "requesterId": "sv-park",
+    "requesterName": "박준혁",
+    "requesterRole": "가맹1팀",
+    "reasonId": "reason-3",
+    "reasonLabel": "진공 풀림",
+    "requesterMemo": "(진공풀림반품)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 3.04,
+        "collectedQty": 3.04,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "COLLECTED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-01",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 3.04kg 전량 정상 회수 입고"
+  },
+  {
+    "id": "RT-20261101-010",
+    "createdAt": "2026-11-01T09:03:00+09:00",
+    "storeCode": "4587797",
+    "storeName": "철원동송점",
+    "center": "평택센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-1",
+    "reasonLabel": "콜라겐 불량",
+    "requesterMemo": "푸드(콜라겐불량2ea, 생산26/9/28, 접수10/8)",
+    "items": [
+      {
+        "itemCode": "35",
+        "itemName": "F족발(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 12157,
+        "requestedQty": 1.92,
+        "collectedQty": 1.92,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "PENDING",
+    "hasDiscrepancy": false
+  },
+  {
+    "id": "RT-20261101-070",
+    "createdAt": "2026-11-01T09:03:00+09:00",
+    "storeCode": "3675641",
+    "storeName": "양산물금점",
+    "center": "포천센터",
+    "requesterId": "sv-lee",
+    "requesterName": "이수진",
+    "requesterRole": "가맹2팀",
+    "reasonId": "reason-4",
+    "reasonLabel": "지방 과다",
+    "requesterMemo": "(비계,제조7/2)8개",
+    "items": [
+      {
+        "itemCode": "41",
+        "itemName": "D보쌈(R)",
+        "spec": "kg",
+        "unit": "kg",
+        "unitPrice": 19569,
+        "requestedQty": 3.33,
+        "collectedQty": 3.33,
+        "isWeightItem": true
+      }
+    ],
+    "photos": [
+      "https://images.unsplash.com/photo-1544025162-d76694265947?w=500&q=80",
+      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80"
+    ],
+    "status": "ERP_REGISTERED",
+    "hasDiscrepancy": false,
+    "approvalScheduledDate": "2026-11-01",
+    "approvalNote": "회수 완료",
+    "collectionComment": "실물 검수 완료. 3.33kg 전량 정상 회수 입고",
+    "erpSlipNo": "ERP-3069",
+    "erpRegisteredAt": "2026-11-01T17:30:00+09:00",
+    "erpRegisteredBy": "본사 관리자"
+  }
+];
 }
 
 function getInitialSampleNotifications() {
