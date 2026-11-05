@@ -406,7 +406,7 @@ function apiGetAppData() {
     }
   }
 
-  return {
+  return JSON.parse(JSON.stringify({
     returns: returns,
     users: users,
     reasons: reasons,
@@ -414,7 +414,7 @@ function apiGetAppData() {
     items: items,
     notifications: notifications,
     spreadsheetUrl: ss.getUrl()
-  };
+  }));
 }
 
 /**

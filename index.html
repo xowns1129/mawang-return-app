@@ -39,17 +39,17 @@
         <p class="text-xs text-slate-400">가맹팀 모바일 앱 & 5대 물류센터 PC 웹 통합 로그인</p>
       </div>
 
-      <form onsubmit="handleLoginSubmit(event)" class="p-6 space-y-4">
+      <div class="p-6 space-y-4">
         <div id="loginErrorBox" class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold hidden"></div>
 
         <div>
           <label class="block text-xs font-extrabold text-slate-700 mb-1.5">아이디 (사번)</label>
-          <input id="loginIdInput" type="text" required oninput="clearLoginError()" placeholder="아이디 입력 (예: admin, sv-kim, center-pt)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-red-600 outline-none text-sm font-bold" />
+          <input id="loginIdInput" type="text" required oninput="clearLoginError()" onkeydown="if(event.key==='Enter'){event.preventDefault();handleLoginSubmit(event);}" placeholder="아이디 입력 (예: admin, sv-kim, center-pt)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-red-600 outline-none text-sm font-bold" />
         </div>
 
         <div>
           <label class="block text-xs font-extrabold text-slate-700 mb-1.5">비밀번호 (PIN)</label>
-          <input id="loginPinInput" type="password" required oninput="clearLoginError()" placeholder="비밀번호 입력 (초기 기본값: 1234)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-red-600 outline-none text-sm font-bold" />
+          <input id="loginPinInput" type="password" required oninput="clearLoginError()" onkeydown="if(event.key==='Enter'){event.preventDefault();handleLoginSubmit(event);}" placeholder="비밀번호 입력 (초기 기본값: 1234)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-red-600 outline-none text-sm font-bold" />
         </div>
 
         <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
@@ -57,7 +57,7 @@
           이 기기에서 로그인 유지 (앱 자동 로그인)
         </label>
 
-        <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-extrabold text-sm shadow-lg transition">
+        <button type="button" onclick="handleLoginSubmit(event)" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-extrabold text-sm shadow-lg transition cursor-pointer">
           🔐 로그인
         </button>
 
@@ -72,7 +72,7 @@
           </button>
           <span class="text-[11px] text-slate-400">v3.1 (배너없는 독립앱)</span>
         </div>
-      </form>
+      </div>
     </div>
   </div>
 
@@ -1311,10 +1311,15 @@
     // =========================================================================
     // 로그인 & 로그아웃 처리
     // =========================================================================
+    function clearLoginError() {
+      const errBox = document.getElementById('loginErrorBox');
+      if (errBox) errBox.classList.add('hidden');
+    }
+
     function quickFillLogin(id, pin) {
       document.getElementById('loginIdInput').value = id;
       document.getElementById('loginPinInput').value = pin;
-      document.getElementById('loginErrorBox').classList.add('hidden');
+      clearLoginError();
     }
 
     function checkSavedLogin() {
@@ -1335,34 +1340,37 @@
     }
 
     function handleLoginSubmit(e) {
-      e.preventDefault();
+      if (e && e.preventDefault) e.preventDefault();
       const idVal = document.getElementById('loginIdInput').value.trim();
       const pinVal = document.getElementById('loginPinInput').value.trim();
       const errBox = document.getElementById('loginErrorBox');
 
       const found = state.users.find(u => u.id.toLowerCase() === idVal.toLowerCase());
       if (!found) {
-        errBox.innerText = '존재하지 않는 아이디(사번)입니다. 아래 빠른 로그인 버튼을 눌러보세요.';
+        errBox.innerText = '존재하지 않는 아이디(사번)입니다. 아이디를 다시 확인해 주세요.';
         errBox.classList.remove('hidden');
-        return;
+        return false;
       }
       if (String(found.pin || '1234') !== String(pinVal)) {
         errBox.innerText = '비밀번호(PIN)가 일치하지 않습니다. (초기 기본 비밀번호: 1234)';
         errBox.classList.remove('hidden');
-        return;
+        return false;
       }
 
       errBox.classList.add('hidden');
-      if (document.getElementById('rememberLoginChk').checked) {
-        localStorage.setItem('mawang_device_saved_creds', JSON.stringify({
-          id: found.id,
-          pin: pinVal,
-          autoLogin: true
-        }));
-      } else {
-        localStorage.removeItem('mawang_device_saved_creds');
-      }
+      try {
+        if (document.getElementById('rememberLoginChk').checked) {
+          localStorage.setItem('mawang_device_saved_creds', JSON.stringify({
+            id: found.id,
+            pin: pinVal,
+            autoLogin: true
+          }));
+        } else {
+          localStorage.removeItem('mawang_device_saved_creds');
+        }
+      } catch (err) {}
       completeLoginSuccess(found);
+      return false;
     }
 
     function completeLoginSuccess(userObj) {
@@ -1373,8 +1381,10 @@
       } else {
         state.selectedCenterFilter = '전체센터';
       }
-      document.getElementById('loginScreen').classList.add('hidden');
-      document.getElementById('appWrapper').classList.remove('hidden');
+      const loginEl = document.getElementById('loginScreen');
+      const appEl = document.getElementById('appWrapper');
+      if (loginEl) loginEl.classList.add('hidden');
+      if (appEl) appEl.classList.remove('hidden');
       renderAll();
     }
 
@@ -1597,7 +1607,8 @@
       if (data.notifications) state.notifications = data.notifications;
 
       if (data.spreadsheetUrl) {
-        document.getElementById('sheetDirectLink').href = data.spreadsheetUrl;
+        const sheetLink = document.getElementById('sheetDirectLink');
+        if (sheetLink) sheetLink.href = data.spreadsheetUrl;
       }
 
       if (state.notifications.length > 0) {
@@ -1632,7 +1643,7 @@
           if (rows.length === 0) {
             state.returns = [];
             renderAll();
-            updateApiStatusUI();
+            if (typeof updateApiStatusUI === 'function') updateApiStatusUI();
             return;
           }
 
@@ -1702,7 +1713,7 @@
           };
           localStorage.setItem('mawang_gas_preview_v3', JSON.stringify(currentCache));
           renderAll();
-          updateApiStatusUI();
+          if (typeof updateApiStatusUI === 'function') updateApiStatusUI();
           console.log(`구글 스프레드시트 실시간 동기화 완료: ${liveReturns.length}건 로드됨!`);
         } catch (err) {
           console.error('GViz parsing error:', err);
@@ -2586,15 +2597,17 @@
     }
 
     function renderAll() {
-      renderUserHeaderInfo();
-      renderDashboard();
-      renderRegistrationStatic();
-      renderNotifications();
-      renderSettings();
-      if (state.currentUser && state.currentUser.canAdmin && state.activeTab === 'REPORT') {
-        renderReport();
-      }
-      updateBadges();
+      try { renderUserHeaderInfo(); } catch (e) { console.error(e); }
+      try { renderDashboard(); } catch (e) { console.error(e); }
+      try { renderRegistrationStatic(); } catch (e) { console.error(e); }
+      try { renderNotifications(); } catch (e) { console.error(e); }
+      try { renderSettings(); } catch (e) { console.error(e); }
+      try {
+        if (state.currentUser && state.currentUser.canAdmin && state.activeTab === 'REPORT') {
+          renderReport();
+        }
+      } catch (e) { console.error(e); }
+      try { updateBadges(); } catch (e) { console.error(e); }
     }
 
     function renderUserHeaderInfo() {
