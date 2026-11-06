@@ -724,7 +724,19 @@
         <!-- [VIEW 1] 종합 통계 대시보드 패널 -->
         <div id="reportSubPanel-DASH" class="space-y-7">
           <!-- 핵심 KPI 4종 카드 (절제된 모노톤 지표 카드) -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- [신규] 경영진 3줄 핵심 요약 브리핑 (Executive Briefing) -->
+          <div id="rptExecutiveSummaryCard" class="surface-card rounded-xl p-4 sm:p-4.5 border-l-4 border-l-slate-900 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-slate-900"></span>
+                <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">경영진 핵심 요약 브리핑 (Executive Briefing)</h3>
+              </div>
+              <span id="rptExecSummaryPeriodBadge" class="text-[11px] text-slate-400 font-mono">실시간 자동 분석</span>
+            </div>
+            <div id="rptExecSummaryLines" class="space-y-1.5 text-xs text-slate-700 leading-relaxed font-medium"></div>
+          </div>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="surface-card rounded-2xl p-6 flex flex-col justify-between">
               <div class="text-slate-400 text-xs font-medium">총 반품 접수 · 금액</div>
               <div class="mt-4">
@@ -772,14 +784,15 @@
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr class="bg-slate-50/70 text-slate-400 font-semibold border-b border-slate-200/70 text-[11px]">
-                      <th class="py-3 px-3">센터구분</th>
-                      <th class="py-3 px-2.5 text-center">총접수</th>
-                      <th class="py-3 px-2.5 text-center">승인완료</th>
-                      <th class="py-3 px-2.5 text-center">회수완료</th>
-                      <th class="py-3 px-2.5 text-center">ERP마감</th>
-                      <th class="py-3 px-2.5 text-center">수량차이</th>
-                      <th class="py-3 px-3 text-right">반품금액</th>
+                    <tr class="bg-slate-50/80 text-slate-400 font-semibold border-b border-slate-200/80 text-[11px]">
+                      <th class="py-2 px-2.5">센터구분</th>
+                      <th class="py-2 px-1.5 text-center">총접수</th>
+                      <th class="py-2 px-1.5 text-center">승인</th>
+                      <th class="py-2 px-1.5 text-center">회수</th>
+                      <th class="py-2 px-1.5 text-center">ERP마감</th>
+                      <th class="py-2 px-1.5 text-center">수량차이</th>
+                      <th class="py-2 px-1.5 text-center">회수SLA</th>
+                      <th class="py-2 px-2.5 text-right">반품금액</th>
                     </tr>
                   </thead>
                   <tbody id="rptCenterTableBody" class="divide-y divide-slate-100"></tbody>
@@ -788,10 +801,32 @@
             </div>
 
             <!-- 반품 사유별 점유율 그래프 -->
-            <div class="lg:col-span-5 surface-card rounded-2xl p-6 sm:p-7 space-y-5">
-              <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
-                <h3 class="font-bold text-slate-900 text-sm sm:text-base">반품 사유별 점유율</h3>
-                <span class="text-xs text-slate-400">7대 하자 유형 분포</span>
+            <div class="lg:col-span-5 surface-card rounded-xl p-3.5 sm:p-4 space-y-3">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div>
+                  <h3 class="font-bold text-slate-900 text-sm">반품 사유 & 3대 귀책처 분석</h3>
+                  <p class="text-[11px] text-slate-400">공장 제조 vs 물류 배송 vs 매장 과실</p>
+                </div>
+                <span class="text-[11px] font-semibold text-slate-500">반품금액 기준 순위</span>
+              </div>
+
+              <!-- 3대 귀책처 요약 칩 -->
+              <div class="grid grid-cols-3 gap-2 pb-2 border-b border-slate-100">
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200/70 text-center">
+                  <div class="text-[10px] text-slate-500 font-medium">제조공장 하자</div>
+                  <div id="attrMfrAmt" class="text-xs font-bold text-slate-900 mt-0.5">0원</div>
+                  <div id="attrMfrRatio" class="text-[10px] text-slate-400 font-mono font-medium">0%</div>
+                </div>
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200/70 text-center">
+                  <div class="text-[10px] text-slate-500 font-medium">물류배송 사고</div>
+                  <div id="attrLogAmt" class="text-xs font-bold text-slate-900 mt-0.5">0원</div>
+                  <div id="attrLogRatio" class="text-[10px] text-slate-400 font-mono font-medium">0%</div>
+                </div>
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200/70 text-center">
+                  <div class="text-[10px] text-slate-500 font-medium">매장운영 과실</div>
+                  <div id="attrStoreAmt" class="text-xs font-bold text-slate-900 mt-0.5">0원</div>
+                  <div id="attrStoreRatio" class="text-[10px] text-slate-400 font-mono font-medium">0%</div>
+                </div>
               </div>
               <div id="rptReasonBarsContainer" class="space-y-3.5 pt-1"></div>
             </div>
@@ -1052,7 +1087,548 @@
       returns: [],
       reasons: [],
       stores: [],
-      items: [],
+      items: [
+          {
+                    "code": "1",
+                    "name": "B족발",
+                    "spec": "BOX/16EA",
+                    "unit": "BOX",
+                    "price": 12157,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "2",
+                    "name": "F족발",
+                    "spec": "BOX/16EA",
+                    "unit": "BOX",
+                    "price": 12157,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "3",
+                    "name": "J족발",
+                    "spec": "BOX/16EA",
+                    "unit": "BOX",
+                    "price": 12157,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "5",
+                    "name": "T족발",
+                    "spec": "BOX/16EA",
+                    "unit": "BOX",
+                    "price": 11717,
+                    "isWeightItem": false,
+                    "lastDate": "2026-01-07"
+          },
+          {
+                    "code": "25",
+                    "name": "D보쌈",
+                    "spec": "BOX/30EA",
+                    "unit": "BOX",
+                    "price": 19569,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "26",
+                    "name": "미니족",
+                    "spec": "BOX/12EA",
+                    "unit": "BOX",
+                    "price": 8998,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "27",
+                    "name": "무뼈족",
+                    "spec": "BOX/20EA",
+                    "unit": "BOX",
+                    "price": 16500,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "33",
+                    "name": "족발(급식)",
+                    "spec": "kg",
+                    "unit": "kg",
+                    "price": 18700,
+                    "isWeightItem": true,
+                    "lastDate": "2026-07-13"
+          },
+          {
+                    "code": "34",
+                    "name": "B족발(R)",
+                    "spec": "kg",
+                    "unit": "kg",
+                    "price": 12157,
+                    "isWeightItem": true,
+                    "lastDate": "2026-10-24"
+          },
+          {
+                    "code": "35",
+                    "name": "F족발(R)",
+                    "spec": "kg",
+                    "unit": "kg",
+                    "price": 12157,
+                    "isWeightItem": true,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "36",
+                    "name": "J족발(R)",
+                    "spec": "kg",
+                    "unit": "kg",
+                    "price": 12157,
+                    "isWeightItem": true,
+                    "lastDate": "2026-10-02"
+          },
+          {
+                    "code": "41",
+                    "name": "D보쌈(R)",
+                    "spec": "kg",
+                    "unit": "kg",
+                    "price": 19569,
+                    "isWeightItem": true,
+                    "lastDate": "2026-10-24"
+          },
+          {
+                    "code": "42",
+                    "name": "미니족(R)",
+                    "spec": "kg",
+                    "unit": "kg",
+                    "price": 8998,
+                    "isWeightItem": true,
+                    "lastDate": "2026-10-22"
+          },
+          {
+                    "code": "43",
+                    "name": "무뼈족(R)",
+                    "spec": "BOX/4KG(20EA)",
+                    "unit": "BOX",
+                    "price": 16500,
+                    "isWeightItem": true,
+                    "lastDate": "2026-10-24"
+          },
+          {
+                    "code": "50",
+                    "name": "순한맛소스",
+                    "spec": "3KG*4EA",
+                    "unit": "BOX",
+                    "price": 78100,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "51",
+                    "name": "매운맛소스",
+                    "spec": "3KG*4EA",
+                    "unit": "BOX",
+                    "price": 86350,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "52",
+                    "name": "겨자소스",
+                    "spec": "2KG*1EA",
+                    "unit": "PACK",
+                    "price": 14080,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "53",
+                    "name": "비빔국수소스",
+                    "spec": "2KG*6EA",
+                    "unit": "BOX",
+                    "price": 100100,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "54",
+                    "name": "마왕국수소스(간장소스)",
+                    "spec": "2KG*1EA",
+                    "unit": "PACK",
+                    "price": 12430,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "55",
+                    "name": "고추장양념(불족소스,껍데기)",
+                    "spec": "2KG*6EA",
+                    "unit": "BOX",
+                    "price": 74250,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "56",
+                    "name": "갈릭소스",
+                    "spec": "2KG*1EA",
+                    "unit": "PACK",
+                    "price": 9790,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "57",
+                    "name": "향미유(화유)",
+                    "spec": "EA/500ml",
+                    "unit": "EA",
+                    "price": 8690,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "63",
+                    "name": "박다데기",
+                    "spec": "EA/2KG",
+                    "unit": "EA",
+                    "price": 19250,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "64",
+                    "name": "술국양념다데기",
+                    "spec": "400G",
+                    "unit": "EA",
+                    "price": 4721,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "66",
+                    "name": "유자무쌈",
+                    "spec": "2.8KG*4EA",
+                    "unit": "BOX",
+                    "price": 25850,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "67",
+                    "name": "열무김치",
+                    "spec": "5KG",
+                    "unit": "BOX",
+                    "price": 24000,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "68",
+                    "name": "궁채절임",
+                    "spec": "10kg/BOX",
+                    "unit": "BOX",
+                    "price": 37000,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "69",
+                    "name": "보쌈무김치(인)",
+                    "spec": "4KG*2EA",
+                    "unit": "BOX",
+                    "price": 33500,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "70",
+                    "name": "보쌈무김치(자)",
+                    "spec": "4KG*2EA",
+                    "unit": "BOX",
+                    "price": 33500,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "79",
+                    "name": "핫마요소스",
+                    "spec": "40G*60EA",
+                    "unit": "BOX",
+                    "price": 24000,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "80",
+                    "name": "핫블랙소스",
+                    "spec": "40G*60EA",
+                    "unit": "BOX",
+                    "price": 24000,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "82",
+                    "name": "황태액상(전골용농축액)",
+                    "spec": "2kg",
+                    "unit": "EA",
+                    "price": 11000,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-24"
+          },
+          {
+                    "code": "83",
+                    "name": "황태분",
+                    "spec": "200g",
+                    "unit": "EA",
+                    "price": 7700,
+                    "isWeightItem": false,
+                    "lastDate": "2026-09-18"
+          },
+          {
+                    "code": "84",
+                    "name": "황태채",
+                    "spec": "500g",
+                    "unit": "EA",
+                    "price": 15800,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-05"
+          },
+          {
+                    "code": "91",
+                    "name": "김치겉절이양념",
+                    "spec": "1KG",
+                    "unit": "EA",
+                    "price": 6720,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-26"
+          },
+          {
+                    "code": "92",
+                    "name": "오이냉국",
+                    "spec": "BOX/60EA",
+                    "unit": "BOX",
+                    "price": 18678,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "93",
+                    "name": "마쉐프명태회무침",
+                    "spec": "1kg/봉",
+                    "unit": "ea",
+                    "price": 19030,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "95",
+                    "name": "청양매운족발소스",
+                    "spec": "2kg",
+                    "unit": "팩",
+                    "price": 10340,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "96",
+                    "name": "간장소스(찜닭용)2KG",
+                    "spec": "2KG*4ea",
+                    "unit": "BOX",
+                    "price": 48290,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "98",
+                    "name": "고추장소스(찜닭용)2KG",
+                    "spec": "2KG*4EA",
+                    "unit": "BOX",
+                    "price": 48290,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-26"
+          },
+          {
+                    "code": "100",
+                    "name": "카레소스(찜닭용)2KG",
+                    "spec": "2KG*1EA",
+                    "unit": "PACK",
+                    "price": 18205,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-22"
+          },
+          {
+                    "code": "101",
+                    "name": "쭈마왕",
+                    "spec": "300G*12EA",
+                    "unit": "BOX",
+                    "price": 84931,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "104",
+                    "name": "갈릭라이스(볶음밥)",
+                    "spec": "3KG*4EA",
+                    "unit": "BOX",
+                    "price": 50072,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "105",
+                    "name": "박육수(20ea)",
+                    "spec": "450g*20ea",
+                    "unit": "BOX",
+                    "price": 12240,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "106",
+                    "name": "껍데기",
+                    "spec": "EA/2KG",
+                    "unit": "EA",
+                    "price": 13200,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-26"
+          },
+          {
+                    "code": "108",
+                    "name": "쟁반막국수",
+                    "spec": "2kg(200g*10ea)",
+                    "unit": "EA",
+                    "price": 4950,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "110",
+                    "name": "술국",
+                    "spec": "315g*10ea",
+                    "unit": "BOX",
+                    "price": 44000,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "111",
+                    "name": "김치전",
+                    "spec": "PACK/10EA",
+                    "unit": "PACK",
+                    "price": 13985,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "112",
+                    "name": "감자전",
+                    "spec": "PACK/10EA",
+                    "unit": "PACK",
+                    "price": 14100,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "116",
+                    "name": "파인애플 샤베트",
+                    "spec": "EA",
+                    "unit": "EA",
+                    "price": 3520,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "120",
+                    "name": "마왕떡볶이",
+                    "spec": "250G*10EA",
+                    "unit": "BOX",
+                    "price": 25050,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "121",
+                    "name": "마왕떡(찜닭용)",
+                    "spec": "2kg*1봉",
+                    "unit": "PACK",
+                    "price": 5797,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "122",
+                    "name": "정육(찜닭용)",
+                    "spec": "500g*10ea",
+                    "unit": "BOX",
+                    "price": 39000,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "123",
+                    "name": "마쉐프칡냉면",
+                    "spec": "2kg/봉",
+                    "unit": "ea",
+                    "price": 5280,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "124",
+                    "name": "마쉐프대창",
+                    "spec": "1.5kg/ea",
+                    "unit": "ea",
+                    "price": 28050,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-26"
+          },
+          {
+                    "code": "125",
+                    "name": "마쉐프냉동닭",
+                    "spec": "2kg/ea",
+                    "unit": "ea",
+                    "price": 10550,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-20"
+          },
+          {
+                    "code": "126",
+                    "name": "콘립",
+                    "spec": "1kg*1ea",
+                    "unit": "EA",
+                    "price": 4150,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          },
+          {
+                    "code": "127",
+                    "name": "마왕통뼈국물닭발",
+                    "spec": "850g*6ea",
+                    "unit": "BOX",
+                    "price": 49500,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-19"
+          },
+          {
+                    "code": "128",
+                    "name": "마왕무뼈국물닭발",
+                    "spec": "750g*6ea",
+                    "unit": "BOX",
+                    "price": 50820,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-19"
+          },
+          {
+                    "code": "130",
+                    "name": "마왕쌈장",
+                    "spec": "14KG",
+                    "unit": "EA",
+                    "price": 28600,
+                    "isWeightItem": false,
+                    "lastDate": "2026-10-28"
+          }
+],
       notifications: [],
       readNotifIds: safeParseJson(safeStorageGet('mawang_read_notifs', '[]'), []),
       lastNotifId: null,
@@ -1741,32 +2317,52 @@
       let collectedCount = 0;
       let erpCount = 0;
       let discrepancyCount = 0;
-      const reasonCountMap = {};
+      let totalLeadDays = 0;
+      let leadCount = 0;
+
+      // 3대 귀책처 집계 (MFR: 공장, LOG: 물류, STORE: 매장)
+      let mfrAmt = 0, mfrCount = 0;
+      let logAmt = 0, logCount = 0;
+      let storeAmt = 0, storeCount = 0;
 
       returns.forEach(r => {
-        if (r.photos && r.photos.length) totalPhotos += r.photos.length;
-        totalReturnAmount += calcReturnAmount(r);
+        const photos = r.photos || [];
+        totalPhotos += photos.length;
+        const slipAmt = calcReturnAmount(r);
+        totalReturnAmount += slipAmt;
+
         if (r.status === 'APPROVED' || r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') approvedCount++;
         if (r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') collectedCount++;
         if (r.status === 'ERP_REGISTERED') erpCount++;
         if (r.hasDiscrepancy) discrepancyCount++;
 
-        const reason = r.reasonLabel || '기타 사유';
-        reasonCountMap[reason] = (reasonCountMap[reason] || 0) + 1;
+        // 회수 리드타임 계산
+        if (r.collectedAt && r.createdAt) {
+          const cTime = new Date(r.collectedAt).getTime();
+          const rTime = new Date(r.createdAt).getTime();
+          if (cTime >= rTime) {
+            totalLeadDays += (cTime - rTime) / (1000 * 60 * 60 * 24);
+            leadCount++;
+          }
+        }
+
+        // 3대 귀책 분류
+        const rLabel = String(r.reasonLabel || '');
+        if (rLabel.includes('콜라겐') || rLabel.includes('진공') || rLabel.includes('지방') || rLabel.includes('형태') || rLabel.includes('비계')) {
+          mfrAmt += slipAmt;
+          mfrCount++;
+        } else if (rLabel.includes('용기') || rLabel.includes('파손') || rLabel.includes('배송')) {
+          logAmt += slipAmt;
+          logCount++;
+        } else {
+          storeAmt += slipAmt;
+          storeCount++;
+        }
       });
 
       const collectionRate = totalReturns > 0 ? Math.round((collectedCount / totalReturns) * 100) : 0;
       const discrepancyRate = totalReturns > 0 ? ((discrepancyCount / totalReturns) * 100).toFixed(1) : '0.0';
-
-      let topReasonName = '-';
-      let topReasonCount = 0;
-      for (const [rName, rCount] of Object.entries(reasonCountMap)) {
-        if (rCount > topReasonCount) {
-          topReasonCount = rCount;
-          topReasonName = rName;
-        }
-      }
-      const topReasonShare = totalReturns > 0 ? Math.round((topReasonCount / totalReturns) * 100) : 0;
+      const avgLeadDays = leadCount > 0 ? (totalLeadDays / leadCount).toFixed(1) : '0.0';
 
       const kpiReturns = document.getElementById('kpiRptTotalReturns');
       const kpiAmount = document.getElementById('kpiRptTotalAmount');
@@ -1775,8 +2371,6 @@
       const kpiColDetail = document.getElementById('kpiRptCollectionDetail');
       const kpiDiscCount = document.getElementById('kpiRptDiscrepancyCount');
       const kpiDiscRate = document.getElementById('kpiRptDiscrepancyRate');
-      const kpiTopReason = document.getElementById('kpiRptTopReasonName');
-      const kpiTopShare = document.getElementById('kpiRptTopReasonShare');
 
       if (kpiReturns) kpiReturns.innerText = `${totalReturns}건`;
       if (kpiAmount) kpiAmount.innerText = `${totalReturnAmount.toLocaleString()}원`;
@@ -1785,18 +2379,113 @@
       if (kpiColDetail) kpiColDetail.innerText = `회수완료 ${collectedCount}건 · 미회수 ${totalReturns - collectedCount}건 (ERP마감 ${erpCount}건)`;
       if (kpiDiscCount) kpiDiscCount.innerText = `${discrepancyCount}건`;
       if (kpiDiscRate) kpiDiscRate.innerText = `발생률 ${discrepancyRate}% (신청 대비 실물 차이)`;
-      if (kpiTopReason) kpiTopReason.innerText = topReasonName;
-      if (kpiTopShare) kpiTopShare.innerText = `${topReasonCount}건 (${topReasonShare}% 점유)`;
 
+      // 3대 귀책처 UI 업데이트
+      const mfrPct = totalReturnAmount > 0 ? Math.round((mfrAmt / totalReturnAmount) * 100) : 0;
+      const logPct = totalReturnAmount > 0 ? Math.round((logAmt / totalReturnAmount) * 100) : 0;
+      const storePct = totalReturnAmount > 0 ? Math.round((storeAmt / totalReturnAmount) * 100) : 0;
+
+      const elMfrAmt = document.getElementById('attrMfrAmt');
+      const elMfrRatio = document.getElementById('attrMfrRatio');
+      const elLogAmt = document.getElementById('attrLogAmt');
+      const elLogRatio = document.getElementById('attrLogRatio');
+      const elStoreAmt = document.getElementById('attrStoreAmt');
+      const elStoreRatio = document.getElementById('attrStoreRatio');
+
+      if (elMfrAmt) elMfrAmt.innerText = `${mfrAmt.toLocaleString()}원`;
+      if (elMfrRatio) elMfrRatio.innerText = `${mfrPct}% (${mfrCount}건)`;
+      if (elLogAmt) elLogAmt.innerText = `${logAmt.toLocaleString()}원`;
+      if (elLogRatio) elLogRatio.innerText = `${logPct}% (${logCount}건)`;
+      if (elStoreAmt) elStoreAmt.innerText = `${storeAmt.toLocaleString()}원`;
+      if (elStoreRatio) elStoreRatio.innerText = `${storePct}% (${storeCount}건)`;
+
+      // 1. 센터별 현황 (금액 순 정렬 & SLA 포함)
       renderReportCenterTable(returns);
-      renderReportReasonBars(returns, totalReturns);
+      // 2. 반품 사유별 점유율 (금액 순 정렬)
+      renderReportReasonBars(returns, totalReturnAmount);
+      // 3. 품목별 상세 분석 (금액 순 정렬 & 중량 감량 로스 분석)
       renderReportItemStats(returns);
+      // 4. 매장별 반품 현황 (금액 순 정렬)
       renderReportTopStores(returns);
+      // 5. 불일치 코멘트 전수 추적
       renderReportDiscrepancies(returns);
+
+      // 경영진 3줄 핵심 요약 브리핑 생성
+      renderExecutiveSummary(returns, totalReturnAmount, avgLeadDays, { mfrAmt, mfrPct, logAmt, logPct, storeAmt, storePct });
 
       if (state.reportFilter.viewMode === 'GALLERY') {
         renderReportItemGallery();
       }
+    }
+
+    // 경영진 3줄 요약 브리핑 생성기
+    function renderExecutiveSummary(returns, totalAmount, avgLead, attr) {
+      const container = document.getElementById('rptExecSummaryLines');
+      const badge = document.getElementById('rptExecSummaryPeriodBadge');
+      if (!container) return;
+
+      if (!returns || returns.length === 0) {
+        container.innerHTML = '<p class="text-slate-400">해당 조회 기간의 반품 데이터가 없습니다.</p>';
+        return;
+      }
+
+      if (badge) {
+        const pMap = { TODAY: '오늘', '3DAYS': '최근 3일', WEEK: '최근 7일', MONTH: '이번 달', ALL: '전체기간' };
+        badge.innerText = `${pMap[state.reportFilter.period] || '선택기간'} 기준 자동 브리핑`;
+      }
+
+      // 1. 최대 손실 품목 및 사유 산출 (금액 기준)
+      const itemMap = {};
+      returns.forEach(r => {
+        (r.items || []).forEach(it => {
+          const name = it.itemName || it.name || '품목';
+          const amt = calcItemAmount(it, r.status);
+          if (!itemMap[name]) itemMap[name] = { name: name, amount: 0, reasonMap: {} };
+          itemMap[name].amount += amt;
+          const rL = r.reasonLabel || '기타';
+          itemMap[name].reasonMap[rL] = (itemMap[name].reasonMap[rL] || 0) + amt;
+        });
+      });
+      const topItems = Object.values(itemMap).sort((a, b) => b.amount - a.amount);
+      const top1Item = topItems[0] || { name: '-', amount: 0, reasonMap: {} };
+      const top1ItemRatio = totalAmount > 0 ? Math.round((top1Item.amount / totalAmount) * 100) : 0;
+      const top1Reasons = Object.entries(top1Item.reasonMap).sort((a, b) => b[1] - a[1]);
+      const top1ReasonName = top1Reasons[0] ? top1Reasons[0][0] : '품질이상';
+      const top1ReasonAmt = top1Reasons[0] ? top1Reasons[0][1] : 0;
+
+      // 2. 최대 반품 매장 산출 (금액 기준)
+      const storeMap = {};
+      returns.forEach(r => {
+        const s = r.storeName || '미지정';
+        if (!storeMap[s]) storeMap[s] = { name: s, amount: 0, count: 0, center: r.center };
+        storeMap[s].amount += calcReturnAmount(r);
+        storeMap[s].count++;
+      });
+      const topStores = Object.values(storeMap).sort((a, b) => b.amount - a.amount);
+      const top1Store = topStores[0] || { name: '-', amount: 0, count: 0, center: '-' };
+
+      // 3. 최다 귀책처 판정
+      let topAttrText = `[가공공장 제조하자] ${attr.mfrAmt.toLocaleString()}원(${attr.mfrPct}%)`;
+      if (attr.logAmt > attr.mfrAmt && attr.logAmt > attr.storeAmt) {
+        topAttrText = `[물류 배송사고] ${attr.logAmt.toLocaleString()}원(${attr.logPct}%)`;
+      } else if (attr.storeAmt > attr.mfrAmt && attr.storeAmt > attr.logAmt) {
+        topAttrText = `[가맹점 과실] ${attr.storeAmt.toLocaleString()}원(${attr.storePct}%)`;
+      }
+
+      container.innerHTML = `
+        <div class="flex items-start gap-2">
+          <span class="text-slate-900 font-bold shrink-0">① 품목 손실:</span>
+          <span>이번 기간 최대 반품 손실 품목은 <b>[${top1Item.name}]</b>으로 총 <b>${top1Item.amount.toLocaleString()}원</b>(전체의 ${top1ItemRatio}%)이며, 주요 손실 원인은 <b>[${top1ReasonName}]</b>(${top1ReasonAmt.toLocaleString()}원)입니다.</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="text-slate-900 font-bold shrink-0">② 귀책 분석:</span>
+          <span>손실 귀책은 <b>${topAttrText}</b> 비중이 가장 높았으며, 전체 반품금액은 <b>공장하자 ${attr.mfrPct}% · 물류배송 ${attr.logPct}% · 매장과실 ${attr.storePct}%</b>로 구성됩니다.</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="text-slate-900 font-bold shrink-0">③ 물류 & 가맹점:</span>
+          <span>5대 센터 전체 평균 회수 리드타임은 <b>${avgLead}일</b>이며, 반품 금액 1위 매장은 <b>[${top1Store.name}]</b>(총 ${top1Store.amount.toLocaleString()}원 · ${top1Store.count}건, ${top1Store.center})입니다.</span>
+        </div>
+      `;
     }
 
     function renderReportCenterTable(returns) {
@@ -1805,7 +2494,7 @@
 
       const centers = ['평택', '영천', '전주', '포천', '제주'];
       const stats = {};
-      centers.forEach(c => stats[c] = { total: 0, approved: 0, collected: 0, erp: 0, disc: 0, amount: 0 });
+      centers.forEach(c => stats[c] = { name: c, total: 0, approved: 0, collected: 0, erp: 0, disc: 0, amount: 0, leadDays: 0, leadCount: 0 });
 
       returns.forEach(r => {
         const c = (r.center || '').replace(/센터$/, '').trim();
@@ -1816,41 +2505,54 @@
           if (r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') stats[c].collected++;
           if (r.status === 'ERP_REGISTERED') stats[c].erp++;
           if (r.hasDiscrepancy) stats[c].disc++;
+
+          if (r.collectedAt && r.createdAt) {
+            const cTime = new Date(r.collectedAt).getTime();
+            const rTime = new Date(r.createdAt).getTime();
+            if (cTime >= rTime) {
+              stats[c].leadDays += (cTime - rTime) / (1000 * 60 * 60 * 24);
+              stats[c].leadCount++;
+            }
+          }
         }
       });
 
-      tbody.innerHTML = centers.map(c => {
-        const s = stats[c];
+      // 반품 금액(amount) 기준 내림차순 정렬!
+      const sortedCenters = Object.values(stats).sort((a, b) => b.amount - a.amount);
+
+      tbody.innerHTML = sortedCenters.map(s => {
         const appRate = s.total > 0 ? Math.round((s.approved / s.total) * 100) : 0;
         const colRate = s.total > 0 ? Math.round((s.collected / s.total) * 100) : 0;
         const erpRate = s.total > 0 ? Math.round((s.erp / s.total) * 100) : 0;
+        const avgLead = s.leadCount > 0 ? (s.leadDays / s.leadCount).toFixed(1) + '일' : '-';
 
         return `
           <tr class="hover:bg-slate-50/70 transition">
-            <td class="py-3 px-3 font-semibold text-slate-900">
-              <div class="flex items-center gap-2">
-                <span>${c}센터</span>
-                <button type="button" onclick="openReportPhotosModal('CENTER', '${c}')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200/80 text-slate-600 text-[10px] font-medium transition">
+            <td class="py-2 px-2.5 font-semibold text-slate-900">
+              <div class="flex items-center gap-1.5">
+                <span>${s.name}센터</span>
+                <button type="button" onclick="openReportPhotosModal('CENTER', '${s.name}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200/80 text-slate-600 text-[10px] font-medium transition">
                   사진
                 </button>
               </div>
             </td>
-            <td class="py-3 px-2.5 text-center font-bold text-slate-900">${s.total}건</td>
-            <td class="py-3 px-2.5 text-center text-slate-700 font-medium">${s.approved}건 <span class="text-[10px] text-slate-400">(${appRate}%)</span></td>
-            <td class="py-3 px-2.5 text-center text-slate-700 font-medium">${s.collected}건 <span class="text-[10px] text-slate-400">(${colRate}%)</span></td>
-            <td class="py-3 px-2.5 text-center text-slate-700 font-medium">${s.erp}건 <span class="text-[10px] text-slate-400">(${erpRate}%)</span></td>
-            <td class="py-3 px-2.5 text-center font-semibold ${s.disc > 0 ? 'text-amber-700' : 'text-slate-300'}">${s.disc}건</td>
-            <td class="py-3 px-3 text-right font-mono font-semibold text-slate-900">${s.amount.toLocaleString()}원</td>
+            <td class="py-2 px-1.5 text-center font-bold text-slate-900">${s.total}건</td>
+            <td class="py-2 px-1.5 text-center text-slate-700 font-medium">${s.approved}건 <span class="text-[10px] text-slate-400">(${appRate}%)</span></td>
+            <td class="py-2 px-1.5 text-center text-slate-700 font-medium">${s.collected}건 <span class="text-[10px] text-slate-400">(${colRate}%)</span></td>
+            <td class="py-2 px-1.5 text-center text-slate-700 font-medium">${s.erp}건 <span class="text-[10px] text-slate-400">(${erpRate}%)</span></td>
+            <td class="py-2 px-1.5 text-center font-semibold ${s.disc > 0 ? 'text-amber-700' : 'text-slate-300'}">${s.disc}건</td>
+            <td class="py-2 px-1.5 text-center font-mono text-[11px] font-semibold text-slate-700">${avgLead}</td>
+            <td class="py-2 px-2.5 text-right font-mono font-bold text-slate-900">${s.amount.toLocaleString()}원</td>
           </tr>
         `;
       }).join('');
     }
 
-    function renderReportReasonBars(returns, total) {
+    function renderReportReasonBars(returns, totalAmount) {
       const container = document.getElementById('rptReasonBarsContainer');
       if (!container) return;
 
-      if (total === 0) {
+      if (!returns || returns.length === 0) {
         container.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">해당 기간의 반품 내역이 없습니다.</div>';
         return;
       }
@@ -1858,27 +2560,33 @@
       const map = {};
       returns.forEach(r => {
         const l = r.reasonLabel || '기타';
-        map[l] = (map[l] || 0) + 1;
+        if (!map[l]) map[l] = { reason: l, count: 0, amount: 0, photos: 0 };
+        map[l].count++;
+        map[l].amount += calcReturnAmount(r);
+        map[l].photos += (r.photos || []).length;
       });
 
-      const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]);
+      // 반품 금액(amount) 기준 내림차순 정렬!
+      const sorted = Object.values(map).sort((a, b) => b.amount - a.amount);
 
-      container.innerHTML = sorted.map(([reason, count]) => {
-        const pct = Math.round((count / total) * 100);
-        const reasonPhotos = returns.filter(r => (r.reasonLabel || '기타') === reason).reduce((acc, r) => acc + (r.photos || []).length, 0);
-        const safeReason = reason.replace(/'/g, "\\'");
+      container.innerHTML = sorted.map(item => {
+        const pct = totalAmount > 0 ? Math.round((item.amount / totalAmount) * 100) : 0;
+        const safeReason = item.reason.replace(/'/g, "\'");
         return `
-          <div class="space-y-1.5 py-1">
+          <div class="space-y-1 py-1">
             <div class="flex items-center justify-between text-xs">
-              <div class="flex items-center gap-2 truncate">
-                <span class="text-slate-800 font-semibold truncate">${reason}</span>
-                ${reasonPhotos > 0 ? `
-                  <button type="button" onclick="openReportPhotosModal('REASON', '${safeReason}')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-medium transition shrink-0">
-                    사진 ${reasonPhotos}
+              <div class="flex items-center gap-1.5 truncate">
+                <span class="text-slate-800 font-semibold truncate">${item.reason}</span>
+                ${item.photos > 0 ? `
+                  <button type="button" onclick="openReportPhotosModal('REASON', '${safeReason}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-medium transition shrink-0">
+                    사진 ${item.photos}
                   </button>
                 ` : ''}
               </div>
-              <span class="text-slate-900 font-semibold shrink-0">${count}건 <span class="text-slate-400 font-normal text-[11px]">(${pct}%)</span></span>
+              <div class="text-right shrink-0">
+                <span class="font-mono font-bold text-slate-900">${item.amount.toLocaleString()}원</span>
+                <span class="text-slate-400 font-normal text-[11px] ml-1">(${item.count}건 · ${pct}%)</span>
+              </div>
             </div>
             <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
               <div class="h-full bg-slate-900 rounded-full transition-all" style="width: ${pct}%"></div>
@@ -1889,6 +2597,8 @@
     }
 
     let expandedReportItemKey = null;
+    let expandedReportStoreName = null;
+    function toggleReportStoreDetail(sName) { expandedReportStoreName = (expandedReportStoreName === sName) ? null : sName; renderReportTopStores(); }
     let expandedReportItemReasonFilter = 'ALL';
 
     function toggleReportItemDetail(itemKey, reasonFilterOpt) {
@@ -1943,11 +2653,13 @@
           }
 
           if (!itemMap.has(itemKey)) {
+            const isWeight = name.includes('(R)') || name.includes('(r)') || unit.toLowerCase() === 'kg';
             itemMap.set(itemKey, {
               itemKey: itemKey,
               code: code,
               name: name,
               unit: unit,
+              isWeightItem: isWeight,
               totalCount: 0,
               totalReqQty: 0,
               totalColQty: 0,
@@ -2007,218 +2719,204 @@
         });
       });
 
+      // 반품 금액(totalAmount) 기준 내림차순 정렬!
       const sortedItems = Array.from(itemMap.values()).sort((a, b) => {
-        if (b.totalCount !== a.totalCount) return b.totalCount - a.totalCount;
-        return b.totalAmount - a.totalAmount;
+        if (b.totalAmount !== a.totalAmount) return b.totalAmount - a.totalAmount;
+        return b.totalCount - a.totalCount;
       });
 
       if (badge) badge.innerText = sortedItems.length + '개 품목';
 
       if (sortedItems.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" class="py-12 text-center text-xs text-slate-400">조회 조건에 해당하는 품목별 반품 내역이 없습니다.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="py-12 text-center text-xs text-slate-400">조회 조건에 해당하는 품목 반품 내역이 없습니다.</td></tr>';
         return;
       }
 
       tbody.innerHTML = sortedItems.map((item, idx) => {
         const isExpanded = expandedReportItemKey === item.itemKey;
-        const safeItemKey = item.itemKey.replace(/'/g, "\\'");
+        const safeItemKey = item.itemKey.replace(/'/g, "\'");
         const rankBadge = idx < 3 ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500';
         const codeTag = (item.code && item.code !== 'MANUAL' && item.code !== '수기')
-          ? `<span class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 font-mono text-[10px] font-semibold">${item.code}</span>`
-          : `<span class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-400 text-[10px] font-medium">수기</span>`;
+          ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-mono text-[10px] font-semibold">${item.code}</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-400 text-[10px] font-medium">수기</span>`;
 
-        const sortedReasons = Array.from(item.reasonsMap.values()).sort((a, b) => b.count - a.count);
+        // 돈육(R) 중량 감량 로스 분석
+        let weightLossHtml = '';
+        if (item.isWeightItem) {
+          const lossKg = Math.round((item.totalReqQty - item.totalColQty) * 100) / 100;
+          if (lossKg > 0) {
+            const lossPct = item.totalReqQty > 0 ? ((lossKg / item.totalReqQty) * 100).toFixed(1) : 0;
+            const avgUnitPrice = item.totalColQty > 0 ? Math.round(item.totalAmount / item.totalColQty) : 0;
+            const lossAmt = Math.round(lossKg * avgUnitPrice);
+            weightLossHtml = `<div class="mt-0.5"><span class="inline-flex items-center gap-1 text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200/60 font-medium" title="신청 대비 실회수 감량">감량 -${lossKg}kg (${lossPct}%) · 로스 ${lossAmt.toLocaleString()}원</span></div>`;
+          }
+        }
+
+        // 품목 내 사유 버튼들도 반품 금액(amount) 기준 정렬!
+        const sortedReasons = Array.from(item.reasonsMap.values()).sort((a, b) => {
+          if (b.amount !== a.amount) return b.amount - a.amount;
+          return b.count - a.count;
+        });
 
         const reasonBadgesHtml = sortedReasons.map(rs => {
-          const safeReason = rs.reasonLabel.replace(/'/g, "\\'");
+          const safeReason = rs.reasonLabel.replace(/'/g, "\'");
           const isSelectedReason = isExpanded && expandedReportItemReasonFilter === rs.reasonLabel;
           const badgeStyle = isSelectedReason
             ? 'bg-slate-900 text-white border-slate-900'
             : 'bg-slate-100/90 hover:bg-slate-200/80 text-slate-700 border-slate-200/60';
-          return `<button type="button" onclick="event.stopPropagation(); toggleReportItemDetail('${safeItemKey}', '${safeReason}')" class="px-2.5 py-0.5 rounded-full border text-[11px] font-medium transition inline-flex items-center gap-1 ${badgeStyle}">
+          return `<button type="button" onclick="event.stopPropagation(); toggleReportItemDetail('${safeItemKey}', '${safeReason}')" class="px-2 py-0.5 rounded-full border text-[11px] font-medium transition inline-flex items-center gap-1 ${badgeStyle}">
             <span>${rs.reasonLabel}</span>
-            <span class="font-bold">${rs.count}</span>
+            <span class="font-bold">${rs.amount.toLocaleString()}원</span>
           </button>`;
         }).join(' ');
 
         const mainRowHtml = `
           <tr onclick="toggleReportItemDetail('${safeItemKey}')" class="cursor-pointer transition ${isExpanded ? 'bg-slate-50/90' : 'hover:bg-slate-50/60'}">
-            <td class="py-3.5 px-3 text-center">
+            <td class="py-2 px-2 text-center">
               <span class="w-5 h-5 inline-flex items-center justify-center rounded-full text-[10px] font-bold ${rankBadge}">${idx + 1}</span>
             </td>
-            <td class="py-3.5 px-3.5">
-              <div class="flex items-center gap-2">
+            <td class="py-2 px-2.5">
+              <div class="flex items-center gap-1.5">
                 ${codeTag}
-                <span class="font-semibold text-slate-900 text-xs sm:text-[13px]">${item.name}</span>
+                <span class="font-semibold text-slate-900 text-xs">${item.name}</span>
               </div>
+              ${weightLossHtml}
             </td>
-            <td class="py-3.5 px-2.5 text-center font-bold text-slate-900">${item.totalCount}건</td>
-            <td class="py-3.5 px-2.5 text-right font-mono font-medium text-slate-700">${item.totalReqQty.toLocaleString()}<span class="text-[10px] text-slate-400 ml-0.5">${item.unit}</span></td>
-            <td class="py-3.5 px-2.5 text-right font-mono font-semibold text-slate-900">${item.totalColQty.toLocaleString()}<span class="text-[10px] text-slate-400 ml-0.5">${item.unit}</span></td>
-            <td class="py-3.5 px-3 text-right font-mono font-semibold text-slate-900 whitespace-nowrap">${item.totalAmount.toLocaleString()}원</td>
-            <td class="py-3.5 px-3.5">
-              <div class="flex flex-wrap items-center gap-1.5">
-                ${reasonBadgesHtml}
-              </div>
+            <td class="py-2 px-1.5 text-center font-bold text-slate-900">${item.totalCount}건</td>
+            <td class="py-2 px-2 text-right font-mono text-slate-600">${item.totalReqQty.toLocaleString()} <span class="text-[10px] text-slate-400">${item.unit}</span></td>
+            <td class="py-2 px-2 text-right font-mono font-semibold text-slate-900">${item.totalColQty.toLocaleString()} <span class="text-[10px] text-slate-400">${item.unit}</span></td>
+            <td class="py-2 px-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">${item.totalAmount.toLocaleString()}원</td>
+            <td class="py-2 px-2.5">
+              <div class="flex flex-wrap gap-1">${reasonBadgesHtml}</div>
             </td>
-            <td class="py-3.5 px-2.5 text-center" onclick="event.stopPropagation()">
+            <td class="py-2 px-1.5 text-center" onclick="event.stopPropagation()">
               ${item.totalPhotos > 0 ? `
-                <button type="button" onclick="openReportPhotosModal('ITEM', '${safeItemKey}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-semibold text-[11px] transition inline-flex items-center gap-1">
-                  <span>사진 ${item.totalPhotos}</span>
+                <button type="button" onclick="openReportPhotosModal('ITEM', '${safeItemKey}')" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-medium transition whitespace-nowrap">
+                  사진 ${item.totalPhotos}
                 </button>
               ` : `<span class="text-slate-300 text-[11px]">-</span>`}
             </td>
-            <td class="py-3.5 px-3 text-center">
-              <span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${isExpanded ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+            <td class="py-2 px-2 text-center whitespace-nowrap">
+              <button type="button" class="px-2 py-0.5 rounded text-[11px] font-medium ${isExpanded ? 'bg-slate-900 text-white' : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'}">
                 ${isExpanded ? '접기' : '상세'}
-              </span>
+              </button>
             </td>
           </tr>
         `;
 
         if (!isExpanded) return mainRowHtml;
 
-        const activeReason = expandedReportItemReasonFilter || 'ALL';
-        const filteredEntries = activeReason === 'ALL'
+        const reasonFilter = expandedReportItemReasonFilter;
+        const visibleEntries = (reasonFilter === 'ALL')
           ? item.entries
-          : item.entries.filter(e => e.reasonLabel === activeReason);
+          : (item.reasonsMap.get(reasonFilter) ? item.reasonsMap.get(reasonFilter).entries : item.entries);
 
         const reasonCardsHtml = sortedReasons.map(rs => {
-          const safeReason = rs.reasonLabel.replace(/'/g, "\\'");
-          const pct = item.totalCount > 0 ? Math.round((rs.count / item.totalCount) * 100) : 0;
-          const isCardActive = activeReason === rs.reasonLabel;
+          const isSelected = (reasonFilter === rs.reasonLabel);
+          const safeR = rs.reasonLabel.replace(/'/g, "\'");
+          const share = item.totalAmount > 0 ? Math.round((rs.amount / item.totalAmount) * 100) : 0;
           return `
-            <div onclick="selectReportItemReason('${safeItemKey}', '${safeReason}')" class="p-4 rounded-2xl border cursor-pointer transition flex flex-col justify-between gap-2.5 ${
-              isCardActive ? 'bg-white border-slate-900 ring-1 ring-slate-900 shadow-xs' : 'bg-white hover:border-slate-300 border-slate-200/80'
-            }">
-              <div class="space-y-2">
-                <div class="flex items-center justify-between gap-1">
-                  <span class="font-bold text-slate-900 text-xs truncate">${rs.reasonLabel}</span>
-                  <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-[10px] shrink-0">${rs.count}건 (${pct}%)</span>
-                </div>
-                <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                  <div class="h-full bg-slate-900 rounded-full" style="width: ${pct}%"></div>
-                </div>
-                <div class="text-[11px] text-slate-500 font-medium pt-0.5 flex items-center justify-between">
-                  <span>신청 <strong class="text-slate-800">${rs.reqQty.toLocaleString()}${item.unit}</strong> · 회수 <strong class="text-slate-900">${rs.colQty.toLocaleString()}${item.unit}</strong></span>
-                  <strong class="text-slate-900 font-mono">${rs.amount.toLocaleString()}원</strong>
-                </div>
+            <div onclick="event.stopPropagation(); selectReportItemReason('${safeItemKey}', '${safeR}')" class="p-3 rounded-xl border cursor-pointer transition ${isSelected ? 'bg-white border-slate-900 shadow-sm ring-1 ring-slate-900' : 'bg-white border-slate-200 hover:border-slate-300'}">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-900">${rs.reasonLabel}</span>
+                <span class="text-[11px] font-bold text-slate-900">${rs.amount.toLocaleString()}원 <span class="font-normal text-slate-400">(${share}%)</span></span>
               </div>
-              <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-1" onclick="event.stopPropagation()">
-                <button type="button" onclick="selectReportItemReason('${safeItemKey}', '${safeReason}')" class="text-[11px] font-semibold ${isCardActive ? 'text-slate-900 underline' : 'text-slate-400 hover:text-slate-700'}">
-                  ${isCardActive ? '선택됨' : '내역 필터'}
-                </button>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-1.5 mb-2">
+                <div class="h-full bg-slate-900 rounded-full" style="width: ${share}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+                <span>신청 ${rs.reqQty}${item.unit} · 회수 ${rs.colQty}${item.unit}</span>
                 ${rs.photoCount > 0 ? `
-                  <button type="button" onclick="openReportPhotosModal('ITEM_REASON', '${safeItemKey}', '${safeReason}')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[10px] transition">
+                  <button type="button" onclick="event.stopPropagation(); openReportPhotosModal('ITEM_REASON', '${safeItemKey}__${safeR}')" class="px-1.5 py-0.5 rounded bg-slate-900 text-white font-semibold text-[10px]">
                     사진 ${rs.photoCount}장
                   </button>
-                ` : `<span class="text-[10px] text-slate-300">사진 없음</span>`}
+                ` : `<span class="text-slate-300">사진없음</span>`}
               </div>
             </div>
           `;
         }).join('');
 
-        const detailRowsHtml = filteredEntries.map(entry => {
-          const safeStore = (entry.storeName || '').replace(/'/g, "\\'");
-          const safeItemLabel = (`${item.name}(${entry.reqQty}${entry.unit})`).replace(/'/g, "\\'");
-          const safeReason = (entry.reasonLabel || '').replace(/'/g, "\\'");
-          const safeDate = (entry.createdAt || '').slice(0, 16);
-          const safeMemo = (entry.requesterMemo || entry.collectionComment || '').replace(/'/g, "\\'");
-          const centerShort = String(entry.center || '').replace(/센터$/, '') + '센터';
+        const entryRowsHtml = visibleEntries.map(e => {
+          const pCnt = (e.photos && e.photos.length) || 0;
+          const photoThumb = pCnt > 0
+            ? `<div class="flex items-center gap-1">
+                <img src="${e.photos[0]}" onclick="event.stopPropagation(); openPhotoLightbox('${e.photos[0]}')" class="w-7 h-7 rounded object-cover border border-slate-200 cursor-zoom-in hover:scale-105 transition" />
+                <span class="text-[10px] text-slate-400 font-medium">${pCnt}장</span>
+              </div>`
+            : `<span class="text-slate-300 text-xs">-</span>`;
 
-          const thumbsHtml = (entry.photos || []).map(pUrl => `
-            <div onclick="openReportLightbox('${pUrl}', '${safeStore}', '${safeItemLabel}', '${safeReason}', '${safeDate}', '${safeMemo}')" class="w-9 h-9 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 cursor-pointer hover:opacity-85 transition shrink-0" title="클릭 시 사진 크게 보기">
-              <img src="${pUrl}" loading="lazy" class="w-full h-full object-cover" />
-            </div>
-          `).join('');
+          const memoText = [e.requesterMemo, e.collectionComment].filter(Boolean).join(' / ') || '-';
 
           return `
-            <tr class="hover:bg-slate-50/60 bg-white">
-              <td class="py-2.5 px-3">
-                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium text-[11px]">${entry.reasonLabel}</span>
+            <tr class="hover:bg-slate-50/80 transition text-xs">
+              <td class="py-2 px-2 text-slate-500 font-medium whitespace-nowrap">${e.reasonLabel}</td>
+              <td class="py-2 px-2 text-slate-400 font-mono whitespace-nowrap text-[11px]">${formatDateStr(e.createdAt).slice(0, 10)}</td>
+              <td class="py-2 px-2.5 font-semibold text-slate-900 whitespace-nowrap">
+                <span class="text-[10px] text-slate-400 font-normal mr-1">${e.center}</span>${e.storeName}
               </td>
-              <td class="py-2.5 px-3 text-slate-500 font-mono text-[11px] whitespace-nowrap">${(entry.createdAt || '').slice(0, 10)}</td>
-              <td class="py-2.5 px-3 font-semibold text-slate-900">
-                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-medium mr-1.5">${centerShort}</span>${entry.storeName}
+              <td class="py-2 px-2 text-right font-mono whitespace-nowrap">
+                <span class="text-slate-400 text-[10px]">신청 ${e.reqQty} /</span>
+                <span class="font-bold text-slate-900">회수 ${e.colQty}${e.unit}</span>
+                <div class="text-[10px] font-semibold text-slate-700">${e.amount.toLocaleString()}원</div>
               </td>
-              <td class="py-2.5 px-3 text-right font-mono font-medium text-slate-700">
-                신청 ${entry.reqQty}${entry.unit} / <span class="text-slate-900 font-semibold">회수 ${entry.colQty}${entry.unit}</span>
-                <span class="block text-[10px] text-slate-400 font-mono">${entry.amount.toLocaleString()}원</span>
-              </td>
-              <td class="py-2.5 px-3 text-center">${getStatusBadgeHtml(entry.status, entry.hasDiscrepancy)}</td>
-              <td class="py-2.5 px-3 text-slate-500 text-[11px] max-w-[220px] truncate" title="${(entry.requesterMemo || entry.collectionComment || '').replace(/"/g, '&quot;')}">
-                ${entry.collectionComment ? `<span class="text-slate-700 font-medium">[회수] ${entry.collectionComment}</span>` : (entry.requesterMemo || '-')}
-              </td>
-              <td class="py-2.5 px-3">
-                ${entry.photos && entry.photos.length > 0 ? `
-                  <div class="flex items-center gap-1.5">
-                    <div class="flex items-center gap-1">${thumbsHtml}</div>
-                    <button type="button" onclick="openReportPhotosModal('RETURN', '${entry.returnId}')" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-[10px] shrink-0">
-                      ${entry.photos.length}장
-                    </button>
-                  </div>
-                ` : `<span class="text-slate-300 text-[11px]">-</span>`}
-              </td>
-              <td class="py-2.5 px-3 text-center">
-                <button type="button" onclick="openActionModal('${entry.returnId}')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-medium text-[11px] border border-slate-200">
-                  전표보기
-                </button>
+              <td class="py-2 px-2 text-center">${getStatusBadgeHtml(e.status, e.hasDiscrepancy)}</td>
+              <td class="py-2 px-2 text-slate-600 max-w-[200px] truncate text-[11px]" title="${memoText}">${memoText}</td>
+              <td class="py-2 px-2 text-center" onclick="event.stopPropagation()">${photoThumb}</td>
+              <td class="py-2 px-2 text-center" onclick="event.stopPropagation()">
+                <button type="button" onclick="openActionModal('${e.returnId}')" class="px-2 py-0.5 rounded bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[10.5px] font-medium transition">전표보기</button>
               </td>
             </tr>
           `;
         }).join('');
 
-        const detailRowHtml = `
-          <tr class="bg-slate-50/70 border-b border-slate-200">
-            <td colspan="9" class="p-5 sm:p-6 space-y-5">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-semibold">${item.name}</span>
-                  <span class="text-xs font-medium text-slate-500">불량사유별 세부 집계 · 총 ${item.totalCount}건 · 신청 ${item.totalReqQty.toLocaleString()}${item.unit} · 회수 ${item.totalColQty.toLocaleString()}${item.unit} · <strong class="text-slate-900">${item.totalAmount.toLocaleString()}원</strong></span>
+        const detailExpandedCardHtml = `
+          <tr class="bg-slate-50/70 border-b border-slate-200/90">
+            <td colspan="9" class="p-4 sm:p-5 space-y-3.5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white p-3 rounded-xl border border-slate-200/80">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-xs font-bold">${item.name}</span>
+                  <span class="text-xs text-slate-600">
+                    불량사유별 세부 집계 · 총 <b>${item.totalCount}건</b> · 신청 ${item.totalReqQty}${item.unit} · 회수 ${item.totalColQty}${item.unit} · <b class="text-slate-900">${item.totalAmount.toLocaleString()}원</b>
+                  </span>
                 </div>
                 <div class="flex items-center gap-2">
-                  ${activeReason !== 'ALL' ? `
-                    <button type="button" onclick="selectReportItemReason('${safeItemKey}', 'ALL')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold">
-                      전체 사유 보기 (${item.totalCount}건)
-                    </button>
-                  ` : ''}
                   ${item.totalPhotos > 0 ? `
-                    <button type="button" onclick="openReportPhotosModal('ITEM', '${safeItemKey}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                    <button type="button" onclick="openReportPhotosModal('ITEM', '${safeItemKey}')" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition">
                       품목 전체 사진 (${item.totalPhotos}장)
                     </button>
                   ` : ''}
-                  <button type="button" onclick="toggleReportItemDetail('${safeItemKey}')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium">
-                    닫기
-                  </button>
+                  <button type="button" onclick="toggleReportItemDetail('${safeItemKey}')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium">닫기</button>
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <!-- 불량사유별 카드 그리드 -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 ${reasonCardsHtml}
               </div>
 
-              <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-                <div class="px-4 py-3 bg-slate-50/80 border-b border-slate-200/70 text-slate-800 text-xs font-semibold flex items-center justify-between">
-                  <span>[${item.name}] ${activeReason === 'ALL' ? '전체 사유' : activeReason} 상세 반품 내역 (${filteredEntries.length}건)</span>
-                  <span class="text-[11px] text-slate-400 font-normal">썸네일 클릭 시 원본 확대</span>
+              <!-- 해당 품목 세부 전표 테이블 -->
+              <div class="surface-card rounded-xl border border-slate-200/80 overflow-hidden bg-white">
+                <div class="px-3.5 py-2 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+                  <span class="text-xs font-bold text-slate-800">
+                    [${item.name}] ${reasonFilter === 'ALL' ? '전체 사유' : `[${reasonFilter}]`} 상세 반품 내역 (${visibleEntries.length}건)
+                  </span>
+                  <span class="text-[11px] text-slate-400">썸네일 클릭 시 원본 확대</span>
                 </div>
-                <div class="overflow-x-auto max-h-96">
-                  <table class="w-full text-left border-collapse text-xs">
-                    <thead class="bg-white text-slate-400 font-semibold border-b border-slate-100 sticky top-0 text-[11px]">
+                <div class="overflow-x-auto max-h-80">
+                  <table class="w-full text-left border-collapse">
+                    <thead class="sticky top-0 bg-slate-50/90 text-slate-400 text-[10px] font-semibold border-b border-slate-100">
                       <tr>
-                        <th class="py-2.5 px-3">반품사유</th>
-                        <th class="py-2.5 px-3">접수일자</th>
-                        <th class="py-2.5 px-3">센터 · 가맹점명</th>
-                        <th class="py-2.5 px-3 text-right">수량 / 반품금액</th>
-                        <th class="py-2.5 px-3 text-center">상태</th>
-                        <th class="py-2.5 px-3">메모 · 코멘트</th>
-                        <th class="py-2.5 px-3">증빙사진</th>
-                        <th class="py-2.5 px-3 text-center">전표</th>
+                        <th class="py-2 px-2">반품사유</th>
+                        <th class="py-2 px-2">접수일자</th>
+                        <th class="py-2 px-2.5">센터 · 가맹점명</th>
+                        <th class="py-2 px-2 text-right">수량 / 반품금액</th>
+                        <th class="py-2 px-2 text-center">상태</th>
+                        <th class="py-2 px-2">메모 · 코멘트</th>
+                        <th class="py-2 px-2 text-center">증빙사진</th>
+                        <th class="py-2 px-2 text-center">전표</th>
                       </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
-                      ${detailRowsHtml}
-                    </tbody>
+                    <tbody class="divide-y divide-slate-100">${entryRowsHtml}</tbody>
                   </table>
                 </div>
               </div>
@@ -2226,19 +2924,8 @@
           </tr>
         `;
 
-        return mainRowHtml + detailRowHtml;
+        return mainRowHtml + detailExpandedCardHtml;
       }).join('');
-    }
-
-    let expandedReportStoreName = null;
-
-    function toggleReportStoreDetail(storeName) {
-      if (expandedReportStoreName === storeName) {
-        expandedReportStoreName = null;
-      } else {
-        expandedReportStoreName = storeName;
-      }
-      renderReportTopStores(getFilteredReportReturns());
     }
 
     function renderReportTopStores(returns) {
@@ -2259,9 +2946,10 @@
         }
       });
 
+      // 반품 금액(amount) 기준 내림차순 정렬!
       const sortedStores = Object.values(storeMap).sort((a, b) => {
-        if (b.count !== a.count) return b.count - a.count;
-        return b.amount - a.amount;
+        if (b.amount !== a.amount) return b.amount - a.amount;
+        return b.count - a.count;
       });
 
       if (sortedStores.length === 0) {
@@ -2272,24 +2960,24 @@
       tbody.innerHTML = sortedStores.map((s, idx) => {
         const rankBadge = idx < 3 ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500';
         const storePhotos = s.entries.reduce((acc, r) => acc + (r.photos || []).length, 0);
-        const safeStore = s.storeName.replace(/'/g, "\\'");
+        const safeStore = s.storeName.replace(/'/g, "\'");
         const isExpanded = expandedReportStoreName === s.storeName;
 
         const mainRow = `
           <tr onclick="toggleReportStoreDetail('${safeStore}')" class="cursor-pointer transition ${isExpanded ? 'bg-slate-50/90' : 'hover:bg-slate-50/60'}">
-            <td class="py-3 px-2 text-center"><span class="w-5 h-5 inline-flex items-center justify-center rounded-full text-[10px] font-bold ${rankBadge}">${idx + 1}</span></td>
-            <td class="py-3 px-3 font-semibold text-slate-900">
+            <td class="py-2 px-2 text-center"><span class="w-5 h-5 inline-flex items-center justify-center rounded-full text-[10px] font-bold ${rankBadge}">${idx + 1}</span></td>
+            <td class="py-2 px-2.5 font-semibold text-slate-900">
               <div class="flex items-center justify-between gap-1.5">
                 <span>${s.storeName}</span>
                 <span class="text-[10px] text-slate-400 font-medium">${isExpanded ? '접기' : '내역'}</span>
               </div>
             </td>
-            <td class="py-3 px-2 text-center text-slate-500">${s.center}</td>
-            <td class="py-3 px-2 text-center font-bold text-slate-900">${s.count}건</td>
-            <td class="py-3 px-2.5 text-right font-mono font-semibold text-slate-800 whitespace-nowrap">${s.amount.toLocaleString()}원</td>
-            <td class="py-3 px-2 text-center" onclick="event.stopPropagation()">
+            <td class="py-2 px-1.5 text-center text-slate-500 text-xs">${s.center}</td>
+            <td class="py-2 px-1.5 text-center font-bold text-slate-900 text-xs">${s.count}건</td>
+            <td class="py-2 px-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap text-xs">${s.amount.toLocaleString()}원</td>
+            <td class="py-2 px-1.5 text-center" onclick="event.stopPropagation()">
               ${storePhotos > 0 ? `
-                <button type="button" onclick="openReportPhotosModal('STORE', '${safeStore}')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-medium transition shrink-0">
+                <button type="button" onclick="openReportPhotosModal('STORE', '${safeStore}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-medium transition shrink-0">
                   사진 ${storePhotos}
                 </button>
               ` : `<span class="text-slate-300 text-[11px]">-</span>`}
@@ -2304,20 +2992,20 @@
           const rAmt = calcReturnAmount(r);
           const pCount = (r.photos || []).length;
           return `
-            <tr class="bg-white hover:bg-slate-50/60 text-[11px]">
-              <td class="py-2 px-2.5 text-slate-500 font-mono whitespace-nowrap">${(r.createdAt || '').slice(0, 10)}</td>
-              <td class="py-2 px-2.5 font-medium text-slate-800">${itemText}</td>
-              <td class="py-2 px-2.5 text-right font-mono font-semibold text-slate-800 whitespace-nowrap">${rAmt.toLocaleString()}원</td>
-              <td class="py-2 px-2.5 text-center">${getStatusBadgeHtml(r.status, r.hasDiscrepancy)}</td>
-              <td class="py-2 px-2.5 text-center">
+            <tr class="bg-white hover:bg-slate-50/60 text-xs">
+              <td class="py-1.5 px-2 text-slate-500 font-mono whitespace-nowrap text-[11px]">${(r.createdAt || '').slice(0, 10)}</td>
+              <td class="py-1.5 px-2 font-medium text-slate-800">${itemText}</td>
+              <td class="py-1.5 px-2 text-right font-mono font-semibold text-slate-800 whitespace-nowrap">${rAmt.toLocaleString()}원</td>
+              <td class="py-1.5 px-2 text-center">${getStatusBadgeHtml(r.status, r.hasDiscrepancy)}</td>
+              <td class="py-1.5 px-1.5 text-center">
                 ${pCount > 0 ? `
-                  <button type="button" onclick="openReportPhotosModal('RETURN', '${r.id}')" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-[10px]">
+                  <button type="button" onclick="openReportPhotosModal('RETURN', '${r.id}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-[10px]">
                     ${pCount}장
                   </button>
                 ` : `<span class="text-slate-300">-</span>`}
               </td>
-              <td class="py-2 px-2.5 text-center">
-                <button type="button" onclick="openActionModal('${r.id}')" class="px-2 py-0.5 rounded bg-white hover:bg-slate-50 text-slate-700 font-medium text-[10px] border border-slate-200">상세</button>
+              <td class="py-1.5 px-1.5 text-center">
+                <button type="button" onclick="openActionModal('${r.id}')" class="px-2 py-0.5 rounded bg-white hover:bg-slate-50 text-slate-700 font-medium text-[10.5px] border border-slate-200">상세</button>
               </td>
             </tr>
           `;
@@ -2325,7 +3013,7 @@
 
         const detailRow = `
           <tr class="bg-slate-50/80 border-b border-slate-200">
-            <td colspan="6" class="p-4 space-y-2.5">
+            <td colspan="6" class="p-3.5 space-y-2.5">
               <div class="flex items-center justify-between text-xs font-semibold text-slate-800">
                 <span>${s.storeName} 반품 내역 (${s.count}건 · 총 ${s.amount.toLocaleString()}원)</span>
                 ${storePhotos > 0 ? `
@@ -2338,12 +3026,12 @@
                 <table class="w-full text-left border-collapse">
                   <thead class="bg-slate-50/70 text-slate-400 text-[10px] font-semibold border-b border-slate-100">
                     <tr>
-                      <th class="py-2 px-2.5">접수일자</th>
-                      <th class="py-2 px-2.5">품목 · 수량</th>
-                      <th class="py-2 px-2.5 text-right">반품금액</th>
-                      <th class="py-2 px-2.5 text-center">상태</th>
-                      <th class="py-2 px-2.5 text-center">사진</th>
-                      <th class="py-2 px-2.5 text-center">전표</th>
+                      <th class="py-1.5 px-2">접수일자</th>
+                      <th class="py-1.5 px-2">품목 · 수량</th>
+                      <th class="py-1.5 px-2 text-right">반품금액</th>
+                      <th class="py-1.5 px-2 text-center">상태</th>
+                      <th class="py-1.5 px-1.5 text-center">사진</th>
+                      <th class="py-1.5 px-1.5 text-center">전표</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100">${slipRows}</tbody>
