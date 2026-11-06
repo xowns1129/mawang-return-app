@@ -808,23 +808,23 @@
             </div>
           </div>
 
-          <!-- 하단 2단: 반품 다발 가맹점 TOP 10 & 수량 차이 코멘트 내역 -->
+          <!-- 하단 2단: 매장별 반품 현황 & 수량 차이 코멘트 내역 -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <!-- 반품 다발 매장 TOP 10 -->
+            <!-- 매장별 반품 현황 -->
             <div class="lg:col-span-6 bg-white rounded-2xl p-5 md:p-6 border border-slate-200 shadow-xs space-y-4">
               <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="font-bold text-slate-900 text-sm md:text-base">🚨 반품 다발 가맹점 TOP 10</h3>
-                <span class="text-[11px] text-red-600 font-bold">품질·위생 집중관리</span>
+                <h3 class="font-bold text-slate-900 text-sm md:text-base">🏪 매장별 반품 현황</h3>
+                <span class="text-[11px] text-slate-400 font-bold">매장 클릭 시 내역·사진 보기</span>
               </div>
-              <div class="overflow-x-auto">
+              <div class="overflow-x-auto max-h-96">
                 <table class="w-full text-left border-collapse text-xs">
-                  <thead>
+                  <thead class="sticky top-0 bg-slate-50">
                     <tr class="bg-slate-50 text-slate-600 font-extrabold border-b border-slate-200">
-                      <th class="py-2.5 px-2 text-center">순위</th>
+                      <th class="py-2.5 px-2 text-center w-12">순위</th>
                       <th class="py-2.5 px-3">가맹점명</th>
                       <th class="py-2.5 px-2 text-center">센터</th>
                       <th class="py-2.5 px-2 text-center">반품건수</th>
-                      <th class="py-2.5 px-3">주요 사유</th>
+                      <th class="py-2.5 px-2 text-center">증빙사진</th>
                     </tr>
                   </thead>
                   <tbody id="rptTopStoresBody" class="divide-y divide-slate-100"></tbody>
@@ -846,21 +846,18 @@
           </div>
         </div>
 
-        <!-- [VIEW 2] 🖼️ 반품 사진 갤러리 (매장별 / 품목별 / 불량사유별 3단 분류) -->
+        <!-- [VIEW 2] 🖼️ 반품 사진 갤러리 (매장별 / 품목별(불량사유별) 2단 분류) -->
         <div id="reportSubPanel-GALLERY" class="space-y-5 hidden">
           <!-- 사진 갤러리 상단 검색 및 분류 기준 바 -->
           <div class="bg-white rounded-2xl p-4 md:p-5 border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-bold text-slate-500 shrink-0">분류:</span>
               <div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-bold border border-slate-200">
-                <button type="button" onclick="setGalleryGroupBy('STORE')" id="galGroupBtn-STORE" class="px-3 py-1.5 rounded-lg bg-red-600 text-white transition font-bold shadow-xs">
+                <button type="button" onclick="setGalleryGroupBy('STORE')" id="galGroupBtn-STORE" class="px-3.5 py-1.5 rounded-lg bg-red-600 text-white transition font-bold shadow-xs">
                   🏪 매장별
                 </button>
-                <button type="button" onclick="setGalleryGroupBy('ITEM')" id="galGroupBtn-ITEM" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition font-bold">
-                  🥩 품목별
-                </button>
-                <button type="button" onclick="setGalleryGroupBy('REASON')" id="galGroupBtn-REASON" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition font-bold">
-                  ⚠️ 불량사유별
+                <button type="button" onclick="setGalleryGroupBy('ITEM')" id="galGroupBtn-ITEM" class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition font-bold">
+                  🥩 품목별 (불량사유별)
                 </button>
               </div>
             </div>
@@ -2138,6 +2135,17 @@
       }).join('');
     }
 
+    let expandedReportStoreName = null;
+
+    function toggleReportStoreDetail(storeName) {
+      if (expandedReportStoreName === storeName) {
+        expandedReportStoreName = null;
+      } else {
+        expandedReportStoreName = storeName;
+      }
+      renderReportTopStores(getFilteredReportReturns());
+    }
+
     function renderReportTopStores(returns) {
       const tbody = document.getElementById('rptTopStoresBody');
       if (!tbody) return;
@@ -2146,17 +2154,16 @@
       returns.forEach(r => {
         const sName = r.storeName || '미지정매장';
         if (!storeMap[sName]) {
-          storeMap[sName] = { storeName: sName, center: r.center, count: 0, reasons: {}, lastDate: r.createdAt };
+          storeMap[sName] = { storeName: sName, center: r.center, count: 0, entries: [], lastDate: r.createdAt };
         }
         storeMap[sName].count++;
-        const rLabel = r.reasonLabel || '기타';
-        storeMap[sName].reasons[rLabel] = (storeMap[sName].reasons[rLabel] || 0) + 1;
+        storeMap[sName].entries.push(r);
         if (new Date(r.createdAt) > new Date(storeMap[sName].lastDate)) {
           storeMap[sName].lastDate = r.createdAt;
         }
       });
 
-      const sortedStores = Object.values(storeMap).sort((a, b) => b.count - a.count).slice(0, 10);
+      const sortedStores = Object.values(storeMap).sort((a, b) => b.count - a.count);
 
       if (sortedStores.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">데이터가 없습니다.</td></tr>';
@@ -2164,36 +2171,86 @@
       }
 
       tbody.innerHTML = sortedStores.map((s, idx) => {
-        let topReason = '-';
-        let maxR = 0;
-        for (const [rN, rC] of Object.entries(s.reasons)) {
-          if (rC > maxR) { maxR = rC; topReason = rN; }
-        }
-
         const rankBadge = idx === 0 ? 'bg-red-600 text-white' : idx === 1 ? 'bg-amber-500 text-white' : idx === 2 ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-600';
-
-        const storeReturns = returns.filter(r => (r.storeName || '') === s.storeName);
-        const storePhotos = storeReturns.reduce((acc, r) => acc + (r.photos || []).length, 0);
+        const storePhotos = s.entries.reduce((acc, r) => acc + (r.photos || []).length, 0);
         const safeStore = s.storeName.replace(/'/g, "\\'");
+        const isExpanded = expandedReportStoreName === s.storeName;
 
-        return `
-          <tr class="hover:bg-slate-50 transition">
-            <td class="py-2 px-2 text-center"><span class="w-5 h-5 inline-flex items-center justify-center rounded-full text-[10px] font-black ${rankBadge}">${idx + 1}</span></td>
-            <td class="py-2 px-3 font-bold text-slate-900">
-              <div class="flex items-center gap-1.5">
+        const mainRow = `
+          <tr onclick="toggleReportStoreDetail('${safeStore}')" class="cursor-pointer transition ${isExpanded ? 'bg-blue-50/70 font-bold' : 'hover:bg-slate-50'}">
+            <td class="py-2.5 px-2 text-center"><span class="w-5 h-5 inline-flex items-center justify-center rounded-full text-[10px] font-black ${rankBadge}">${idx + 1}</span></td>
+            <td class="py-2.5 px-3 font-bold text-slate-900">
+              <div class="flex items-center justify-between gap-1.5">
                 <span>${s.storeName}</span>
+                <span class="text-[10px] text-slate-400 font-bold">${isExpanded ? '▲ 접기' : '▼ 내역'}</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-2 text-center text-slate-500">${s.center}</td>
+            <td class="py-2.5 px-2 text-center font-extrabold text-red-600">${s.count}건</td>
+            <td class="py-2.5 px-2 text-center" onclick="event.stopPropagation()">
+              ${storePhotos > 0 ? `
+                <button type="button" onclick="openReportPhotosModal('STORE', '${safeStore}')" class="px-2 py-0.5 rounded bg-red-50 hover:bg-red-100 text-red-700 text-[10px] font-bold border border-red-200 transition shrink-0">
+                  📷 ${storePhotos}장
+                </button>
+              ` : `<span class="text-slate-300 text-[11px]">-</span>`}
+            </td>
+          </tr>
+        `;
+
+        if (!isExpanded) return mainRow;
+
+        const slipRows = s.entries.map(r => {
+          const itemText = (r.items || []).map(i => `${i.itemName || i.name} ${i.requestedQty ?? i.qty ?? 1}${i.unit || ''}`).join(', ') || '-';
+          const pCount = (r.photos || []).length;
+          return `
+            <tr class="bg-white hover:bg-slate-50 text-[11px]">
+              <td class="py-1.5 px-2.5 text-slate-500 font-mono whitespace-nowrap">${(r.createdAt || '').slice(0, 10)}</td>
+              <td class="py-1.5 px-2.5 font-bold text-slate-800">${itemText}</td>
+              <td class="py-1.5 px-2.5 text-center">${getStatusBadgeHtml(r.status, r.hasDiscrepancy)}</td>
+              <td class="py-1.5 px-2.5 text-center">
+                ${pCount > 0 ? `
+                  <button type="button" onclick="openReportPhotosModal('RETURN', '${r.id}')" class="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-[10px]">
+                    📷 ${pCount}장
+                  </button>
+                ` : `<span class="text-slate-300">-</span>`}
+              </td>
+              <td class="py-1.5 px-2.5 text-center">
+                <button type="button" onclick="openActionModal('${r.id}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] border border-slate-300">상세</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        const detailRow = `
+          <tr class="bg-slate-100/80 border-b border-slate-200">
+            <td colspan="5" class="p-3 space-y-2">
+              <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+                <span>🏪 ${s.storeName} 반품 내역 (${s.count}건)</span>
                 ${storePhotos > 0 ? `
-                  <button type="button" onclick="openReportPhotosModal('STORE', '${safeStore}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold border border-slate-200 transition shrink-0">
-                    📷 ${storePhotos}장
+                  <button type="button" onclick="openReportPhotosModal('STORE', '${safeStore}')" class="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">
+                    📷 매장 전체 사진 (${storePhotos}장)
                   </button>
                 ` : ''}
               </div>
+              <div class="rounded-lg border border-slate-200 overflow-hidden bg-white">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-slate-50 text-slate-500 text-[10px] font-bold border-b border-slate-200">
+                    <tr>
+                      <th class="py-1.5 px-2.5">접수일자</th>
+                      <th class="py-1.5 px-2.5">품목 · 수량</th>
+                      <th class="py-1.5 px-2.5 text-center">상태</th>
+                      <th class="py-1.5 px-2.5 text-center">사진</th>
+                      <th class="py-1.5 px-2.5 text-center">전표</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">${slipRows}</tbody>
+                </table>
+              </div>
             </td>
-            <td class="py-2 px-2 text-center text-slate-500">${s.center}</td>
-            <td class="py-2 px-2 text-center font-extrabold text-red-600">${s.count}건</td>
-            <td class="py-2 px-3 text-slate-600 truncate max-w-[140px] text-[11px]">${topReason}</td>
           </tr>
         `;
+
+        return mainRow + detailRow;
       }).join('');
     }
 
@@ -2243,34 +2300,80 @@
       }).join('');
     }
 
-    // =========================================================================
-    // 품목별 반품 이미지 갤러리 렌더링 (핵심 기능)
-    // =========================================================================
-        // =========================================================================
-    // 반품 사진 갤러리 3단 분류 (매장별 / 품목별 / 불량사유별) & 리포트 사진 팝업 모달
-    // =========================================================================
-    let currentGalleryGroupBy = 'STORE'; // 'STORE' | 'ITEM' | 'REASON'
-    let currentPhotoModalFilter = { type: '', value: '' };
+    let currentGalleryGroupBy = 'STORE';
+    let currentPhotoModalFilter = { type: '', value: '', extra: '' };
 
     function setGalleryGroupBy(mode) {
+      if (mode !== 'STORE' && mode !== 'ITEM') mode = 'STORE';
       currentGalleryGroupBy = mode;
-      ['STORE', 'ITEM', 'REASON'].forEach(m => {
+      ['STORE', 'ITEM'].forEach(m => {
         const btn = document.getElementById(`galGroupBtn-${m}`);
         if (btn) {
           if (m === mode) {
-            btn.className = 'px-3 py-1.5 rounded-lg bg-red-600 text-white transition font-bold shadow-xs';
+            btn.className = 'px-3.5 py-1.5 rounded-lg bg-red-600 text-white transition font-bold shadow-xs';
           } else {
-            btn.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition font-bold';
+            btn.className = 'px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition font-bold';
           }
         }
       });
       const searchInput = document.getElementById('rptGallerySearch');
       if (searchInput) {
         if (mode === 'STORE') searchInput.placeholder = '가맹점명 검색 (예: 대구수성점, 전주혁신점 등)';
-        else if (mode === 'ITEM') searchInput.placeholder = '품목명 검색 (예: F족발, 보쌈, 소스 등)';
-        else if (mode === 'REASON') searchInput.placeholder = '불량사유 검색 (예: 진공, 콜라겐, 파손 등)';
+        else searchInput.placeholder = '품목명 또는 불량사유 검색 (예: F족발, 진공, 콜라겐 등)';
       }
       renderReportItemGallery();
+    }
+
+    function renderGalleryEntryCardHtml(entry, hideReasonBadge) {
+      const itemText = (entry.items || []).map(i => `${i.itemName || i.name}(${i.requestedQty || i.qty || 1}${i.unit || ''})`).join(', ');
+
+      const photoThumbnails = (entry.photos || []).map(pUrl => {
+        const safeStore = (entry.storeName || '').replace(/'/g, "\\'");
+        const safeItem = (itemText || '').replace(/'/g, "\\'");
+        const safeReason = (entry.reasonLabel || '').replace(/'/g, "\\'");
+        const safeDate = (entry.createdAt || '').slice(0, 16);
+        const safeMemo = (entry.requesterMemo || '').replace(/'/g, "\\'");
+
+        return `
+          <div onclick="openReportLightbox('${pUrl}', '${safeStore}', '${safeItem}', '${safeReason}', '${safeDate}', '${safeMemo}')" class="group relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border border-slate-200 cursor-pointer shadow-xs bg-slate-100 hover:scale-105 transition shrink-0">
+            <img src="${pUrl}" loading="lazy" class="w-full h-full object-cover group-hover:brightness-105 transition" />
+            <span class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center text-white text-xs opacity-0 group-hover:opacity-100 font-bold">🔍 확대</span>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-slate-200/80 pb-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-extrabold text-slate-900 text-sm">${entry.storeName}</span>
+              <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px]">${String(entry.center || "").replace(/센터$/, "")}센터</span>
+              <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-bold text-[10px]">${itemText}</span>
+              ${!hideReasonBadge && entry.reasonLabel ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[10px]">${entry.reasonLabel}</span>` : ''}
+            </div>
+            <div class="text-slate-400 text-[11px] shrink-0">
+              <span>접수: ${(entry.createdAt || '').slice(0, 10)}</span>
+            </div>
+          </div>
+
+          ${entry.requesterMemo ? `<p class="text-xs text-slate-600 bg-white p-2 rounded-xl border border-slate-200/60 font-medium">📝 <strong>메모:</strong> ${entry.requesterMemo}</p>` : ''}
+          ${entry.collectionComment ? `<p class="text-xs text-amber-900 bg-amber-50 p-2 rounded-xl border border-amber-200 font-medium">⚠️ <strong>회수 코멘트:</strong> ${entry.collectionComment}</p>` : ''}
+
+          <div>
+            <div class="text-[11px] font-extrabold text-slate-500 mb-1.5 flex items-center justify-between">
+              <span>증빙 사진 (${(entry.photos || []).length}장)</span>
+              <span class="text-[10px] text-slate-400">클릭 시 확대</span>
+            </div>
+            ${(entry.photos || []).length > 0 ? `
+              <div class="flex items-center gap-2 overflow-x-auto pb-1 hide-scroll">
+                ${photoThumbnails}
+              </div>
+            ` : `
+              <div class="p-2.5 text-center text-xs text-slate-400 bg-white rounded-xl border border-slate-200">첨부된 사진이 없습니다.</div>
+            `}
+          </div>
+        </div>
+      `;
     }
 
     function renderReportItemGallery() {
@@ -2283,7 +2386,6 @@
       const searchKeyword = (searchInput ? searchInput.value : '').trim().toLowerCase();
       const onlyWithPhoto = document.getElementById('rptGalleryOnlyPhotoChk') ? document.getElementById('rptGalleryOnlyPhotoChk').checked : true;
 
-      // Group map based on currentGalleryGroupBy
       const groupMap = new Map();
 
       returns.forEach(r => {
@@ -2300,6 +2402,7 @@
           const groupKey = storeName;
           if (!groupMap.has(groupKey)) {
             groupMap.set(groupKey, {
+              groupKey: groupKey,
               title: storeName,
               subTitle: `${String(r.center || "").replace(/센터$/, "")}센터`,
               icon: '🏪',
@@ -2322,68 +2425,52 @@
             collectionComment: r.collectionComment,
             photos: photos
           });
-        } else if (currentGalleryGroupBy === 'ITEM') {
+        } else {
           items.forEach(it => {
             const itemName = it.itemName || it.name || '품목';
             const itemCode = it.itemCode || it.code || '수기';
-            if (searchKeyword && !itemName.toLowerCase().includes(searchKeyword) && !String(itemCode).toLowerCase().includes(searchKeyword)) {
+            const reasonLabel = r.reasonLabel || '기타 사유';
+            if (searchKeyword && !itemName.toLowerCase().includes(searchKeyword) && !String(itemCode).toLowerCase().includes(searchKeyword) && !reasonLabel.toLowerCase().includes(searchKeyword)) {
               return;
             }
             const groupKey = `${itemCode}__${itemName}`;
             if (!groupMap.has(groupKey)) {
               groupMap.set(groupKey, {
+                groupKey: groupKey,
                 title: itemCode !== 'MANUAL' && itemCode !== '수기' ? `[${itemCode}] ${itemName}` : itemName,
                 subTitle: `${it.spec || ''} ${it.unit || ''}`.trim(),
                 icon: '🥩',
                 totalPhotos: 0,
                 returnsCount: 0,
-                entries: []
+                reasonsMap: new Map()
               });
             }
             const grp = groupMap.get(groupKey);
             grp.returnsCount++;
             grp.totalPhotos += photos.length;
-            grp.entries.push({
+
+            if (!grp.reasonsMap.has(reasonLabel)) {
+              grp.reasonsMap.set(reasonLabel, {
+                reasonLabel: reasonLabel,
+                count: 0,
+                photoCount: 0,
+                entries: []
+              });
+            }
+            const rSub = grp.reasonsMap.get(reasonLabel);
+            rSub.count++;
+            rSub.photoCount += photos.length;
+            rSub.entries.push({
               returnId: r.id,
               storeName: r.storeName,
               center: r.center,
               createdAt: r.createdAt,
-              reasonLabel: r.reasonLabel,
+              reasonLabel: reasonLabel,
               items: [it],
               requesterMemo: r.requesterMemo,
               collectionComment: r.collectionComment,
               photos: photos
             });
-          });
-        } else if (currentGalleryGroupBy === 'REASON') {
-          const reasonLabel = r.reasonLabel || '기타 사유';
-          if (searchKeyword && !reasonLabel.toLowerCase().includes(searchKeyword)) {
-            return;
-          }
-          const groupKey = reasonLabel;
-          if (!groupMap.has(groupKey)) {
-            groupMap.set(groupKey, {
-              title: reasonLabel,
-              subTitle: '품질 하자 분류',
-              icon: '⚠️',
-              totalPhotos: 0,
-              returnsCount: 0,
-              entries: []
-            });
-          }
-          const grp = groupMap.get(groupKey);
-          grp.returnsCount++;
-          grp.totalPhotos += photos.length;
-          grp.entries.push({
-            returnId: r.id,
-            storeName: r.storeName,
-            center: r.center,
-            createdAt: r.createdAt,
-            reasonLabel: r.reasonLabel,
-            items: items,
-            requesterMemo: r.requesterMemo,
-            collectionComment: r.collectionComment,
-            photos: photos
           });
         }
       });
@@ -2393,7 +2480,7 @@
         return b.returnsCount - a.returnsCount;
       });
 
-      const unitText = currentGalleryGroupBy === 'STORE' ? '개 매장' : currentGalleryGroupBy === 'ITEM' ? '개 품목' : '개 사유';
+      const unitText = currentGalleryGroupBy === 'STORE' ? '개 매장' : '개 품목';
       if (badge) badge.innerText = `${sortedGroups.length}${unitText} 분류됨`;
 
       if (sortedGroups.length === 0) {
@@ -2408,78 +2495,85 @@
       }
 
       container.innerHTML = sortedGroups.map(grp => {
-        const entriesHtml = grp.entries.map(entry => {
-          const itemText = (entry.items || []).map(i => `${i.itemName || i.name}(${i.requestedQty || i.qty || 1}${i.unit || ''})`).join(', ');
+        if (currentGalleryGroupBy === 'STORE') {
+          const safeStore = grp.title.replace(/'/g, "\\'");
+          const entriesHtml = grp.entries.map(entry => renderGalleryEntryCardHtml(entry, true)).join('');
+          return `
+            <div class="bg-white rounded-3xl p-5 md:p-6 border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-2xl">${grp.icon}</span>
+                  <div>
+                    <h4 class="font-extrabold text-slate-900 text-base">${grp.title}</h4>
+                    <p class="text-xs text-slate-400">${grp.subTitle}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  ${grp.totalPhotos > 0 ? `
+                    <button type="button" onclick="openReportPhotosModal('STORE', '${safeStore}')" class="px-3 py-1 rounded-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs transition shadow-xs">
+                      📷 사진 ${grp.totalPhotos}장 모아보기
+                    </button>
+                  ` : ''}
+                  <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">반품 ${grp.returnsCount}건</span>
+                </div>
+              </div>
+              <div class="space-y-3">
+                ${entriesHtml}
+              </div>
+            </div>
+          `;
+        } else {
+          const safeItemKey = grp.groupKey.replace(/'/g, "\\'");
+          const sortedReasons = Array.from(grp.reasonsMap.values()).sort((a, b) => b.count - a.count);
 
-          const photoThumbnails = entry.photos.map((pUrl, pIdx) => {
-            const safeStore = (entry.storeName || '').replace(/'/g, "\\'");
-            const safeItem = (itemText || '').replace(/'/g, "\\'");
-            const safeReason = (entry.reasonLabel || '').replace(/'/g, "\\'");
-            const safeDate = (entry.createdAt || '').slice(0, 16);
-            const safeMemo = (entry.requesterMemo || '').replace(/'/g, "\\'");
-
+          const reasonSectionsHtml = sortedReasons.map(rSub => {
+            const safeReason = rSub.reasonLabel.replace(/'/g, "\\'");
+            const subEntriesHtml = rSub.entries.map(entry => renderGalleryEntryCardHtml(entry, true)).join('');
             return `
-              <div onclick="openReportLightbox('${pUrl}', '${safeStore}', '${safeItem}', '${safeReason}', '${safeDate}', '${safeMemo}')" class="group relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border border-slate-200 cursor-pointer shadow-xs bg-slate-100 hover:scale-105 transition shrink-0">
-                <img src="${pUrl}" loading="lazy" class="w-full h-full object-cover group-hover:brightness-105 transition" />
-                <span class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center text-white text-xs opacity-0 group-hover:opacity-100 font-bold">🔍 확대</span>
+              <div class="rounded-2xl border border-red-200/80 bg-red-50/30 p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-red-200/60 pb-2.5">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-extrabold text-xs">⚠️ ${rSub.reasonLabel}</span>
+                    <span class="text-xs font-bold text-slate-700">반품 ${rSub.count}건 · 사진 ${rSub.photoCount}장</span>
+                  </div>
+                  ${rSub.photoCount > 0 ? `
+                    <button type="button" onclick="openReportPhotosModal('ITEM_REASON', '${safeItemKey}', '${safeReason}')" class="px-3 py-1 rounded-lg bg-white hover:bg-red-50 text-red-700 border border-red-300 font-extrabold text-xs transition shadow-xs">
+                      📷 이 사유 사진만 모아보기 (${rSub.photoCount}장)
+                    </button>
+                  ` : ''}
+                </div>
+                <div class="space-y-2.5">
+                  ${subEntriesHtml}
+                </div>
               </div>
             `;
           }).join('');
 
           return `
-            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-slate-200/80 pb-2 text-xs">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="font-extrabold text-slate-900 text-sm">${entry.storeName}</span>
-                  <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px]">${String(entry.center || "").replace(/센터$/, "")}센터</span>
-                  <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-bold text-[10px]">${entry.reasonLabel}</span>
-                  <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-bold text-[10px]">${itemText}</span>
+            <div class="bg-white rounded-3xl p-5 md:p-6 border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-2xl">${grp.icon}</span>
+                  <div>
+                    <h4 class="font-extrabold text-slate-900 text-base">${grp.title}</h4>
+                    <p class="text-xs text-slate-400">불량사유 ${sortedReasons.length}종 분류 · ${grp.subTitle}</p>
+                  </div>
                 </div>
-                <div class="text-slate-400 text-[11px] shrink-0">
-                  <span>접수: ${(entry.createdAt || '').slice(0, 10)}</span>
+                <div class="flex items-center gap-2">
+                  ${grp.totalPhotos > 0 ? `
+                    <button type="button" onclick="openReportPhotosModal('ITEM', '${safeItemKey}')" class="px-3 py-1 rounded-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs transition shadow-xs">
+                      📷 품목 전체 사진 ${grp.totalPhotos}장
+                    </button>
+                  ` : ''}
+                  <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">총 반품 ${grp.returnsCount}건</span>
                 </div>
               </div>
-
-              ${entry.requesterMemo ? `<p class="text-xs text-slate-600 bg-white p-2.5 rounded-xl border border-slate-200/60 font-medium">📝 <strong>신청자 메모:</strong> ${entry.requesterMemo}</p>` : ''}
-              ${entry.collectionComment ? `<p class="text-xs text-amber-900 bg-amber-50 p-2.5 rounded-xl border border-amber-200 font-medium">⚠️ <strong>센터 회수 코멘트:</strong> ${entry.collectionComment}</p>` : ''}
-
-              <div>
-                <div class="text-[11px] font-extrabold text-slate-500 mb-1.5 flex items-center justify-between">
-                  <span>증빙 사진 (${entry.photos.length}장)</span>
-                  <span class="text-[10px] text-slate-400">클릭 시 확대</span>
-                </div>
-                ${entry.photos.length > 0 ? `
-                  <div class="flex items-center gap-2 overflow-x-auto pb-1 hide-scroll">
-                    ${photoThumbnails}
-                  </div>
-                ` : `
-                  <div class="p-3 text-center text-xs text-slate-400 bg-white rounded-xl border border-slate-200">첨부된 현장 증빙 사진이 없습니다.</div>
-                `}
+              <div class="space-y-4">
+                ${reasonSectionsHtml}
               </div>
             </div>
           `;
-        }).join('');
-
-        return `
-          <div class="bg-white rounded-3xl p-5 md:p-6 border border-slate-200 shadow-sm space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <div class="flex items-center gap-2.5">
-                <span class="text-2xl">${grp.icon}</span>
-                <div>
-                  <h4 class="font-extrabold text-slate-900 text-base">${grp.title}</h4>
-                  <p class="text-xs text-slate-400">${grp.subTitle}</p>
-                </div>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="px-3 py-1 rounded-full bg-red-50 text-red-700 font-extrabold text-xs">사진 ${grp.totalPhotos}장</span>
-                <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">반품 ${grp.returnsCount}건</span>
-              </div>
-            </div>
-            <div class="space-y-3">
-              ${entriesHtml}
-            </div>
-          </div>
-        `;
+        }
       }).join('');
     }
 
@@ -2610,7 +2704,7 @@
         const sInput = document.getElementById('rptGallerySearch');
         if (sInput) sInput.value = currentPhotoModalFilter.value;
       } else if (currentPhotoModalFilter.type === 'REASON') {
-        setGalleryGroupBy('REASON');
+        setGalleryGroupBy('ITEM');
         const sInput = document.getElementById('rptGallerySearch');
         if (sInput) sInput.value = currentPhotoModalFilter.value;
       } else if (currentPhotoModalFilter.type === 'ITEM' || currentPhotoModalFilter.type === 'ITEM_REASON') {
