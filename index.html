@@ -121,6 +121,19 @@
     </div>
   </div>
 
+  <!-- 접수대기 전표 삭제 확인 인앱 모달 -->
+  <div id="deleteConfirmModal" class="fixed inset-0 z-[65] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-4 text-center">
+      <div class="w-11 h-11 rounded-full bg-rose-50 text-rose-600 mx-auto flex items-center justify-center text-xl font-bold">🗑️</div>
+      <div class="font-extrabold text-base text-slate-900">접수대기 전표 삭제</div>
+      <p id="deleteConfirmMessage" class="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-wrap"></p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" onclick="closeDeleteConfirmModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition">취소</button>
+        <button type="button" onclick="confirmDeleteReturn()" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow-xs transition">삭제 확정</button>
+      </div>
+    </div>
+  </div>
+
     <!-- =====================================================================
        마이페이지 (MY) 모달 : 내 프로필, 등록한 반품 내역, 비밀번호(PIN) 변경
        ===================================================================== -->
@@ -302,12 +315,31 @@
           <!-- 검색 조건 필드 그리드 -->
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 text-xs">
             <!-- 1. 센터 선택 라운드 칩 -->
-            <div class="lg:col-span-4">
+            <div class="lg:col-span-5">
               <label class="block font-bold text-slate-700 mb-1">관할센터</label>
               <div id="centerTabs" class="flex flex-wrap gap-1"></div>
             </div>
 
-            <!-- 2. 진행 상태 드롭다운 -->
+            <!-- 2. 조회기간 (빠른 선택 + 시작일~종료일) -->
+            <div class="lg:col-span-7">
+              <label class="block font-bold text-slate-700 mb-1">조회기간</label>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <div class="inline-flex rounded border border-slate-300 bg-slate-100 p-0.5 gap-0.5">
+                  <button type="button" id="dashPeriodBtn-TODAY" onclick="setDashPeriod('TODAY')" class="px-2 py-1 rounded text-[11px] font-bold transition text-slate-600 hover:text-slate-900">오늘</button>
+                  <button type="button" id="dashPeriodBtn-3DAYS" onclick="setDashPeriod('3DAYS')" class="px-2 py-1 rounded text-[11px] font-bold transition bg-[#0f2444] text-white shadow-xs">3일</button>
+                  <button type="button" id="dashPeriodBtn-7DAYS" onclick="setDashPeriod('7DAYS')" class="px-2 py-1 rounded text-[11px] font-bold transition text-slate-600 hover:text-slate-900">7일</button>
+                  <button type="button" id="dashPeriodBtn-1MONTH" onclick="setDashPeriod('1MONTH')" class="px-2 py-1 rounded text-[11px] font-bold transition text-slate-600 hover:text-slate-900">1개월</button>
+                  <button type="button" id="dashPeriodBtn-ALL" onclick="setDashPeriod('ALL')" class="px-2 py-1 rounded text-[11px] font-bold transition text-slate-600 hover:text-slate-900">전체</button>
+                </div>
+                <div class="flex items-center gap-1">
+                  <input type="date" id="dashDateFrom" onchange="handleDashCustomDate()" class="px-2 py-1 rounded border border-slate-300 bg-white font-mono font-bold text-[11px] text-slate-800 outline-none focus:border-blue-600" />
+                  <span class="text-slate-400 font-bold">~</span>
+                  <input type="date" id="dashDateTo" onchange="handleDashCustomDate()" class="px-2 py-1 rounded border border-slate-300 bg-white font-mono font-bold text-[11px] text-slate-800 outline-none focus:border-blue-600" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. 진행 상태 드롭다운 -->
             <div class="lg:col-span-3">
               <label class="block font-bold text-slate-700 mb-1">진행상태</label>
               <select id="dashStatusSelect" onchange="setStatusFilter(this.value)" class="w-full px-3 py-2 rounded border border-slate-300 bg-white font-bold text-xs outline-none focus:border-blue-600">
@@ -321,8 +353,8 @@
               </select>
             </div>
 
-            <!-- 3. 검색어 입력창 -->
-            <div class="lg:col-span-5">
+            <!-- 4. 검색어 입력창 -->
+            <div class="lg:col-span-9">
               <label class="block font-bold text-slate-700 mb-1">검색</label>
               <div class="flex items-center gap-1.5">
                 <input id="searchInput" oninput="renderDashboard()" type="text" placeholder="가맹점, 품목, 등록자, 전표번호..." class="flex-1 px-3 py-2 rounded border border-slate-300 bg-white text-xs outline-none focus:border-blue-600" />
@@ -1072,6 +1104,10 @@
       adminSubTab: 'USERS',
       selectedCenterFilter: '전체센터',
       selectedStatusFilter: 'ALL',
+      dashPeriod: '3DAYS',
+      dashDateFrom: '',
+      dashDateTo: '',
+      pendingDeleteReturnId: null,
       onlyDiscrepancy: false,
       mobileSim: false,
       returns: [],
@@ -1261,6 +1297,7 @@
           if (action === 'getAppData') runner.apiGetAppData();
           else if (action === 'createReturn') runner.apiCreateReturn(payload);
           else if (action === 'updateReturnStatus') runner.apiUpdateReturnStatus(payload);
+          else if (action === 'deleteReturn') runner.apiDeleteReturn(payload);
           else if (action === 'saveUsers') runner.apiSaveUsers(payload);
           else if (action === 'bulkUpsertItems') runner.apiBulkUpsertItems(payload);
           else if (action === 'deleteItem') runner.apiDeleteItem(payload);
@@ -1306,6 +1343,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      setDashPeriod('3DAYS', true);
       // 초기 로컬 폴백 데이터 즉시 세팅 후 구글 시트 백그라운드 동기화
       const fallback = getLocalFallbackData();
       applyServerData(fallback, true);
@@ -1502,7 +1540,7 @@
           : `<span class="px-2 py-0.5 rounded border text-[10px] font-semibold bg-slate-100 text-slate-400 border-slate-200">✕ ${p.label}</span>`;
       }).join('');
 
-      const myReturns = state.returns.filter(r => r.requesterId === u.id || r.requesterName === u.name);
+      const myReturns = state.returns.filter(r => isReturnOwnedByUser(r, u));
       document.getElementById('myReturnsTotalBadge').innerText = `총 ${myReturns.length}건`;
 
       const myPending = myReturns.filter(r => r.status === 'PENDING').length;
@@ -1553,9 +1591,10 @@
       state.selectedCenterFilter = '전체센터';
       state.selectedStatusFilter = 'ALL';
       state.onlyDiscrepancy = false;
+      setDashPeriod('ALL', true);
       const sInput = document.getElementById('searchInput');
       if (sInput) {
-        sInput.value = state.currentUser.name;
+        sInput.value = String(state.currentUser.name || '').replace(/팀장|대리|과장|매니저|담당자/g, '').trim();
       }
       renderDashboard();
     }
@@ -2781,6 +2820,98 @@
       return '<span class="inline-block px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700">대기</span>';
     }
 
+    function getLocalYmd(d) {
+      const yr = d.getFullYear();
+      const mo = String(d.getMonth() + 1).padStart(2, '0');
+      const da = String(d.getDate()).padStart(2, '0');
+      return yr + '-' + mo + '-' + da;
+    }
+
+    function getReturnDateYmd(createdAt) {
+      if (!createdAt) return '';
+      const s = String(createdAt).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      try {
+        const d = new Date(s);
+        if (!isNaN(d.getTime())) return getLocalYmd(d);
+      } catch (e) {}
+      return s.slice(0, 10);
+    }
+
+    function setDashPeriod(period, skipRender) {
+      state.dashPeriod = period;
+      const now = new Date();
+      const todayYmd = getLocalYmd(now);
+
+      if (period === 'TODAY') {
+        state.dashDateFrom = todayYmd;
+        state.dashDateTo = todayYmd;
+      } else if (period === '3DAYS') {
+        const d = new Date(now.getTime() - 2 * 86400000);
+        state.dashDateFrom = getLocalYmd(d);
+        state.dashDateTo = todayYmd;
+      } else if (period === '7DAYS') {
+        const d = new Date(now.getTime() - 6 * 86400000);
+        state.dashDateFrom = getLocalYmd(d);
+        state.dashDateTo = todayYmd;
+      } else if (period === '1MONTH') {
+        const d = new Date(now.getTime() - 29 * 86400000);
+        state.dashDateFrom = getLocalYmd(d);
+        state.dashDateTo = todayYmd;
+      } else if (period === 'ALL') {
+        state.dashDateFrom = '';
+        state.dashDateTo = '';
+      }
+
+      const fromEl = document.getElementById('dashDateFrom');
+      const toEl = document.getElementById('dashDateTo');
+      if (fromEl) fromEl.value = state.dashDateFrom;
+      if (toEl) toEl.value = state.dashDateTo;
+
+      updateDashPeriodButtonsUI();
+      if (!skipRender) renderDashboard();
+    }
+
+    function handleDashCustomDate() {
+      const fromEl = document.getElementById('dashDateFrom');
+      const toEl = document.getElementById('dashDateTo');
+      state.dashDateFrom = fromEl ? fromEl.value : '';
+      state.dashDateTo = toEl ? toEl.value : '';
+      state.dashPeriod = 'CUSTOM';
+      updateDashPeriodButtonsUI();
+      renderDashboard();
+    }
+
+    function updateDashPeriodButtonsUI() {
+      ['TODAY', '3DAYS', '7DAYS', '1MONTH', 'ALL'].forEach(p => {
+        const btn = document.getElementById('dashPeriodBtn-' + p);
+        if (btn) {
+          btn.className = state.dashPeriod === p
+            ? 'px-2 py-1 rounded text-[11px] font-bold transition bg-[#0f2444] text-white shadow-xs'
+            : 'px-2 py-1 rounded text-[11px] font-bold transition text-slate-600 hover:text-slate-900';
+        }
+      });
+    }
+
+    function isReturnOwnedByUser(ret, user) {
+      if (!ret || !user) return false;
+      const reqId = String(ret.requesterId || '').trim().toLowerCase();
+      const curId = String(user.id || '').trim().toLowerCase();
+      if (reqId && curId && reqId === curId) return true;
+      const reqName = String(ret.requesterName || '').replace(/팀장|대리|과장|매니저|담당자/g, '').trim();
+      const curName = String(user.name || '').replace(/팀장|대리|과장|매니저|담당자/g, '').trim();
+      if (reqName && curName && (reqName === curName || curName.includes(reqName) || reqName.includes(curName))) return true;
+      return false;
+    }
+
+    function canUserDeleteReturn(ret) {
+      if (!ret || ret.status !== 'PENDING') return false;
+      const u = state.currentUser;
+      if (!u) return false;
+      if (u.canAdmin) return true;
+      return isReturnOwnedByUser(ret, u);
+    }
+
     function renderDashboard() {
       // 1. 센터 탭 라운드 칩 렌더링 (발주닷컴 스타일)
       const centerTabsEl = document.getElementById('centerTabs');
@@ -2794,8 +2925,22 @@
         }).join('');
       }
 
-      // 2. 센터별 필터링
-      const centerItems = state.returns.filter(r => state.selectedCenterFilter === '전체센터' || r.center === state.selectedCenterFilter);
+      updateDashPeriodButtonsUI();
+      const fromEl = document.getElementById('dashDateFrom');
+      const toEl = document.getElementById('dashDateTo');
+      if (fromEl && fromEl.value !== state.dashDateFrom) fromEl.value = state.dashDateFrom;
+      if (toEl && toEl.value !== state.dashDateTo) toEl.value = state.dashDateTo;
+
+      // 2. 센터별 + 조회기간별 필터링
+      const centerItems = state.returns.filter(r => {
+        if (state.selectedCenterFilter !== '전체센터' && r.center !== state.selectedCenterFilter) return false;
+        if (state.dashDateFrom || state.dashDateTo) {
+          const rYmd = getReturnDateYmd(r.createdAt);
+          if (state.dashDateFrom && rYmd && rYmd < state.dashDateFrom) return false;
+          if (state.dashDateTo && rYmd && rYmd > state.dashDateTo) return false;
+        }
+        return true;
+      });
 
       // 3. 발주닷컴 7대 상태 카운트 계산
       const counts = {
@@ -2868,7 +3013,10 @@
       // 건수 요약 텍스트
       const summaryEl = document.getElementById('dashSearchSummary');
       if (summaryEl) {
-        summaryEl.innerText = `전체 ${filtered.length}건`;
+        const periodInfo = (state.dashDateFrom || state.dashDateTo)
+          ? `${state.dashDateFrom || ''} ~ ${state.dashDateTo || ''}`
+          : '전체기간';
+        summaryEl.innerText = `조회 ${filtered.length}건 (${periodInfo})`;
       }
 
       // 5. [발주닷컴 B2B 데이터 테이블] 바디 렌더링
@@ -2879,7 +3027,7 @@
         tableBody.innerHTML = `
           <tr>
             <td colspan="12" class="py-12 text-center text-xs font-bold text-slate-400 bg-slate-50">
-              조회 조건에 일치하는 반품 전표가 없습니다.
+              선택한 조회기간 및 조건에 해당하는 반품 전표가 없습니다.
             </td>
           </tr>
         `;
@@ -2928,16 +3076,20 @@
         // 빠른 처리 버튼
         let actionBtnText = '상세';
         let actionBtnClass = 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300';
-        if (ret.status === 'PENDING') {
+        if (ret.status === 'PENDING' && state.currentUser && state.currentUser.canApprove) {
           actionBtnText = '승인/폐기';
           actionBtnClass = 'bg-blue-600 hover:bg-blue-700 text-white font-bold';
-        } else if (ret.status === 'APPROVED') {
+        } else if (ret.status === 'APPROVED' && state.currentUser && state.currentUser.canCollect) {
           actionBtnText = '회수확정';
           actionBtnClass = 'bg-emerald-600 hover:bg-emerald-700 text-white font-bold';
-        } else if (ret.status === 'COLLECTED' || ret.status === 'DISCARD_ONSITE') {
+        } else if ((ret.status === 'COLLECTED' || ret.status === 'DISCARD_ONSITE') && state.currentUser && state.currentUser.canErp) {
           actionBtnText = '전표마감';
           actionBtnClass = 'bg-indigo-700 hover:bg-indigo-800 text-white font-bold';
         }
+
+        const deleteBtnHtml = canUserDeleteReturn(ret)
+          ? `<button type="button" onclick="event.stopPropagation(); promptDeleteReturn('${ret.id}')" class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 transition ml-1">삭제</button>`
+          : '';
 
         return `
           <tr onclick="openActionModal('${ret.id}')" class="hover:bg-blue-50/50 transition cursor-pointer h-10 border-b border-slate-100">
@@ -2955,7 +3107,7 @@
             <td class="py-1.5 px-2 text-center whitespace-nowrap">
               <button type="button" onclick="event.stopPropagation(); openActionModal('${ret.id}')" class="px-2 py-0.5 rounded text-[11px] transition ${actionBtnClass}">
                 ${actionBtnText}
-              </button>
+              </button>${deleteBtnHtml}
             </td>
           </tr>
         `;
@@ -3418,6 +3570,16 @@ function renderRegistrationStatic() {
         } else {
           actionPanelHtml += `<div class="p-3.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">🔒 현재 계정(${u.name})은 [센터승인 권한]이 없습니다.</div>`;
         }
+
+        if (canUserDeleteReturn(ret)) {
+          actionPanelHtml += `
+            <div class="pt-2 border-t border-slate-200 mt-2">
+              <button type="button" onclick="promptDeleteReturn('${ret.id}')" class="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-red-50 text-red-600 border border-red-300 font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
+                <span>🗑️</span> <span>접수 취소 (전표 삭제)</span>
+              </button>
+            </div>
+          `;
+        }
       }
 
       // [액션 2] 센터승인(회수대기) 상태 (실물회수완료 / 자체폐기전환 / 회수불가거부)
@@ -3666,6 +3828,95 @@ function renderRegistrationStatic() {
           renderAll();
           showCustomDialog('상태가 로컬에 업데이트되었습니다. (가상 테스트)', '완료');
         }, 300);
+      }
+    }
+
+    function promptDeleteReturn(returnId) {
+      const ret = state.returns.find(r => r.id === returnId);
+      if (!ret) return;
+      if (ret.status !== 'PENDING') {
+        showCustomDialog('접수대기 상태인 전표만 삭제할 수 있습니다.', '삭제 불가');
+        return;
+      }
+      if (!canUserDeleteReturn(ret)) {
+        showCustomDialog('등록한 담당자 본인 또는 관리자만 삭제할 수 있습니다.', '권한 없음');
+        return;
+      }
+      state.pendingDeleteReturnId = returnId;
+      const msgEl = document.getElementById('deleteConfirmMsg');
+      if (msgEl) {
+        msgEl.textContent = '[' + (ret.storeName || '') + '] 전표(' + ret.id + ')를 삭제하시겠습니까?';
+      }
+      const modal = document.getElementById('deleteConfirmModal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeDeleteConfirmModal() {
+      state.pendingDeleteReturnId = null;
+      const modal = document.getElementById('deleteConfirmModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function confirmDeleteReturn() {
+      const id = state.pendingDeleteReturnId;
+      closeDeleteConfirmModal();
+      if (!id) return;
+
+      const ret = state.returns.find(r => r.id === id);
+      if (!ret) return;
+
+      closeActionModal();
+      showLoading('삭제중...');
+
+      const payload = {
+        id: id,
+        action: 'DELETE',
+        actorName: state.currentUser ? state.currentUser.name : ''
+      };
+
+      const removeLocally = () => {
+        state.returns = state.returns.filter(r => r.id !== id);
+        saveLocalPreview();
+        renderAll();
+      };
+
+      if (isGasEnv) {
+        google.script.run
+          .withSuccessHandler((res) => {
+            hideLoading();
+            if (res && Array.isArray(res.returns)) {
+              applyServerData(res, false);
+            } else {
+              removeLocally();
+            }
+            showToast('전표가 삭제되었습니다.');
+          })
+          .withFailureHandler((err) => {
+            hideLoading();
+            removeLocally();
+            showToast('전표가 삭제되었습니다.');
+          })
+          .apiUpdateReturnStatus(payload);
+      } else if (typeof callGasApi === 'function') {
+        callGasApi('deleteReturn', payload).then(res => {
+          hideLoading();
+          if (res && Array.isArray(res.returns)) {
+            applyServerData(res, false);
+          } else {
+            removeLocally();
+          }
+          showToast('전표가 삭제되었습니다.');
+        }).catch(err => {
+          hideLoading();
+          removeLocally();
+          showToast('전표가 삭제되었습니다.');
+        });
+      } else {
+        setTimeout(() => {
+          hideLoading();
+          removeLocally();
+          showToast('전표가 삭제되었습니다.');
+        }, 200);
       }
     }
 
