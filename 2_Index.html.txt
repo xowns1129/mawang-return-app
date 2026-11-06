@@ -1464,7 +1464,7 @@
 
       const script = document.createElement('script');
       script.id = 'gviz_live_sync_script';
-      script.src = `https://docs.google.com/spreadsheets/d/${LIVE_SPREADSHEET_ID}/gviz/tq?tqx=responseHandler:window.handleGoogleSheetLiveReturns&gid=${LIVE_RETURNS_GID}&t=${Date.now()}`;
+      script.src = 'https:' + '/' + '/docs.google.com/spreadsheets/d/' + LIVE_SPREADSHEET_ID + '/gviz/tq?tqx=responseHandler:window.handleGoogleSheetLiveReturns&gid=' + LIVE_RETURNS_GID + '&t=' + Date.now();
       script.onerror = () => {
         hideLoading();
         console.warn('Google Sheet GViz direct fetch failed');

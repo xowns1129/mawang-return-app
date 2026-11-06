@@ -1095,10 +1095,12 @@
     // =========================================================================
     // 구글 스프레드시트 API 브릿지 (Apps Script Web App POST 통신 / google.script.run 하이브리드)
     // =========================================================================
+    const DEFAULT_GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxUFqpuqP4BSed1xUyWhcAehrYpMBOC42w1EXnlMB1EYtqjypEFg2Pe2gpO573ObXEXdw/exec';
+
     function getGasApiUrl() {
       const saved = safeStorageGet('mawang_gas_api_url', '');
       if (saved && saved.trim()) return saved.trim();
-      return '';
+      return DEFAULT_GAS_API_URL;
     }
 
     function setGasApiUrl(url) {
@@ -1784,7 +1786,7 @@
 
       const script = document.createElement('script');
       script.id = 'gviz_live_sync_script';
-      script.src = `https://docs.google.com/spreadsheets/d/${LIVE_SPREADSHEET_ID}/gviz/tq?tqx=responseHandler:window.handleGoogleSheetLiveReturns&gid=${LIVE_RETURNS_GID}&t=${Date.now()}`;
+      script.src = 'https:' + '/' + '/docs.google.com/spreadsheets/d/' + LIVE_SPREADSHEET_ID + '/gviz/tq?tqx=responseHandler:window.handleGoogleSheetLiveReturns&gid=' + LIVE_RETURNS_GID + '&t=' + Date.now();
       script.onerror = () => {
         hideLoading();
         console.warn('Google Sheet GViz direct fetch failed');
