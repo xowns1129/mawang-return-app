@@ -557,6 +557,32 @@ function apiUpdateReturnStatus(payload) {
     if (lastRow < 2) throw new Error('반품 내역이 없습니다.');
 
     const idCol = retSheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    const nowIso = new Date().toISOString();
+
+    if (payload.action === 'BULK_ERP' && Array.isArray(payload.ids)) {
+      const idSet = {};
+      payload.ids.forEach(id => { idSet[String(id)] = true; });
+      for (let i = 0; i < idCol.length; i++) {
+        const rId = String(idCol[i][0]);
+        if (idSet[rId]) {
+          const rIdx = i + 2;
+          const jsonVal = retSheet.getRange(rIdx, 27).getValue();
+          if (jsonVal) {
+            try {
+              const rObj = JSON.parse(jsonVal);
+              rObj.status = 'ERP_REGISTERED';
+              rObj.erpRegisteredAt = nowIso;
+              rObj.erpRegisteredBy = payload.actorName || 'ERP담당';
+              rObj.erpSlipNo = payload.erpSlipNo || '물류담 반품전표 일괄마감';
+              appendOrUpdateReturnRow(retSheet, rObj, rIdx);
+            } catch (e) {}
+          }
+        }
+      }
+      SpreadsheetApp.flush();
+      return apiGetAppData();
+    }
+
     let targetRowIdx = -1;
     for (let i = 0; i < idCol.length; i++) {
       if (String(idCol[i][0]) === String(payload.id)) {
@@ -569,10 +595,29 @@ function apiUpdateReturnStatus(payload) {
 
     const existingJson = retSheet.getRange(targetRowIdx, 27).getValue();
     const retObj = JSON.parse(existingJson);
-    const nowIso = new Date().toISOString();
     let notif = null;
 
-    if (payload.action === 'APPROVE') {
+    if (payload.action === 'EDIT_PENDING') {
+      if (retObj.status && retObj.status !== 'PENDING') {
+        throw new Error('접수대기 상태인 전표만 수정할 수 있습니다.');
+      }
+      if (payload.storeCode) retObj.storeCode = payload.storeCode;
+      if (payload.storeName) retObj.storeName = payload.storeName;
+      if (payload.center) retObj.center = payload.center;
+      if (payload.reasonId) retObj.reasonId = payload.reasonId;
+      if (payload.reasonLabel) retObj.reasonLabel = payload.reasonLabel;
+      if (payload.requesterMemo !== undefined) retObj.requesterMemo = payload.requesterMemo;
+      if (Array.isArray(payload.items) && payload.items.length > 0) retObj.items = payload.items;
+      if (Array.isArray(payload.photos)) {
+        const firstItem = (retObj.items && retObj.items[0]) ? (retObj.items[0].itemName || retObj.items[0].name || '') : '';
+        const photoResult = savePhotosToGoogleDrive(retObj.id, retObj.storeName, payload.photos, firstItem, retObj.reasonLabel);
+        retObj.photos = photoResult.displayPhotos;
+        if (photoResult.driveLinks && photoResult.driveLinks.length > 0) {
+          retObj.drivePhotoLinks = photoResult.driveLinks;
+        }
+      }
+      retObj.updatedAt = nowIso;
+    } else if (payload.action === 'APPROVE') {
       retObj.status = 'APPROVED';
       retObj.approvedAt = nowIso;
       retObj.approvedBy = payload.actorName;

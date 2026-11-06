@@ -372,8 +372,17 @@
         <!-- [발주닷컴 정통 스타일] 메인 B2B ERP 데이터 그리드 테이블 -->
         <div class="bg-white rounded-lg border border-slate-300 shadow-xs overflow-hidden">
           <!-- 테이블 상단 유틸 바 -->
-          <div class="bg-slate-50 px-3 py-1.5 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-slate-700">
-            <span class="text-slate-800 font-bold" id="dashSearchSummary">전체 0건</span>
+          <div class="bg-slate-50 px-3 py-1.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700">
+            <div class="flex items-center gap-2">
+              <span class="text-slate-800 font-bold" id="dashSearchSummary">전체 0건</span>
+              <span id="dashTotalAmountBadge" class="px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-extrabold">반품금액 합계 0원</span>
+            </div>
+            <div id="bulkErpActionWrap" class="hidden flex items-center gap-2">
+              <span id="bulkErpSelectedCount" class="text-[11px] font-extrabold text-indigo-800">선택 0건</span>
+              <button type="button" onclick="submitBulkErpClose()" class="px-3 py-1 rounded bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-extrabold shadow-xs transition flex items-center gap-1">
+                <span>🧾</span> <span>선택 건 일괄 ERP 마감</span>
+              </button>
+            </div>
           </div>
 
           <!-- ERP 데이터 테이블 -->
@@ -381,6 +390,9 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead class="bg-slate-100 text-slate-800 font-extrabold border-b border-slate-300 sticky top-0 text-[11px] whitespace-nowrap select-none">
                 <tr>
+                  <th class="py-2.5 px-2 text-center w-8 border-r border-slate-200" title="ERP 마감 대상 전체 선택">
+                    <input type="checkbox" id="selectAllErpChk" onchange="toggleSelectAllErp(this.checked)" class="w-3.5 h-3.5 accent-indigo-700 cursor-pointer" />
+                  </th>
                   <th class="py-2.5 px-2 text-center w-10 border-r border-slate-200">No</th>
                   <th class="py-2 px-2 text-center w-24 border-r border-slate-200">접수일</th>
                   <th class="py-2.5 px-2 text-center w-28 border-r border-slate-200">전표번호</th>
@@ -392,7 +404,7 @@
                   <th class="py-2.5 px-2 text-center w-16 border-r border-slate-200">신청자</th>
                   <th class="py-2.5 px-2 text-center w-24 border-r border-slate-200">상태</th>
                   <th class="py-2 px-2.5 min-w-[130px] max-w-[180px] border-r border-slate-200">비고</th>
-                  <th class="py-2.5 px-2 text-center w-20">관리</th>
+                  <th class="py-2.5 px-2 text-center w-24">관리</th>
                 </tr>
               </thead>
               <tbody id="returnsTableBody" class="divide-y divide-slate-200 text-xs">
@@ -401,15 +413,26 @@
         </div>
       </section>
 
-      <!-- TAB 2: 신규 반품 등록 (REGISTER) -->
+      <!-- TAB 2: 신규 반품 등록 / 전표 수정 (REGISTER) -->
       <section id="tab-REGISTER" class="max-w-3xl mx-auto space-y-5 hidden">
         <div id="regNoPermBanner" class="bg-red-50 border-2 border-red-300 rounded-2xl p-4 text-red-800 text-xs sm:text-sm font-bold hidden">
           ⛔ 현재 로그인된 계정(<span id="regNoPermUserName"></span>)은 [반품 등록 권한]이 없습니다. 관리자에게 문의하거나 반품 등록 권한이 있는 계정으로 로그인해 주세요.
         </div>
 
+        <!-- 접수대기 전표 수정 모드 안내 배너 -->
+        <div id="regEditModeBanner" class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hidden">
+          <div class="text-xs sm:text-sm font-extrabold text-amber-950 flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-amber-600 text-white text-[11px] font-black">수정모드</span>
+            <span id="regEditModeTitle">전표 내용을 수정하고 있습니다.</span>
+          </div>
+          <button type="button" onclick="cancelEditReturn()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-amber-300 text-xs font-bold shrink-0">
+            ✕ 수정 취소 (신규 등록으로 전환)
+          </button>
+        </div>
+
         <div class="bg-white rounded-lg p-3 shadow-xs border border-slate-200 flex items-center justify-between">
-          <h2 class="text-sm font-bold text-slate-900">반품 신청</h2>
-          <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">신규</span>
+          <h2 id="regFormTitle" class="text-sm font-bold text-slate-900">반품 신청</h2>
+          <span id="regModeBadge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">신규</span>
         </div>
 
         <!-- 1. 가맹점 및 센터 선택 -->
@@ -485,7 +508,7 @@
         </div>
 
         <button id="submitReturnBtn" type="button" onclick="submitNewReturn()" class="w-full py-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xs transition flex items-center justify-center gap-1.5">
-          <span>✓</span> <span>신청하기</span>
+          <span>✓</span> <span id="submitReturnBtnText">신청하기</span>
         </button>
       </section>
 
@@ -763,17 +786,24 @@
           </div>
 
           <!-- 필터 및 뷰 모드 스위처 -->
-          <div class="mt-6 pt-5 border-t border-slate-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="mt-6 pt-5 border-t border-slate-800/80 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-bold text-slate-400">조회 기간:</span>
               <div class="inline-flex bg-slate-800/90 p-1 rounded-xl border border-slate-700 text-xs">
-                <button onclick="setReportPeriod('ALL')" id="rptPeriod-ALL" class="px-3 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white transition">전체</button>
-                <button onclick="setReportPeriod('TODAY')" id="rptPeriod-TODAY" class="px-3 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white transition">오늘</button>
-                <button onclick="setReportPeriod('WEEK')" id="rptPeriod-WEEK" class="px-3 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white transition">최근 7일</button>
-                <button onclick="setReportPeriod('MONTH')" id="rptPeriod-MONTH" class="px-3 py-1.5 rounded-lg font-bold bg-red-600 text-white shadow-xs transition">이번 달</button>
+                <button onclick="setReportPeriod('TODAY')" id="rptPeriod-TODAY" class="px-2.5 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white transition">오늘</button>
+                <button onclick="setReportPeriod('3DAYS')" id="rptPeriod-3DAYS" class="px-2.5 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white transition">3일</button>
+                <button onclick="setReportPeriod('WEEK')" id="rptPeriod-WEEK" class="px-2.5 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white transition">7일</button>
+                <button onclick="setReportPeriod('MONTH')" id="rptPeriod-MONTH" class="px-2.5 py-1.5 rounded-lg font-bold bg-red-600 text-white shadow-xs transition">이번 달</button>
+                <button onclick="setReportPeriod('ALL')" id="rptPeriod-ALL" class="px-2.5 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white transition">전체</button>
               </div>
 
-              <span class="text-xs font-bold text-slate-400 ml-2">센터:</span>
+              <div class="flex items-center gap-1 bg-slate-800/90 px-2 py-1 rounded-xl border border-slate-700">
+                <input type="date" id="rptDateFrom" onchange="handleReportCustomDate()" class="bg-transparent text-white font-mono font-bold text-[11px] outline-none" />
+                <span class="text-slate-400 font-bold text-xs">~</span>
+                <input type="date" id="rptDateTo" onchange="handleReportCustomDate()" class="bg-transparent text-white font-mono font-bold text-[11px] outline-none" />
+              </div>
+
+              <span class="text-xs font-bold text-slate-400 ml-1">센터:</span>
               <select id="rptCenterSelect" onchange="renderReport()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white border border-slate-700 text-xs font-bold outline-none focus:border-red-500">
                 <option value="ALL">전체 5개 센터</option>
                 <option value="평택">평택센터</option>
@@ -802,11 +832,14 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col justify-between">
               <div class="flex items-center justify-between text-slate-500 text-xs font-extrabold">
-                <span>총 반품 접수 건수</span>
+                <span>총 반품 접수 건수 · 금액</span>
                 <span class="p-1.5 rounded-lg bg-red-50 text-red-600 text-sm">📋</span>
               </div>
               <div class="mt-3">
-                <div class="text-2xl font-black text-slate-900" id="kpiRptTotalReturns">0건</div>
+                <div class="flex items-baseline gap-2">
+                  <span class="text-2xl font-black text-slate-900" id="kpiRptTotalReturns">0건</span>
+                  <span class="text-sm font-extrabold text-blue-700" id="kpiRptTotalAmount">0원</span>
+                </div>
                 <p class="text-[11px] text-slate-400 mt-0.5" id="kpiRptPhotoSummary">첨부 사진 총 0장</p>
               </div>
             </div>
@@ -858,11 +891,12 @@
                   <thead>
                     <tr class="bg-slate-50 text-slate-600 font-extrabold border-b border-slate-200">
                       <th class="py-2.5 px-3">센터구분</th>
-                      <th class="py-2.5 px-3 text-center">총접수</th>
-                      <th class="py-2.5 px-3 text-center">승인완료</th>
-                      <th class="py-2.5 px-3 text-center">회수완료</th>
-                      <th class="py-2.5 px-3 text-center">ERP마감</th>
-                      <th class="py-2.5 px-3 text-center text-amber-700">수량차이</th>
+                      <th class="py-2.5 px-2.5 text-center">총접수</th>
+                      <th class="py-2.5 px-2.5 text-center">승인완료</th>
+                      <th class="py-2.5 px-2.5 text-center">회수완료</th>
+                      <th class="py-2.5 px-2.5 text-center">ERP마감</th>
+                      <th class="py-2.5 px-2.5 text-right text-blue-800">반품금액</th>
+                      <th class="py-2.5 px-2.5 text-center text-amber-700">수량차이</th>
                     </tr>
                   </thead>
                   <tbody id="rptCenterTableBody" class="divide-y divide-slate-100"></tbody>
@@ -888,7 +922,7 @@
                   <h3 class="font-bold text-slate-900 text-sm md:text-base">🥩 품목별 반품 통계 및 사유별 상세 분석</h3>
                   <span id="rptItemTotalBadge" class="px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[11px] font-extrabold">0개 품목</span>
                 </div>
-                <p class="text-[11px] text-slate-400 mt-0.5">품목 행을 클릭하면 해당 품목의 불량사유별 세부 건수·수량·가맹점 내역과 증빙 사진을 확인할 수 있습니다.</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">품목 행을 클릭하면 해당 품목의 불량사유별 세부 건수·수량·반품금액·가맹점 내역과 증빙 사진을 확인할 수 있습니다.</p>
               </div>
               <div class="flex items-center gap-2">
                 <input id="rptItemStatSearch" type="text" oninput="renderReportItemStats()" placeholder="품목명·품목코드 검색..." class="w-full sm:w-56 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-xs outline-none focus:border-red-600" />
@@ -904,6 +938,7 @@
                     <th class="py-2.5 px-2.5 text-center">반품건수</th>
                     <th class="py-2.5 px-2.5 text-right">총 신청수량</th>
                     <th class="py-2.5 px-2.5 text-right">총 회수수량</th>
+                    <th class="py-2.5 px-2.5 text-right">반품금액</th>
                     <th class="py-2.5 px-3">사유별 분포 (클릭 시 사유별 상세)</th>
                     <th class="py-2.5 px-2.5 text-center">증빙사진</th>
                     <th class="py-2.5 px-2.5 text-center w-20">상세보기</th>
@@ -930,6 +965,7 @@
                       <th class="py-2.5 px-3">가맹점명</th>
                       <th class="py-2.5 px-2 text-center">센터</th>
                       <th class="py-2.5 px-2 text-center">반품건수</th>
+                      <th class="py-2.5 px-2.5 text-right">반품금액</th>
                       <th class="py-2.5 px-2 text-center">증빙사진</th>
                     </tr>
                   </thead>
@@ -1139,10 +1175,12 @@
       dashDateFrom: '',
       dashDateTo: '',
       pendingDeleteReturnId: null,
+      editingReturnId: null,
+      selectedErpIds: [],
       onlyDiscrepancy: false,
       mobileSim: false,
       returns: [],
-        reasons: [],
+      reasons: [],
       stores: [],
       items: [],
       notifications: [],
@@ -1375,6 +1413,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       setDashPeriod('3DAYS', true);
+      setReportPeriod('MONTH', true);
       // 초기 로컬 폴백 데이터 즉시 세팅 후 구글 시트 백그라운드 동기화
       const fallback = getLocalFallbackData();
       applyServerData(fallback, true);
@@ -1893,24 +1932,102 @@
     }
 
     // =========================================================================
+    // 품목 공급단가 및 전표 반품금액(공급가 합계) 자동 계산 헬퍼
+    // =========================================================================
+    function getItemUnitPrice(it) {
+      if (!it) return 0;
+      const direct = Number(it.unitPrice ?? it.price ?? 0);
+      if (direct > 0) return direct;
+      const code = String(it.itemCode || it.code || '').trim();
+      const name = String(it.itemName || it.name || '').trim();
+      if (state.items && state.items.length > 0) {
+        const found = state.items.find(m =>
+          (code && code !== '수기' && String(m.code) === code) ||
+          (name && String(m.name) === name)
+        );
+        if (found && Number(found.price) > 0) return Number(found.price);
+      }
+      return 0;
+    }
+
+    function calcItemAmount(it, statusOpt) {
+      if (!it) return 0;
+      const uPrice = getItemUnitPrice(it);
+      const useCollected = statusOpt === 'COLLECTED' || statusOpt === 'ERP_REGISTERED';
+      const qty = useCollected
+        ? Number(it.collectedQty ?? it.requestedQty ?? it.qty ?? 0)
+        : Number(it.requestedQty ?? it.qty ?? 0);
+      return Math.round(uPrice * qty);
+    }
+
+    function calcReturnAmount(ret) {
+      if (!ret || !Array.isArray(ret.items)) return 0;
+      return ret.items.reduce((sum, it) => sum + calcItemAmount(it, ret.status), 0);
+    }
+
+    // =========================================================================
     // 관리자 전용 품질 및 반품 종합 리포트 & 품목별 사진 갤러리 로직
     // =========================================================================
     state.reportFilter = {
       period: 'MONTH',
+      dateFrom: '',
+      dateTo: '',
       center: 'ALL',
       viewMode: 'DASH'
     };
 
-    function setReportPeriod(period) {
-      state.reportFilter.period = period;
-      ['ALL', 'TODAY', 'WEEK', 'MONTH'].forEach(p => {
+    function updateReportPeriodButtonsUI() {
+      ['ALL', 'TODAY', '3DAYS', 'WEEK', 'MONTH'].forEach(p => {
         const btn = document.getElementById('rptPeriod-' + p);
         if (btn) {
-          btn.className = p === period
-            ? 'px-3 py-1.5 rounded-lg font-bold bg-red-600 text-white shadow-xs transition'
-            : 'px-3 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white transition';
+          btn.className = p === state.reportFilter.period
+            ? 'px-2.5 py-1.5 rounded-lg font-bold bg-red-600 text-white shadow-xs transition'
+            : 'px-2.5 py-1.5 rounded-lg font-bold text-slate-400 hover:text-white transition';
         }
       });
+    }
+
+    function setReportPeriod(period, skipRender) {
+      state.reportFilter.period = period;
+      const now = new Date();
+      const todayYmd = getLocalYmd(now);
+
+      if (period === 'TODAY') {
+        state.reportFilter.dateFrom = todayYmd;
+        state.reportFilter.dateTo = todayYmd;
+      } else if (period === '3DAYS') {
+        const d = new Date(now.getTime() - 2 * 86400000);
+        state.reportFilter.dateFrom = getLocalYmd(d);
+        state.reportFilter.dateTo = todayYmd;
+      } else if (period === 'WEEK') {
+        const d = new Date(now.getTime() - 6 * 86400000);
+        state.reportFilter.dateFrom = getLocalYmd(d);
+        state.reportFilter.dateTo = todayYmd;
+      } else if (period === 'MONTH') {
+        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+        state.reportFilter.dateFrom = getLocalYmd(firstDay);
+        state.reportFilter.dateTo = todayYmd;
+      } else if (period === 'ALL') {
+        state.reportFilter.dateFrom = '';
+        state.reportFilter.dateTo = '';
+      }
+
+      const fromEl = document.getElementById('rptDateFrom');
+      const toEl = document.getElementById('rptDateTo');
+      if (fromEl) fromEl.value = state.reportFilter.dateFrom;
+      if (toEl) toEl.value = state.reportFilter.dateTo;
+
+      updateReportPeriodButtonsUI();
+      if (!skipRender) renderReport();
+    }
+
+    function handleReportCustomDate() {
+      const fromEl = document.getElementById('rptDateFrom');
+      const toEl = document.getElementById('rptDateTo');
+      state.reportFilter.dateFrom = fromEl ? fromEl.value : '';
+      state.reportFilter.dateTo = toEl ? toEl.value : '';
+      state.reportFilter.period = 'CUSTOM';
+      updateReportPeriodButtonsUI();
       renderReport();
     }
 
@@ -1936,22 +2053,17 @@
     }
 
     function getFilteredReportReturns() {
-      const now = new Date();
       const center = document.getElementById('rptCenterSelect') ? document.getElementById('rptCenterSelect').value : 'ALL';
+      const dFrom = state.reportFilter.dateFrom;
+      const dTo = state.reportFilter.dateTo;
 
       return state.returns.filter(ret => {
         if (center !== 'ALL' && !String(ret.center || '').includes(center)) return false;
 
-        if (state.reportFilter.period === 'ALL') return true;
-
-        const retDate = new Date(ret.createdAt);
-        if (state.reportFilter.period === 'TODAY') {
-          return retDate.toDateString() === now.toDateString();
-        } else if (state.reportFilter.period === 'WEEK') {
-          const diffDays = (now - retDate) / (1000 * 60 * 60 * 24);
-          return diffDays >= 0 && diffDays <= 7;
-        } else if (state.reportFilter.period === 'MONTH') {
-          return retDate.getFullYear() === now.getFullYear() && retDate.getMonth() === now.getMonth();
+        if (dFrom || dTo) {
+          const rYmd = getReturnDateYmd(ret.createdAt);
+          if (dFrom && rYmd && rYmd < dFrom) return false;
+          if (dTo && rYmd && rYmd > dTo) return false;
         }
         return true;
       });
@@ -1960,11 +2072,18 @@
     function renderReport() {
       if (!state.currentUser || !state.currentUser.canAdmin) return;
 
+      updateReportPeriodButtonsUI();
+      const fromEl = document.getElementById('rptDateFrom');
+      const toEl = document.getElementById('rptDateTo');
+      if (fromEl && fromEl.value !== state.reportFilter.dateFrom) fromEl.value = state.reportFilter.dateFrom;
+      if (toEl && toEl.value !== state.reportFilter.dateTo) toEl.value = state.reportFilter.dateTo;
+
       const returns = getFilteredReportReturns();
 
       // 1. KPI 지표 계산
       const totalReturns = returns.length;
       let totalPhotos = 0;
+      let totalReturnAmount = 0;
       let approvedCount = 0;
       let collectedCount = 0;
       let erpCount = 0;
@@ -1973,6 +2092,7 @@
 
       returns.forEach(r => {
         if (r.photos && r.photos.length) totalPhotos += r.photos.length;
+        totalReturnAmount += calcReturnAmount(r);
         if (r.status === 'APPROVED' || r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') approvedCount++;
         if (r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') collectedCount++;
         if (r.status === 'ERP_REGISTERED') erpCount++;
@@ -1998,6 +2118,7 @@
 
       // KPI UI 업데이트
       const kpiReturns = document.getElementById('kpiRptTotalReturns');
+      const kpiAmount = document.getElementById('kpiRptTotalAmount');
       const kpiPhotos = document.getElementById('kpiRptPhotoSummary');
       const kpiColRate = document.getElementById('kpiRptCollectionRate');
       const kpiColDetail = document.getElementById('kpiRptCollectionDetail');
@@ -2007,6 +2128,7 @@
       const kpiTopShare = document.getElementById('kpiRptTopReasonShare');
 
       if (kpiReturns) kpiReturns.innerText = `${totalReturns}건`;
+      if (kpiAmount) kpiAmount.innerText = `총 반품금액: ${totalReturnAmount.toLocaleString()}원`;
       if (kpiPhotos) kpiPhotos.innerText = `현장 증빙 사진 총 ${totalPhotos}장 첨부`;
       if (kpiColRate) kpiColRate.innerText = `${collectionRate}%`;
       if (kpiColDetail) kpiColDetail.innerText = `회수완료 ${collectedCount}건 / 미회수 ${totalReturns - collectedCount}건 (ERP마감: ${erpCount}건)`;
@@ -2042,12 +2164,13 @@
 
       const centers = ['평택', '영천', '전주', '포천', '제주'];
       const stats = {};
-      centers.forEach(c => stats[c] = { total: 0, approved: 0, collected: 0, erp: 0, disc: 0 });
+      centers.forEach(c => stats[c] = { total: 0, approved: 0, collected: 0, erp: 0, disc: 0, amount: 0 });
 
       returns.forEach(r => {
         const c = (r.center || '').replace(/센터$/, '').trim();
         if (stats[c]) {
           stats[c].total++;
+          stats[c].amount += calcReturnAmount(r);
           if (r.status === 'APPROVED' || r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') stats[c].approved++;
           if (r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') stats[c].collected++;
           if (r.status === 'ERP_REGISTERED') stats[c].erp++;
@@ -2076,6 +2199,7 @@
             <td class="py-2.5 px-3 text-center text-emerald-700 font-bold">${s.collected}건 <span class="text-[10px] text-slate-400">(${colRate}%)</span></td>
             <td class="py-2.5 px-3 text-center text-purple-700 font-bold">${s.erp}건 <span class="text-[10px] text-slate-400">(${erpRate}%)</span></td>
             <td class="py-2.5 px-3 text-center font-bold ${s.disc > 0 ? 'text-amber-600 bg-amber-50/50' : 'text-slate-400'}">${s.disc}건</td>
+            <td class="py-2.5 px-3 text-right font-mono font-extrabold text-red-700">${s.amount.toLocaleString()}원</td>
           </tr>
         `;
       }).join('');
@@ -2170,6 +2294,7 @@
           const unit = String(it.unit || 'EA').trim();
           const reqQty = Number(it.requestedQty ?? it.qty ?? 0);
           const colQty = Number(it.collectedQty ?? reqQty);
+          const itemAmt = calcItemAmount(it, r.status);
           const itemKey = code + '__' + name;
 
           if (query && !name.toLowerCase().includes(query) && !code.toLowerCase().includes(query) && !reasonLabel.toLowerCase().includes(query)) {
@@ -2185,6 +2310,7 @@
               totalCount: 0,
               totalReqQty: 0,
               totalColQty: 0,
+              totalAmount: 0,
               totalPhotos: 0,
               reasonsMap: new Map(),
               entries: []
@@ -2195,6 +2321,7 @@
           grp.totalCount++;
           grp.totalReqQty = Math.round((grp.totalReqQty + reqQty) * 100) / 100;
           grp.totalColQty = Math.round((grp.totalColQty + colQty) * 100) / 100;
+          grp.totalAmount += itemAmt;
           grp.totalPhotos += photos.length;
 
           if (!grp.reasonsMap.has(reasonLabel)) {
@@ -2203,6 +2330,7 @@
               count: 0,
               reqQty: 0,
               colQty: 0,
+              amount: 0,
               photoCount: 0,
               entries: []
             });
@@ -2212,6 +2340,7 @@
           rStat.count++;
           rStat.reqQty = Math.round((rStat.reqQty + reqQty) * 100) / 100;
           rStat.colQty = Math.round((rStat.colQty + colQty) * 100) / 100;
+          rStat.amount += itemAmt;
           rStat.photoCount += photos.length;
 
           const entryObj = {
@@ -2224,6 +2353,7 @@
             reasonLabel: reasonLabel,
             reqQty: reqQty,
             colQty: colQty,
+            amount: itemAmt,
             unit: unit,
             requesterName: r.requesterName || '',
             requesterMemo: r.requesterMemo || '',
@@ -2238,13 +2368,13 @@
 
       const sortedItems = Array.from(itemMap.values()).sort((a, b) => {
         if (b.totalCount !== a.totalCount) return b.totalCount - a.totalCount;
-        return b.totalReqQty - a.totalReqQty;
+        return b.totalAmount - a.totalAmount;
       });
 
       if (badge) badge.innerText = sortedItems.length + '개 품목';
 
       if (sortedItems.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="py-10 text-center text-xs text-slate-400">조회 조건에 해당하는 품목별 반품 내역이 없습니다.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="py-10 text-center text-xs text-slate-400">조회 조건에 해당하는 품목별 반품 내역이 없습니다.</td></tr>';
         return;
       }
 
@@ -2285,6 +2415,7 @@
             <td class="py-2.5 px-2.5 text-center font-extrabold text-red-600">${item.totalCount}건</td>
             <td class="py-2.5 px-2.5 text-right font-mono font-bold text-slate-800">${item.totalReqQty.toLocaleString()}<span class="text-[10px] text-slate-400 ml-0.5">${item.unit}</span></td>
             <td class="py-2.5 px-2.5 text-right font-mono font-bold text-emerald-700">${item.totalColQty.toLocaleString()}<span class="text-[10px] text-slate-400 ml-0.5">${item.unit}</span></td>
+            <td class="py-2.5 px-2.5 text-right font-mono font-extrabold text-red-700 whitespace-nowrap">${item.totalAmount.toLocaleString()}원</td>
             <td class="py-2.5 px-3">
               <div class="flex flex-wrap items-center gap-1">
                 ${reasonBadgesHtml}
@@ -2328,8 +2459,9 @@
                 <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
                   <div class="h-full bg-red-600 rounded-full" style="width: ${pct}%"></div>
                 </div>
-                <div class="text-[11px] text-slate-600 font-semibold pt-0.5">
-                  신청 <strong class="text-slate-900">${rs.reqQty.toLocaleString()}${item.unit}</strong> · 회수 <strong class="text-emerald-700">${rs.colQty.toLocaleString()}${item.unit}</strong>
+                <div class="text-[11px] text-slate-600 font-semibold pt-0.5 flex items-center justify-between">
+                  <span>신청 <strong class="text-slate-900">${rs.reqQty.toLocaleString()}${item.unit}</strong> · 회수 <strong class="text-emerald-700">${rs.colQty.toLocaleString()}${item.unit}</strong></span>
+                  <strong class="text-red-700 font-mono">${rs.amount.toLocaleString()}원</strong>
                 </div>
               </div>
               <div class="pt-1 border-t border-slate-100 flex items-center justify-between gap-1" onclick="event.stopPropagation()">
@@ -2371,6 +2503,7 @@
               </td>
               <td class="py-2 px-2.5 text-right font-mono font-bold text-slate-800">
                 신청 ${entry.reqQty}${entry.unit} / <span class="text-emerald-700">회수 ${entry.colQty}${entry.unit}</span>
+                <span class="block text-[10px] text-red-700 font-extrabold">${entry.amount.toLocaleString()}원</span>
               </td>
               <td class="py-2 px-2.5 text-center">${getStatusBadgeHtml(entry.status, entry.hasDiscrepancy)}</td>
               <td class="py-2 px-2.5 text-slate-600 text-[11px] max-w-[220px] truncate" title="${(entry.requesterMemo || entry.collectionComment || '').replace(/"/g, '&quot;')}">
@@ -2397,11 +2530,11 @@
 
         const detailRowHtml = `
           <tr class="bg-slate-100/90 border-b-2 border-slate-300">
-            <td colspan="8" class="p-4 sm:p-5 space-y-4">
+            <td colspan="9" class="p-4 sm:p-5 space-y-4">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="px-2.5 py-1 rounded-lg bg-[#0f2444] text-white text-xs font-extrabold">🥩 ${item.name}</span>
-                  <span class="text-xs font-bold text-slate-600">불량사유별 세부 집계 (총 ${item.totalCount}건 · 신청 ${item.totalReqQty.toLocaleString()}${item.unit} · 회수 ${item.totalColQty.toLocaleString()}${item.unit})</span>
+                  <span class="text-xs font-bold text-slate-600">불량사유별 세부 집계 (총 ${item.totalCount}건 · 신청 ${item.totalReqQty.toLocaleString()}${item.unit} · 회수 ${item.totalColQty.toLocaleString()}${item.unit} · <strong class="text-red-700">${item.totalAmount.toLocaleString()}원</strong>)</span>
                 </div>
                 <div class="flex items-center gap-2">
                   ${activeReason !== 'ALL' ? `
@@ -2436,7 +2569,7 @@
                         <th class="py-2 px-2.5">반품사유</th>
                         <th class="py-2 px-2.5">접수일자</th>
                         <th class="py-2 px-2.5">센터 · 가맹점명</th>
-                        <th class="py-2 px-2.5 text-right">품목 반품수량</th>
+                        <th class="py-2 px-2.5 text-right">품목 반품수량 / 금액</th>
                         <th class="py-2 px-2.5 text-center">상태</th>
                         <th class="py-2 px-2.5">메모 / 코멘트</th>
                         <th class="py-2 px-2.5">증빙사진 (클릭 시 확대)</th>
@@ -2476,19 +2609,23 @@
       returns.forEach(r => {
         const sName = r.storeName || '미지정매장';
         if (!storeMap[sName]) {
-          storeMap[sName] = { storeName: sName, center: r.center, count: 0, entries: [], lastDate: r.createdAt };
+          storeMap[sName] = { storeName: sName, center: r.center, count: 0, amount: 0, entries: [], lastDate: r.createdAt };
         }
         storeMap[sName].count++;
+        storeMap[sName].amount += calcReturnAmount(r);
         storeMap[sName].entries.push(r);
         if (new Date(r.createdAt) > new Date(storeMap[sName].lastDate)) {
           storeMap[sName].lastDate = r.createdAt;
         }
       });
 
-      const sortedStores = Object.values(storeMap).sort((a, b) => b.count - a.count);
+      const sortedStores = Object.values(storeMap).sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        return b.amount - a.amount;
+      });
 
       if (sortedStores.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">데이터가 없습니다.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-xs text-slate-400">데이터가 없습니다.</td></tr>';
         return;
       }
 
@@ -2509,6 +2646,7 @@
             </td>
             <td class="py-2.5 px-2 text-center text-slate-500">${s.center}</td>
             <td class="py-2.5 px-2 text-center font-extrabold text-red-600">${s.count}건</td>
+            <td class="py-2.5 px-2 text-right font-mono font-bold text-slate-800 whitespace-nowrap">${s.amount.toLocaleString()}원</td>
             <td class="py-2.5 px-2 text-center" onclick="event.stopPropagation()">
               ${storePhotos > 0 ? `
                 <button type="button" onclick="openReportPhotosModal('STORE', '${safeStore}')" class="px-2 py-0.5 rounded bg-red-50 hover:bg-red-100 text-red-700 text-[10px] font-bold border border-red-200 transition shrink-0">
@@ -2523,11 +2661,13 @@
 
         const slipRows = s.entries.map(r => {
           const itemText = (r.items || []).map(i => `${i.itemName || i.name} ${i.requestedQty ?? i.qty ?? 1}${i.unit || ''}`).join(', ') || '-';
+          const rAmt = calcReturnAmount(r);
           const pCount = (r.photos || []).length;
           return `
             <tr class="bg-white hover:bg-slate-50 text-[11px]">
               <td class="py-1.5 px-2.5 text-slate-500 font-mono whitespace-nowrap">${(r.createdAt || '').slice(0, 10)}</td>
               <td class="py-1.5 px-2.5 font-bold text-slate-800">${itemText}</td>
+              <td class="py-1.5 px-2.5 text-right font-mono font-bold text-red-700 whitespace-nowrap">${rAmt.toLocaleString()}원</td>
               <td class="py-1.5 px-2.5 text-center">${getStatusBadgeHtml(r.status, r.hasDiscrepancy)}</td>
               <td class="py-1.5 px-2.5 text-center">
                 ${pCount > 0 ? `
@@ -2545,9 +2685,9 @@
 
         const detailRow = `
           <tr class="bg-slate-100/80 border-b border-slate-200">
-            <td colspan="5" class="p-3 space-y-2">
+            <td colspan="6" class="p-3 space-y-2">
               <div class="flex items-center justify-between text-xs font-bold text-slate-700">
-                <span>🏪 ${s.storeName} 반품 내역 (${s.count}건)</span>
+                <span>🏪 ${s.storeName} 반품 내역 (${s.count}건 · 총 ${s.amount.toLocaleString()}원)</span>
                 ${storePhotos > 0 ? `
                   <button type="button" onclick="openReportPhotosModal('STORE', '${safeStore}')" class="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">
                     📷 매장 전체 사진 (${storePhotos}장)
@@ -2560,6 +2700,7 @@
                     <tr>
                       <th class="py-1.5 px-2.5">접수일자</th>
                       <th class="py-1.5 px-2.5">품목 · 수량</th>
+                      <th class="py-1.5 px-2.5 text-right">반품금액</th>
                       <th class="py-1.5 px-2.5 text-center">상태</th>
                       <th class="py-1.5 px-2.5 text-center">사진</th>
                       <th class="py-1.5 px-2.5 text-center">전표</th>
@@ -3089,20 +3230,26 @@
           returns.forEach(r => {
             const items = (r.items && r.items.length) ? r.items : [{ code: '', name: '', spec: '', unit: '', requestedQty: 1, collectedQty: 1 }];
             items.forEach(it => {
+              const code = it.itemCode || it.code || '수기';
+              const name = it.itemName || it.name || '';
+              const uPrice = getItemUnitPrice(it);
+              const itemAmt = calcItemAmount(it, r.status);
               sheet1Data.push({
                 '반품접수번호': r.id,
                 '접수일시': (r.createdAt || '').slice(0, 19).replace('T', ' '),
                 '가맹점명': r.storeName,
                 '관할물류센터': r.center,
-                '품목코드': it.code || '수기',
-                '품목명': it.name || '',
+                '품목코드': code,
+                '품목명': name,
                 '규격': it.spec || '',
                 '단위': it.unit || '',
+                '공급단가(원)': uPrice,
                 '신청수량': it.requestedQty ?? it.qty ?? 0,
                 '실물회수수량': it.collectedQty ?? (it.requestedQty ?? it.qty ?? 0),
+                '반품금액(원)': itemAmt,
                 '수량차이여부': r.hasDiscrepancy ? '차이발생(Y)' : '일치(N)',
                 '반품사유': r.reasonLabel || '',
-                '진행상태': r.status === 'PENDING' ? '접수대기' : r.status === 'APPROVED' ? '센터승인' : r.status === 'COLLECTED' ? '회수완료' : 'ERP마감완료',
+                '진행상태': r.status === 'PENDING' ? '접수대기' : r.status === 'APPROVED' ? '센터승인' : r.status === 'DISCARD_ONSITE' ? '자체폐기' : r.status === 'COLLECTED' ? '회수완료' : r.status === 'REJECTED' ? '반품반려' : 'ERP마감완료',
                 '신청자(직급)': r.requesterName || '',
                 '신청자메모': r.requesterMemo || '',
                 '승인예정일': r.approvalScheduledDate || '',
@@ -3121,11 +3268,14 @@
           returns.forEach(r => {
             const items = (r.items && r.items.length) ? r.items : [{ code: 'MANUAL', name: r.reasonLabel || '수기품목', unit: '', requestedQty: 1 }];
             items.forEach(it => {
-              const k = `${it.code || '수기'}_${it.name || ''}`;
-              if (!itemStatMap[k]) itemStatMap[k] = { '품목코드': it.code || '수기', '품목명': it.name || '', '단위': it.unit || '', '반품건수': 0, '총신청수량': 0, '총회수수량': 0, '첨부사진수': 0 };
+              const code = it.itemCode || it.code || '수기';
+              const name = it.itemName || it.name || '';
+              const k = `${code}_${name}`;
+              if (!itemStatMap[k]) itemStatMap[k] = { '품목코드': code, '품목명': name, '단위': it.unit || '', '공급단가(원)': getItemUnitPrice(it), '반품건수': 0, '총신청수량': 0, '총회수수량': 0, '총반품금액(원)': 0, '첨부사진수': 0 };
               itemStatMap[k]['반품건수']++;
-              itemStatMap[k]['총신청수량'] += (it.requestedQty ?? it.qty ?? 0);
-              itemStatMap[k]['총회수수량'] += (it.collectedQty ?? it.requestedQty ?? 0);
+              itemStatMap[k]['총신청수량'] += Number(it.requestedQty ?? it.qty ?? 0);
+              itemStatMap[k]['총회수수량'] += Number(it.collectedQty ?? it.requestedQty ?? 0);
+              itemStatMap[k]['총반품금액(원)'] += calcItemAmount(it, r.status);
               itemStatMap[k]['첨부사진수'] += (r.photos ? r.photos.length : 0);
             });
           });
@@ -3136,8 +3286,9 @@
           const storeStatMap = {};
           returns.forEach(r => {
             const s = r.storeName || '미지정';
-            if (!storeStatMap[s]) storeStatMap[s] = { '가맹점명': s, '관할센터': r.center, '총반품건수': 0, '수량차이발생건': 0, '최근접수일': r.createdAt };
+            if (!storeStatMap[s]) storeStatMap[s] = { '가맹점명': s, '관할센터': r.center, '총반품건수': 0, '총반품금액(원)': 0, '수량차이발생건': 0, '최근접수일': r.createdAt };
             storeStatMap[s]['총반품건수']++;
+            storeStatMap[s]['총반품금액(원)'] += calcReturnAmount(r);
             if (r.hasDiscrepancy) storeStatMap[s]['수량차이발생건']++;
             if (new Date(r.createdAt) > new Date(storeStatMap[s]['최근접수일'])) storeStatMap[s]['최근접수일'] = r.createdAt;
           });
@@ -3146,11 +3297,12 @@
 
           // SHEET 4: 센터별 집계
           const centerStatMap = {};
-          ['평택', '영천', '전주', '포천', '제주'].forEach(c => centerStatMap[c] = { '물류센터': c, '총접수건수': 0, '센터승인건수': 0, '회수완료건수': 0, 'ERP마감건수': 0, '수량차이발생건': 0 });
+          ['평택', '영천', '전주', '포천', '제주'].forEach(c => centerStatMap[c] = { '물류센터': c, '총접수건수': 0, '센터승인건수': 0, '회수완료건수': 0, 'ERP마감건수': 0, '수량차이발생건': 0, '총반품금액(원)': 0 });
           returns.forEach(r => {
-            const c = r.center || '기타';
-            if (!centerStatMap[c]) centerStatMap[c] = { '물류센터': c, '총접수건수': 0, '센터승인건수': 0, '회수완료건수': 0, 'ERP마감건수': 0, '수량차이발생건': 0 };
+            const c = (r.center || '기타').replace(/센터$/, '').trim();
+            if (!centerStatMap[c]) centerStatMap[c] = { '물류센터': c, '총접수건수': 0, '센터승인건수': 0, '회수완료건수': 0, 'ERP마감건수': 0, '수량차이발생건': 0, '총반품금액(원)': 0 };
             centerStatMap[c]['총접수건수']++;
+            centerStatMap[c]['총반품금액(원)'] += calcReturnAmount(r);
             if (r.status === 'APPROVED' || r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') centerStatMap[c]['센터승인건수']++;
             if (r.status === 'COLLECTED' || r.status === 'ERP_REGISTERED') centerStatMap[c]['회수완료건수']++;
             if (r.status === 'ERP_REGISTERED') centerStatMap[c]['ERP마감건수']++;
@@ -3163,8 +3315,9 @@
           const reasonStatMap = {};
           returns.forEach(r => {
             const rs = r.reasonLabel || '기타';
-            if (!reasonStatMap[rs]) reasonStatMap[rs] = { '반품사유': rs, '발생건수': 0, '점유율(%)': 0 };
+            if (!reasonStatMap[rs]) reasonStatMap[rs] = { '반품사유': rs, '발생건수': 0, '총반품금액(원)': 0, '점유율(%)': 0 };
             reasonStatMap[rs]['발생건수']++;
+            reasonStatMap[rs]['총반품금액(원)'] += calcReturnAmount(r);
           });
           const totalR = returns.length;
           Object.values(reasonStatMap).forEach(item => {
@@ -3398,6 +3551,128 @@
       return isReturnOwnedByUser(ret, u);
     }
 
+    function canErpCloseReturn(ret) {
+      if (!ret || !state.currentUser || !state.currentUser.canErp) return false;
+      return ret.status === 'COLLECTED' || ret.status === 'DISCARD_ONSITE';
+    }
+
+    function updateBulkErpUI(visibleEligibleIds) {
+      const wrapEl = document.getElementById('bulkErpActionWrap');
+      const countEl = document.getElementById('bulkErpSelectedCount');
+      const selectAllEl = document.getElementById('selectAllErpChk');
+      const eligibleSet = new Set(state.returns.filter(r => canErpCloseReturn(r)).map(r => r.id));
+      state.selectedErpIds = (state.selectedErpIds || []).filter(id => eligibleSet.has(id));
+
+      if (countEl) countEl.innerText = `${state.selectedErpIds.length}건 선택됨`;
+      if (wrapEl) {
+        wrapEl.classList.toggle('hidden', state.selectedErpIds.length === 0);
+        wrapEl.classList.toggle('flex', state.selectedErpIds.length > 0);
+      }
+      if (selectAllEl) {
+        const visList = Array.isArray(visibleEligibleIds) ? visibleEligibleIds : [];
+        selectAllEl.disabled = visList.length === 0;
+        selectAllEl.checked = visList.length > 0 && visList.every(id => state.selectedErpIds.includes(id));
+      }
+    }
+
+    function toggleErpRowCheck(returnId, checked) {
+      const set = new Set(state.selectedErpIds || []);
+      if (checked) set.add(returnId);
+      else set.delete(returnId);
+      state.selectedErpIds = Array.from(set);
+      renderDashboard();
+    }
+
+    function toggleSelectAllErp(checked) {
+      const visibleEligible = (window._lastFilteredDashReturns || [])
+        .filter(r => canErpCloseReturn(r))
+        .map(r => r.id);
+      const set = new Set(state.selectedErpIds || []);
+      if (checked) {
+        visibleEligible.forEach(id => set.add(id));
+      } else {
+        visibleEligible.forEach(id => set.delete(id));
+      }
+      state.selectedErpIds = Array.from(set);
+      renderDashboard();
+    }
+
+    function submitBulkErpClose() {
+      if (!state.currentUser || !state.currentUser.canErp) {
+        showCustomDialog('ERP 전표 마감 권한이 있는 계정만 일괄 마감을 실행할 수 있습니다.', '권한 없음');
+        return;
+      }
+      const targetIds = (state.selectedErpIds || []).slice();
+      if (targetIds.length === 0) {
+        showCustomDialog('일괄 마감할 전표(회수완료 또는 자체폐기 상태)를 먼저 체크해 주세요.');
+        return;
+      }
+
+      const payload = {
+        action: 'BULK_ERP',
+        ids: targetIds,
+        erpSlipNo: '물류담 일괄마감 완료 (' + getLocalYmd(new Date()) + ')',
+        actorName: state.currentUser.name
+      };
+
+      const applyBulkLocally = () => {
+        const nowIso = new Date().toISOString();
+        state.returns.forEach(r => {
+          if (targetIds.includes(r.id)) {
+            r.status = 'ERP_REGISTERED';
+            r.erpRegisteredAt = nowIso;
+            r.erpSlipNo = payload.erpSlipNo;
+          }
+        });
+        state.selectedErpIds = [];
+        saveLocalPreview();
+        renderAll();
+      };
+
+      showLoading(`선택한 ${targetIds.length}건의 전표를 물류담 ERP 마감 완료 상태로 일괄 처리 중...`);
+
+      if (isGasEnv) {
+        google.script.run
+          .withSuccessHandler((res) => {
+            hideLoading();
+            state.selectedErpIds = [];
+            if (res && Array.isArray(res.returns)) {
+              applyServerData(res, false);
+            } else {
+              applyBulkLocally();
+            }
+            showToast({ title: '🧾 일괄 ERP 마감 완료', message: `총 ${targetIds.length}건의 전표가 일괄 마감 처리되었습니다.` });
+          })
+          .withFailureHandler((err) => {
+            hideLoading();
+            applyBulkLocally();
+            showToast({ title: '🧾 일괄 ERP 마감 완료', message: `총 ${targetIds.length}건의 전표가 마감 처리되었습니다.` });
+          })
+          .apiUpdateReturnStatus(payload);
+      } else if (typeof callGasApi === 'function') {
+        callGasApi('updateReturnStatus', payload).then(res => {
+          hideLoading();
+          state.selectedErpIds = [];
+          if (res && Array.isArray(res.returns)) {
+            applyServerData(res, false);
+          } else {
+            applyBulkLocally();
+          }
+          showToast({ title: '🧾 일괄 ERP 마감 완료', message: `총 ${targetIds.length}건의 전표가 일괄 마감 처리되었습니다.` });
+        }).catch(() => {
+          hideLoading();
+          applyBulkLocally();
+          showToast({ title: '🧾 일괄 ERP 마감 완료', message: `총 ${targetIds.length}건의 전표가 마감 처리되었습니다.` });
+        });
+      } else {
+        setTimeout(() => {
+          hideLoading();
+          applyBulkLocally();
+          showToast({ title: '🧾 일괄 ERP 마감 완료', message: `총 ${targetIds.length}건의 전표가 일괄 마감 처리되었습니다.` });
+        }, 250);
+      }
+    }
+
     function renderDashboard() {
       // 1. 센터 탭 라운드 칩 렌더링 (발주닷컴 스타일)
       const centerTabsEl = document.getElementById('centerTabs');
@@ -3496,7 +3771,9 @@
         return true;
       });
 
-      // 건수 요약 텍스트
+      window._lastFilteredDashReturns = filtered;
+
+      // 건수 및 반품금액 합계 요약 텍스트
       const summaryEl = document.getElementById('dashSearchSummary');
       if (summaryEl) {
         const periodInfo = (state.dashDateFrom || state.dashDateTo)
@@ -3505,6 +3782,15 @@
         summaryEl.innerText = `조회 ${filtered.length}건 (${periodInfo})`;
       }
 
+      const totalFilteredAmount = filtered.reduce((acc, r) => acc + calcReturnAmount(r), 0);
+      const amtBadgeEl = document.getElementById('dashTotalAmountBadge');
+      if (amtBadgeEl) {
+        amtBadgeEl.innerText = `총 반품금액 ${totalFilteredAmount.toLocaleString()}원`;
+      }
+
+      const visibleEligibleIds = filtered.filter(r => canErpCloseReturn(r)).map(r => r.id);
+      updateBulkErpUI(visibleEligibleIds);
+
       // 5. [발주닷컴 B2B 데이터 테이블] 바디 렌더링
       const tableBody = document.getElementById('returnsTableBody');
       if (!tableBody) return;
@@ -3512,7 +3798,7 @@
       if (filtered.length === 0) {
         tableBody.innerHTML = `
           <tr>
-            <td colspan="12" class="py-12 text-center text-xs font-bold text-slate-400 bg-slate-50">
+            <td colspan="13" class="py-12 text-center text-xs font-bold text-slate-400 bg-slate-50">
               선택한 조회기간 및 조건에 해당하는 반품 전표가 없습니다.
             </td>
           </tr>
@@ -3523,6 +3809,7 @@
       tableBody.innerHTML = filtered.map((ret, index) => {
         const statusBadge = getStatusBadgeHtml(ret.status, ret.hasDiscrepancy);
         const photoCount = (ret.photos && ret.photos.length) || 0;
+        const slipAmount = calcReturnAmount(ret);
 
         // 품목 요약 (줄바꿈 없이 1줄로 단정하게 정리)
         const itemsList = ret.items || [];
@@ -3533,6 +3820,9 @@
           itemsSummary = itemsList.length > 1
             ? `${firstTxt} <span class="text-slate-400 font-bold">외 ${itemsList.length - 1}건</span>`
             : firstTxt;
+        }
+        if (slipAmount > 0) {
+          itemsSummary += ` <span class="text-[10px] font-mono font-bold text-red-700">(${slipAmount.toLocaleString()}원)</span>`;
         }
 
         // 전체 품목 상세 툴팁
@@ -3573,18 +3863,29 @@
           actionBtnClass = 'bg-indigo-700 hover:bg-indigo-800 text-white font-bold';
         }
 
-        const deleteBtnHtml = canUserDeleteReturn(ret)
-          ? `<button type="button" onclick="event.stopPropagation(); promptDeleteReturn('${ret.id}')" class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 transition ml-1">삭제</button>`
+        const canEditOrDelete = canUserDeleteReturn(ret);
+        const editBtnHtml = canEditOrDelete
+          ? `<button type="button" onclick="event.stopPropagation(); startEditReturn('${ret.id}')" class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-50 hover:bg-amber-500 text-amber-800 hover:text-white border border-amber-300 transition ml-1">수정</button>`
+          : '';
+        const deleteBtnHtml = canEditOrDelete
+          ? `<button type="button" onclick="event.stopPropagation(); promptDeleteReturn('${ret.id}')" class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 transition ml-1">삭제</button>`
           : '';
 
+        const isEligibleErp = canErpCloseReturn(ret);
+        const isCheckedErp = isEligibleErp && (state.selectedErpIds || []).includes(ret.id);
+        const chkCellHtml = isEligibleErp
+          ? `<input type="checkbox" ${isCheckedErp ? 'checked' : ''} onchange="toggleErpRowCheck('${ret.id}', this.checked)" class="w-3.5 h-3.5 rounded accent-indigo-600 cursor-pointer" title="ERP 일괄 마감 선택" />`
+          : `<input type="checkbox" disabled class="w-3.5 h-3.5 rounded opacity-20 cursor-not-allowed" title="회수완료 또는 자체폐기 전표만 일괄 마감 선택 가능" />`;
+
         return `
-          <tr onclick="openActionModal('${ret.id}')" class="hover:bg-blue-50/50 transition cursor-pointer h-10 border-b border-slate-100">
+          <tr onclick="openActionModal('${ret.id}')" class="hover:bg-blue-50/50 transition cursor-pointer h-10 border-b border-slate-100 ${isCheckedErp ? 'bg-indigo-50/60' : ''}">
+            <td class="py-1.5 px-2 text-center border-r border-slate-100" onclick="event.stopPropagation()">${chkCellHtml}</td>
             <td class="py-1.5 px-2 text-center font-mono text-slate-400 border-r border-slate-100 text-[11px]">${index + 1}</td>
             <td class="py-1.5 px-2 text-center font-mono text-slate-600 border-r border-slate-100 whitespace-nowrap text-[11px]">${formatDateStr(ret.createdAt).slice(0, 16)}</td>
             <td class="py-1.5 px-2 text-center font-mono font-bold text-blue-700 border-r border-slate-100 whitespace-nowrap text-[11px] hover:underline">${ret.id}</td>
             <td class="py-1.5 px-2 text-center border-r border-slate-100 whitespace-nowrap text-[11px]"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${ret.center.replace('센터', '')}</span></td>
             <td class="py-1.5 px-3 font-bold text-slate-900 border-r border-slate-100 max-w-[140px] truncate" title="${ret.storeName}">${ret.storeName}</td>
-            <td class="py-1.5 px-3 border-r border-slate-100 text-slate-800 max-w-[220px] truncate" title="${fullItemsTooltip}">${itemsSummary}</td>
+            <td class="py-1.5 px-3 border-r border-slate-100 text-slate-800 max-w-[230px] truncate" title="${fullItemsTooltip}">${itemsSummary}</td>
             <td class="py-1.5 px-2.5 border-r border-slate-100 text-slate-700 max-w-[120px] truncate" title="${ret.reasonLabel}">${ret.reasonLabel}</td>
             <td class="py-1.5 px-1.5 text-center border-r border-slate-100">${photoBadge}</td>
             <td class="py-1.5 px-2 text-center text-slate-600 border-r border-slate-100 whitespace-nowrap text-[11px]">${ret.requesterName.replace('팀장', '').replace('매니저', '').trim()}</td>
@@ -3593,7 +3894,7 @@
             <td class="py-1.5 px-2 text-center whitespace-nowrap">
               <button type="button" onclick="event.stopPropagation(); openActionModal('${ret.id}')" class="px-2 py-0.5 rounded text-[11px] transition ${actionBtnClass}">
                 ${actionBtnText}
-              </button>${deleteBtnHtml}
+              </button>${editBtnHtml}${deleteBtnHtml}
             </td>
           </tr>
         `;
@@ -3710,14 +4011,15 @@ function renderRegistrationStatic() {
       const unit = unitSelect ? unitSelect.value : 'BOX';
       const isWeight = unit === 'kg';
 
-      const manualCode = 'MANUAL-' + Date.now().toString().slice(-4);
-      state.regSelectedItems.push({
-        code: manualCode,
-        name: name,
+      const manualCode = 'M-' + Date.now().toString().slice(-3);
+      state.regLineItems.push({
+        itemCode: manualCode,
+        itemName: name,
         spec: '수기입력',
         unit: unit,
-        isWeight: isWeight,
+        isWeightItem: isWeight,
         requestedQty: qty,
+        collectedQty: qty,
         unitPrice: 0
       });
 
@@ -3847,8 +4149,86 @@ function renderRegistrationStatic() {
 
     function removeRegPhoto(idx) { state.regPhotos.splice(idx, 1); renderRegPhotos(); }
 
+    function startEditReturn(returnId) {
+      const ret = state.returns.find(r => r.id === returnId);
+      if (!ret) return;
+      if (ret.status !== 'PENDING') {
+        showCustomDialog('접수대기 상태인 전표만 수정할 수 있습니다.', '수정 불가');
+        return;
+      }
+      if (!canUserDeleteReturn(ret)) {
+        showCustomDialog('등록한 담당자 본인 또는 관리자만 수정할 수 있습니다.', '권한 없음');
+        return;
+      }
+
+      closeActionModal();
+      state.editingReturnId = ret.id;
+      state.regSelectedStore = {
+        code: ret.storeCode || '직접입력',
+        name: ret.storeName || '',
+        center: ret.center || '평택센터'
+      };
+
+      const storeInput = document.getElementById('regStoreInput');
+      const centerSelect = document.getElementById('regCenterSelect');
+      const memoInput = document.getElementById('regMemoInput');
+      if (storeInput) storeInput.value = ret.storeName || '';
+      if (centerSelect) centerSelect.value = ret.center || '평택센터';
+      if (memoInput) memoInput.value = ret.requesterMemo || '';
+
+      const matchedReason = (state.reasons || []).find(rs => rs.id === ret.reasonId || rs.label === ret.reasonLabel);
+      state.regSelectedReasonId = matchedReason ? matchedReason.id : ((state.reasons[0] && state.reasons[0].id) || 'reason-1');
+
+      state.regLineItems = (ret.items || []).map(it => ({
+        itemCode: it.itemCode || it.code || '수기',
+        itemName: it.itemName || it.name || '반품품목',
+        spec: it.spec || '-',
+        unit: it.unit || 'EA',
+        unitPrice: getItemUnitPrice(it),
+        requestedQty: Number(it.requestedQty ?? it.qty ?? 1),
+        collectedQty: Number(it.collectedQty ?? it.requestedQty ?? it.qty ?? 1),
+        isWeightItem: Boolean(it.isWeightItem)
+      }));
+      state.regPhotos = Array.isArray(ret.photos) ? ret.photos.slice() : [];
+
+      updateEditModeUI();
+      renderRegistrationStatic();
+      renderRegSelectedItems();
+      renderRegPhotos();
+      switchTab('REGISTER');
+    }
+
+    function cancelEditReturn() {
+      resetRegForm();
+      switchTab('DASHBOARD');
+    }
+
+    function updateEditModeUI() {
+      const isEditing = Boolean(state.editingReturnId);
+      const banner = document.getElementById('regEditModeBanner');
+      const bannerTitle = document.getElementById('regEditModeTitle');
+      const formTitle = document.getElementById('regFormTitle');
+      const modeBadge = document.getElementById('regModeBadge');
+      const btnText = document.getElementById('submitReturnBtnText');
+
+      if (banner) banner.classList.toggle('hidden', !isEditing);
+      if (bannerTitle && isEditing) {
+        const ret = state.returns.find(r => r.id === state.editingReturnId);
+        bannerTitle.innerText = `전표 수정 모드 (${state.editingReturnId}${ret ? ' · ' + ret.storeName : ''})`;
+      }
+      if (formTitle) formTitle.innerText = isEditing ? '반품 전표 수정' : '반품 등록';
+      if (modeBadge) {
+        modeBadge.innerText = isEditing ? '전표 수정중' : '신규 접수';
+        modeBadge.className = isEditing
+          ? 'text-[11px] px-2.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 font-bold'
+          : 'text-[11px] px-2.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 font-semibold';
+      }
+      if (btnText) btnText.innerText = isEditing ? '전표 수정 저장' : '반품 등록';
+    }
+
     async function submitNewReturn() {
-      if (!state.currentUser.canRegister) {
+      const isEditing = Boolean(state.editingReturnId);
+      if (!isEditing && !state.currentUser.canRegister) {
         showCustomDialog('현재 로그인된 계정은 [반품 등록 권한]이 없습니다.');
         return;
       }
@@ -3859,6 +4239,87 @@ function renderRegistrationStatic() {
       const center = document.getElementById('regCenterSelect').value;
       const reasonObj = state.reasons.find(r => r.id === state.regSelectedReasonId) || state.reasons[0] || { id: 'reason-1', label: '1. 콜라겐 불량' };
       const memo = document.getElementById('regMemoInput').value.trim();
+
+      if (isEditing) {
+        const targetId = state.editingReturnId;
+        const editPayload = {
+          id: targetId,
+          action: 'EDIT_PENDING',
+          actorName: state.currentUser ? state.currentUser.name : '',
+          storeCode: state.regSelectedStore ? state.regSelectedStore.code : '직접입력',
+          storeName: storeNameInput,
+          center: center,
+          reasonId: reasonObj.id,
+          reasonLabel: reasonObj.label,
+          requesterMemo: memo,
+          items: state.regLineItems,
+          photos: state.regPhotos
+        };
+
+        const applyEditLocally = () => {
+          const ret = state.returns.find(r => r.id === targetId);
+          if (ret) {
+            ret.storeCode = editPayload.storeCode;
+            ret.storeName = editPayload.storeName;
+            ret.center = editPayload.center;
+            ret.reasonId = editPayload.reasonId;
+            ret.reasonLabel = editPayload.reasonLabel;
+            ret.requesterMemo = editPayload.requesterMemo;
+            ret.items = JSON.parse(JSON.stringify(editPayload.items));
+            ret.photos = editPayload.photos.slice();
+          }
+          saveLocalPreview();
+          resetRegForm();
+          renderAll();
+          switchTab('DASHBOARD');
+        };
+
+        showLoading('수정된 전표 내용을 저장하는 중입니다...');
+
+        if (isGasEnv) {
+          google.script.run
+            .withSuccessHandler((res) => {
+              hideLoading();
+              resetRegForm();
+              if (res && Array.isArray(res.returns)) {
+                applyServerData(res, false);
+              } else {
+                applyEditLocally();
+              }
+              switchTab('DASHBOARD');
+              showToast({ title: '✏️ 전표 수정 완료', message: `[${storeNameInput}] 전표(${targetId}) 내용이 수정되었습니다.` });
+            })
+            .withFailureHandler(() => {
+              hideLoading();
+              applyEditLocally();
+              showToast({ title: '✏️ 전표 수정 완료', message: `[${storeNameInput}] 전표(${targetId}) 내용이 수정되었습니다.` });
+            })
+            .apiUpdateReturnStatus(editPayload);
+        } else if (typeof callGasApi === 'function') {
+          callGasApi('updateReturnStatus', editPayload).then(res => {
+            hideLoading();
+            resetRegForm();
+            if (res && Array.isArray(res.returns)) {
+              applyServerData(res, false);
+            } else {
+              applyEditLocally();
+            }
+            switchTab('DASHBOARD');
+            showToast({ title: '✏️ 전표 수정 완료', message: `[${storeNameInput}] 전표(${targetId}) 내용이 수정되었습니다.` });
+          }).catch(() => {
+            hideLoading();
+            applyEditLocally();
+            showToast({ title: '✏️ 전표 수정 완료', message: `[${storeNameInput}] 전표(${targetId}) 내용이 수정되었습니다.` });
+          });
+        } else {
+          setTimeout(() => {
+            hideLoading();
+            applyEditLocally();
+            showToast({ title: '✏️ 전표 수정 완료', message: `[${storeNameInput}] 전표(${targetId}) 내용이 수정되었습니다.` });
+          }, 250);
+        }
+        return;
+      }
 
       const payload = {
         storeCode: state.regSelectedStore ? state.regSelectedStore.code : '직접입력',
@@ -3891,12 +4352,18 @@ function renderRegistrationStatic() {
     }
 
     function resetRegForm() {
+      state.editingReturnId = null;
       state.regSelectedStore = null;
       state.regLineItems = [];
       state.regPhotos = [];
-      document.getElementById('regStoreInput').value = '';
-      document.getElementById('regMemoInput').value = '';
+      const storeInput = document.getElementById('regStoreInput');
+      const memoInput = document.getElementById('regMemoInput');
+      if (storeInput) storeInput.value = '';
+      if (memoInput) memoInput.value = '';
+      updateEditModeUI();
       renderRegistrationStatic();
+      renderRegSelectedItems();
+      renderRegPhotos();
     }
 
     // =========================================================================
@@ -3947,11 +4414,18 @@ function renderRegistrationStatic() {
         ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${ret.photos.map((p, i) => `<a href="${(ret.drivePhotoLinks && ret.drivePhotoLinks[i]) || p}" target="_blank" class="block aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-900"><img src="${p}" class="w-full h-full object-cover hover:scale-105 transition" /></a>`).join('')}</div>`
         : `<div class="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-400">첨부된 사진이 없습니다.</div>`;
 
-      const itemsRowsHtml = state.modalEditableItems.map((it, idx) => `<div class="p-3 flex items-center justify-between gap-2 border-b border-slate-100">
+      const modalTotalAmount = state.modalEditableItems.reduce((sum, it) => sum + calcItemAmount(it, ret.status), 0);
+      const itemsRowsHtml = state.modalEditableItems.map((it, idx) => {
+        const uPrice = getItemUnitPrice(it);
+        const lineAmt = calcItemAmount(it, ret.status);
+        return `<div class="p-3 flex items-center justify-between gap-2 border-b border-slate-100">
         <div>
           <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${it.itemCode || '수기'}</span>
           <span class="font-bold text-sm text-slate-900">${it.itemName || it.name}</span>
-          <div class="text-xs text-slate-500 mt-0.5">요청: <strong>${it.requestedQty} ${it.unit}</strong></div>
+          <div class="text-xs text-slate-500 mt-0.5">
+            요청: <strong>${it.requestedQty} ${it.unit}</strong>
+            ${uPrice > 0 ? `<span class="ml-2 text-slate-400">단가 ${uPrice.toLocaleString()}원 · 합계 <strong class="text-red-700">${lineAmt.toLocaleString()}원</strong></span>` : ''}
+          </div>
         </div>
         <div class="text-right">
           <span class="block text-[10px] font-bold text-emerald-700">회수수량</span>
@@ -3960,7 +4434,8 @@ function renderRegistrationStatic() {
             : `<span class="font-extrabold text-sm text-emerald-700">${it.collectedQty !== undefined ? it.collectedQty : it.requestedQty} ${it.unit}</span>`
           }
         </div>
-      </div>`).join('');
+      </div>`;
+      }).join('');
 
       let actionPanelHtml = '';
 
@@ -4059,7 +4534,10 @@ function renderRegistrationStatic() {
 
         if (canUserDeleteReturn(ret)) {
           actionPanelHtml += `
-            <div class="pt-2 border-t border-slate-200 mt-2">
+            <div class="pt-2 border-t border-slate-200 mt-2 grid grid-cols-2 gap-2">
+              <button type="button" onclick="startEditReturn('${ret.id}')" class="w-full py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-500 text-amber-800 hover:text-white border border-amber-300 font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
+                <span>✏️</span> <span>전표 내용 수정</span>
+              </button>
               <button type="button" onclick="promptDeleteReturn('${ret.id}')" class="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-red-50 text-red-600 border border-red-300 font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
                 <span>🗑️</span> <span>접수 취소 (전표 삭제)</span>
               </button>
@@ -4178,7 +4656,10 @@ function renderRegistrationStatic() {
             ${photosHtml}
           </div>
           <div class="rounded-xl border border-slate-200 overflow-hidden">
-            <div class="bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700">품목 / 수량</div>
+            <div class="bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700 flex items-center justify-between">
+              <span>품목 / 수량</span>
+              ${modalTotalAmount > 0 ? `<span class="text-red-700 font-extrabold">총 반품금액: ${modalTotalAmount.toLocaleString()}원</span>` : ''}
+            </div>
             ${itemsRowsHtml}
           </div>
           ${actionPanelHtml}
@@ -4800,17 +5281,21 @@ function renderRegistrationStatic() {
         (ret.items || []).forEach(it => {
           const q = (ret.status === 'COLLECTED' || ret.status === 'ERP_REGISTERED') ? Number(it.collectedQty) : Number(it.requestedQty);
           const isJeonju = ret.center.includes('전주');
+          const uPrice = getItemUnitPrice(it);
+          const itemAmt = calcItemAmount(it, ret.status);
           rows.push({
             '접수번호': ret.id,
             '접수일시': formatDateStr(ret.createdAt),
             '진행상태': ret.status,
             '관할센터': ret.center,
             '가맹점명': ret.storeName,
-            '품목코드': it.itemCode,
-            '품명': it.itemName,
-            '단위': it.unit,
+            '품목코드': it.itemCode || it.code || '수기',
+            '품명': it.itemName || it.name || '',
+            '단위': it.unit || '',
+            '공급단가(원)': uPrice,
             '요청수량': it.requestedQty,
             '실회수수량': q,
+            '반품금액(원)': itemAmt,
             '차이여부': ret.hasDiscrepancy ? '차이있음' : '100%일치',
             '[물류담]납품수량칸': isJeonju ? -q : 0,
             '[물류담]반품수량칸': isJeonju ? 0 : q,
