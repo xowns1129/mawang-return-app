@@ -326,10 +326,10 @@
               <div class="flex flex-wrap items-center gap-2">
                 <div class="inline-flex rounded-xl bg-slate-100/90 p-1 gap-0.5">
                   <button type="button" id="dashPeriodBtn-TODAY" onclick="setDashPeriod('TODAY')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">오늘</button>
-                  <button type="button" id="dashPeriodBtn-3DAYS" onclick="setDashPeriod('3DAYS')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-white text-slate-900 shadow-xs">3일</button>
+                  <button type="button" id="dashPeriodBtn-3DAYS" onclick="setDashPeriod('3DAYS')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">3일</button>
                   <button type="button" id="dashPeriodBtn-7DAYS" onclick="setDashPeriod('7DAYS')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">7일</button>
                   <button type="button" id="dashPeriodBtn-1MONTH" onclick="setDashPeriod('1MONTH')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">1개월</button>
-                  <button type="button" id="dashPeriodBtn-ALL" onclick="setDashPeriod('ALL')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">전체</button>
+                  <button type="button" id="dashPeriodBtn-ALL" onclick="setDashPeriod('ALL')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-white text-slate-900 shadow-xs">전체</button>
                 </div>
                 <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-1">
                   <input type="date" id="dashDateFrom" onchange="handleDashCustomDate()" class="bg-transparent font-mono font-medium text-[11px] text-slate-700 outline-none" />
@@ -1182,7 +1182,7 @@
       adminSubTab: 'USERS',
       selectedCenterFilter: '전체센터',
       selectedStatusFilter: 'ALL',
-      dashPeriod: '3DAYS',
+      dashPeriod: 'ALL',
       dashDateFrom: '',
       dashDateTo: '',
       pendingDeleteReturnId: null,
@@ -1964,7 +1964,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      setDashPeriod('3DAYS', true);
+      setDashPeriod('ALL', true);
       setReportPeriod('MONTH', true);
       // 초기 로컬 폴백 데이터 즉시 세팅 후 구글 시트 백그라운드 동기화
       const fallback = getLocalFallbackData();
@@ -4426,8 +4426,13 @@
       if (filtered.length === 0) {
         tableBody.innerHTML = `
           <tr>
-            <td colspan="13" class="py-20 text-center text-xs font-medium text-slate-400">
-              선택한 조회기간 및 조건에 해당하는 반품 전표가 없습니다.
+            <td colspan="13" class="py-16 text-center text-xs font-medium text-slate-400">
+              <div class="space-y-2">
+                <p>선택한 조회기간 및 조건에 해당하는 반품 전표가 없습니다.</p>
+                <button type="button" onclick="setDashPeriod('ALL')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">
+                  전체 기간 전표 조회하기
+                </button>
+              </div>
             </td>
           </tr>
         `;
