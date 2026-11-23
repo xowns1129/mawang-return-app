@@ -453,7 +453,10 @@
 
         <!-- 3. 반품 사유 선택 및 등록자 추가 메모 -->
         <div class="surface-card rounded-xl p-3.5 sm:p-4 space-y-2.5">
-          <h3 class="font-semibold text-slate-900 text-sm border-b border-slate-100 pb-3">3. 반품 사유 및 상세 메모</h3>
+          <div class="flex flex-wrap items-center justify-between gap-1 border-b border-slate-100 pb-3">
+            <h3 class="font-semibold text-slate-900 text-sm">3. 반품 사유 및 상세 메모</h3>
+            <span id="regReasonCategoryBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">전체 사유</span>
+          </div>
           <div id="reasonRadioGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
           <div class="pt-1">
             <label class="block text-xs font-medium text-slate-500 mb-1.5">상세 메모</label>
@@ -2686,13 +2689,16 @@
           : [{ itemCode: '수기', itemName: r.reasonLabel || '반품품목', unit: 'EA', requestedQty: 1, collectedQty: 1 }];
 
         items.forEach(it => {
-          const code = String(it.itemCode || it.code || '수기').trim();
-          const name = String(it.itemName || it.name || '품목').trim();
-          const unit = String(it.unit || 'EA').trim();
+          const rawCode = String(it.itemCode || it.code || '수기').trim();
+          const rawName = String(it.itemName || it.name || '품목').trim();
+          const name = normalizePorkItemName(rawName);
+          const isMergedPork = PORK_BASE_NAMES.includes(name);
+          const code = isMergedPork ? '원육통합' : rawCode;
+          const unit = isMergedPork ? 'kg' : String(it.unit || 'EA').trim();
           const reqQty = Number(it.requestedQty ?? it.qty ?? 0);
           const colQty = Number(it.collectedQty ?? reqQty);
           const itemAmt = calcItemAmount(it, r.status);
-          const itemKey = code + '__' + name;
+          const itemKey = isMergedPork ? ('MERGED__' + name) : (rawCode + '__' + name);
 
           if (query && !name.toLowerCase().includes(query) && !code.toLowerCase().includes(query) && !reasonLabel.toLowerCase().includes(query)) {
             return;
@@ -4229,7 +4235,7 @@
             <td class="py-1.5 px-2.5 text-center" onclick="event.stopPropagation()">${chkCellHtml}</td>
             <td class="py-1.5 px-1 text-center font-mono tabular-nums text-slate-400 text-[10.5px]">${index + 1}</td>
             <td class="py-1.5 px-2.5 font-mono tabular-nums text-slate-500 whitespace-nowrap text-[11px]">${formatDateStr(ret.createdAt).slice(0, 10)}</td>
-            <td class="py-1.5 px-2.5 font-mono tabular-nums font-medium text-slate-800 whitespace-nowrap text-[11px]">${ret.id}</td>
+            <td class="py-1.5 px-2.5 font-mono tabular-nums font-medium text-slate-800 whitespace-nowrap text-[11px]">${(ret.status === 'ERP_REGISTERED' && ret.erpRegisteredAt) ? formatDateStr(ret.erpRegisteredAt).slice(0, 10) : ''}</td>
             <td class="py-1.5 px-2 text-center whitespace-nowrap text-[11px]"><span class="inline-block w-11 py-0.5 rounded bg-slate-100 text-slate-600 font-medium text-[10.5px]">${ret.center.replace('센터', '')}</span></td>
             <td class="py-1.5 px-2.5 font-semibold text-slate-900 max-w-[130px] truncate text-xs" title="${ret.storeName}">${ret.storeName}</td>
             <td class="py-1.5 px-2.5 text-slate-700 max-w-[230px] truncate text-xs tabular-nums" title="${fullItemsTooltip}">${itemsSummary}</td>
@@ -4306,7 +4312,7 @@
               <div onclick="openActionModal('${ret.id}')" class="surface-card rounded-2xl p-4 shadow-2xs hover:shadow-xs transition active:scale-[0.99] cursor-pointer space-y-3">
                 <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                   <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                    <span class="font-mono font-bold text-slate-800 text-xs">${ret.id}</span>
+                    ${(ret.status === 'ERP_REGISTERED' && ret.erpRegisteredAt) ? `<span class="font-mono font-bold text-slate-800 text-xs">완료 ${formatDateStr(ret.erpRegisteredAt).slice(0, 10)}</span>` : ''}
                     <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${ret.center.replace('센터', '')}센터</span>
                     <span class="text-slate-400 font-mono text-[10px] tabular-nums">${formatDateStr(ret.createdAt).slice(0, 10)}</span>
                   </div>
@@ -4356,11 +4362,114 @@
       state.onlyDiscrepancy = !state.onlyDiscrepancy;
       renderDashboard();
     }
+    // =========================================================================
+    // 품목 유형별 맞춤 반품사유 카탈로그 (족발류 / 보쌈 / 일반품목) & (R) 통합 헬퍼
+    // =========================================================================
+    const JOKBAL_NAMES = ['F족발', 'B족발', 'J족발', '무뼈족', '미니족'];
+    const PORK_BASE_NAMES = ['F족발', 'B족발', 'J족발', '무뼈족', '미니족', 'D보쌈'];
+
+    function normalizePorkItemName(name) {
+      const raw = String(name || '').trim();
+      const noR = raw.replace(/\(R\)/gi, '').trim();
+      for (const base of PORK_BASE_NAMES) {
+        if (noR === base || noR.startsWith(base)) return base;
+      }
+      return raw;
+    }
+
+    function detectItemCategory(name) {
+      const n = String(name || '').trim();
+      const noR = n.replace(/\(R\)/gi, '').trim();
+      if (JOKBAL_NAMES.some(k => noR === k || noR.startsWith(k))) return 'JOKBAL';
+      if (noR === 'D보쌈' || noR.startsWith('D보쌈') || noR === '보쌈') return 'BOSSAM';
+      return 'GENERAL';
+    }
+
+    const CATEGORY_REASONS_MAP = {
+      JOKBAL: [
+        { id: 'jok-1', label: '콜라겐 불량' },
+        { id: 'jok-2', label: '진공 풀림' },
+        { id: 'jok-3', label: '형태 불량 / 멍·파손' },
+        { id: 'jok-4', label: '중량·수량 미달' },
+        { id: 'jok-5', label: '변질 / 이취' },
+        { id: 'etc',   label: '기타' }
+      ],
+      BOSSAM: [
+        { id: 'bos-1', label: '형태 불량 / 멍·파손' },
+        { id: 'bos-2', label: '비계 / 지방 과다' },
+        { id: 'bos-3', label: '진공 풀림' },
+        { id: 'bos-4', label: '변질 / 이취' },
+        { id: 'etc',   label: '기타' }
+      ],
+      GENERAL: [
+        { id: 'gen-1', label: '포장 터짐 / 용기·제품 파손' },
+        { id: 'gen-2', label: '가맹점 오발주 / 미사용' },
+        { id: 'gen-3', label: '과숙성 / 변질·이취' },
+        { id: 'gen-4', label: '출고오류 / 미출고·오배송' },
+        { id: 'gen-5', label: '소비기한 임박·경과' },
+        { id: 'etc',   label: '기타' }
+      ]
+    };
+
+    function getActiveReasonsForReg() {
+      const items = state.regLineItems || [];
+      if (items.length === 0) {
+        return {
+          badgeText: '전체 사유 (품목 선택 시 맞춤 전환)',
+          list: (state.reasons || []).filter(r => r.active !== false)
+        };
+      }
+      const cats = new Set(items.map(it => detectItemCategory(it.itemName || it.name)));
+      const merged = [];
+      const seenLabels = new Set();
+      let badgeParts = [];
+      if (cats.has('JOKBAL')) {
+        badgeParts.push('족발류');
+        CATEGORY_REASONS_MAP.JOKBAL.forEach(r => {
+          if (r.id !== 'etc' && !seenLabels.has(r.label)) { seenLabels.add(r.label); merged.push(r); }
+        });
+      }
+      if (cats.has('BOSSAM')) {
+        badgeParts.push('보쌈');
+        CATEGORY_REASONS_MAP.BOSSAM.forEach(r => {
+          if (r.id !== 'etc' && !seenLabels.has(r.label)) { seenLabels.add(r.label); merged.push(r); }
+        });
+      }
+      if (cats.has('GENERAL')) {
+        badgeParts.push('일반품목');
+        CATEGORY_REASONS_MAP.GENERAL.forEach(r => {
+          if (r.id !== 'etc' && !seenLabels.has(r.label)) { seenLabels.add(r.label); merged.push(r); }
+        });
+      }
+      merged.push({ id: 'etc', label: '기타' });
+      return {
+        badgeText: badgeParts.join(' · ') + ' 맞춤 사유',
+        list: merged
+      };
+    }
+
+    function findReasonById(reasonId) {
+      const all = [
+        ...(state.reasons || []),
+        ...CATEGORY_REASONS_MAP.JOKBAL,
+        ...CATEGORY_REASONS_MAP.BOSSAM,
+        ...CATEGORY_REASONS_MAP.GENERAL
+      ];
+      return all.find(r => r.id === reasonId);
+    }
+
 function renderRegistrationStatic() {
       const reasonEl = document.getElementById('reasonRadioGrid');
-      if (reasonEl && state.reasons) {
-        const cur = state.regSelectedReasonId || (state.reasons[0] && state.reasons[0].id);
-        reasonEl.innerHTML = state.reasons.filter(r => r.active !== false).map(r => {
+      const badgeEl = document.getElementById('regReasonCategoryBadge');
+      const { badgeText, list } = getActiveReasonsForReg();
+      if (badgeEl) badgeEl.innerText = badgeText;
+      if (reasonEl && list) {
+        const validIds = new Set(list.map(r => r.id));
+        if (!state.regSelectedReasonId || !validIds.has(state.regSelectedReasonId)) {
+          state.regSelectedReasonId = list[0] ? list[0].id : 'etc';
+        }
+        const cur = state.regSelectedReasonId;
+        reasonEl.innerHTML = list.map(r => {
           const isSel = r.id === cur;
           const selCls = isSel ? 'border-slate-900 bg-slate-50 text-slate-900 font-semibold' : 'border-slate-200 hover:border-slate-300 text-slate-600 bg-white font-medium';
           return `
@@ -4467,6 +4576,7 @@ function renderRegistrationStatic() {
       if (nameInput) nameInput.value = '';
       if (qtyInput) qtyInput.value = '1';
       renderRegSelectedItems();
+      renderRegistrationStatic();
       showToast({ title: '✍️ 품목 추가', message: `수기 품목 [${name}] (${qty}${unit}) 추가됨` });
     }
 
@@ -4492,6 +4602,7 @@ function renderRegistrationStatic() {
       document.getElementById('regItemInput').value = '';
       document.getElementById('itemDropdown').classList.add('hidden');
       renderRegSelectedItems();
+      renderRegistrationStatic();
     }
 
     function addManualItem() {
@@ -4511,6 +4622,7 @@ function renderRegistrationStatic() {
       document.getElementById('regItemInput').value = '';
       document.getElementById('itemDropdown').classList.add('hidden');
       renderRegSelectedItems();
+      renderRegistrationStatic();
     }
 
     function renderRegSelectedItems() {
@@ -4542,6 +4654,7 @@ function renderRegistrationStatic() {
     function removeRegItem(idx) {
       state.regLineItems.splice(idx, 1);
       renderRegSelectedItems();
+      renderRegistrationStatic();
     }
 
     async function handlePhotoFiles(fileList) {
@@ -4678,7 +4791,7 @@ function renderRegistrationStatic() {
       if (state.regLineItems.length === 0) { showCustomDialog('반품할 품목을 최소 1개 이상 추가해 주세요.'); return; }
 
       const center = document.getElementById('regCenterSelect').value;
-      const reasonObj = state.reasons.find(r => r.id === state.regSelectedReasonId) || state.reasons[0] || { id: 'reason-1', label: '1. 콜라겐 불량' };
+      const reasonObj = findReasonById(state.regSelectedReasonId) || state.reasons[0] || { id: 'etc', label: '기타' };
       const memo = document.getElementById('regMemoInput').value.trim();
 
       if (isEditing) {
