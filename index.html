@@ -4069,9 +4069,10 @@
         }
         const mBtn = document.getElementById('mobNav-' + t);
         if (mBtn) {
-          mBtn.className = t === tab
-            ? 'relative flex flex-col items-center py-1 px-2.5 rounded-lg text-slate-900 font-bold'
-            : 'relative flex flex-col items-center py-1 px-2.5 rounded-lg text-slate-400 font-medium';
+          const wasHidden = mBtn.classList.contains('hidden');
+          mBtn.className = (wasHidden ? 'hidden ' : '') + (t === tab
+            ? 'relative flex-1 min-w-0 flex flex-col items-center justify-center py-1 rounded-xl text-slate-900 font-bold transition'
+            : 'relative flex-1 min-w-0 flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 font-medium transition');
         }
       });
       if (tab === 'REPORT') {
@@ -5116,6 +5117,13 @@ function renderRegistrationStatic() {
       const storeNameInput = document.getElementById('regStoreInput').value.trim();
       if (!storeNameInput) { showCustomDialog('반품할 가맹점을 선택하거나 입력해 주세요.'); return; }
       if (state.regLineItems.length === 0) { showCustomDialog('반품할 품목을 최소 1개 이상 추가해 주세요.'); return; }
+      if (!state.regPhotos || state.regPhotos.length === 0) {
+        showCustomDialog('사진 등록 부탁드립니다.', '사진 첨부 필수');
+        setTimeout(() => { closeCustomDialog(); }, 1800);
+        const photoEl = document.getElementById('photoCounterBadge');
+        if (photoEl && photoEl.scrollIntoView) photoEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
 
       const center = document.getElementById('regCenterSelect').value;
       const reasonObj = findReasonById(state.regSelectedReasonId) || state.reasons[0] || { id: 'etc', label: '기타' };
