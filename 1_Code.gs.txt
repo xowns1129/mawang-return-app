@@ -386,9 +386,11 @@ function apiGetAppData() {
     const rows = itemSheet.getRange(2, 1, itemSheet.getLastRow() - 1, 6).getValues();
     rows.forEach(r => {
       if (!r[1]) return;
+      const itemNameStr = String(r[1]).trim();
+      if (itemNameStr.toUpperCase().indexOf('(R)') !== -1) return;
       items.push({
         code: String(r[0] || '').trim(),
-        name: String(r[1]).trim(),
+        name: itemNameStr,
         spec: String(r[2] || '').trim(),
         unit: String(r[3] || 'EA').trim(),
         price: Number(r[4] || 0),

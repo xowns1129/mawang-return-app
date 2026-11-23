@@ -4491,7 +4491,7 @@
         let itemsSummary = '-';
         if (itemsList.length > 0) {
           const first = itemsList[0];
-          const firstTxt = `${first.itemName || first.name} ${first.collectedQty !== undefined ? first.collectedQty : first.requestedQty}${first.unit}`;
+          const firstTxt = `${normalizePorkItemName(first.itemName || first.name)} ${first.collectedQty !== undefined ? first.collectedQty : first.requestedQty}${first.unit}`;
           itemsSummary = itemsList.length > 1
             ? `${firstTxt} <span class="text-slate-400 font-normal">외 ${itemsList.length - 1}건</span>`
             : firstTxt;
@@ -4500,7 +4500,7 @@
           itemsSummary += ` <span class="text-[11px] font-mono text-slate-400 ml-1">${slipAmount.toLocaleString()}원</span>`;
         }
 
-        const fullItemsTooltip = itemsList.map(i => `${i.itemName || i.name}: 요청 ${i.requestedQty}${i.unit} (회수 ${i.collectedQty !== undefined ? i.collectedQty : i.requestedQty}${i.unit})`).join('\n');
+        const fullItemsTooltip = itemsList.map(i => `${normalizePorkItemName(i.itemName || i.name)}: 요청 ${i.requestedQty}${i.unit} (회수 ${i.collectedQty !== undefined ? i.collectedQty : i.requestedQty}${i.unit})`).join('\n');
 
         const photoBadge = photoCount > 0
           ? `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium text-[10px] whitespace-nowrap">${photoCount}장</span>`
@@ -4595,7 +4595,7 @@
             let itemsSummary = '-';
             if (itemsList.length > 0) {
               const first = itemsList[0];
-              const firstTxt = `${first.itemName || first.name} ${first.collectedQty !== undefined ? first.collectedQty : first.requestedQty}${first.unit}`;
+              const firstTxt = `${normalizePorkItemName(first.itemName || first.name)} ${first.collectedQty !== undefined ? first.collectedQty : first.requestedQty}${first.unit}`;
               itemsSummary = itemsList.length > 1
                 ? `${firstTxt} 외 ${itemsList.length - 1}건`
                 : firstTxt;
@@ -4683,22 +4683,25 @@
     // =========================================================================
     // 품목 유형별 맞춤 반품사유 카탈로그 (족발류 / 보쌈 / 일반품목) & (R) 통합 헬퍼
     // =========================================================================
-    const JOKBAL_NAMES = ['F족발', 'B족발', 'J족발', '무뼈족', '미니족'];
-    const PORK_BASE_NAMES = ['F족발', 'B족발', 'J족발', '무뼈족', '미니족', 'D보쌈'];
+    const JOKBAL_NAMES = ['F족발', 'B족발', 'J족발', 'T족발', '무뼈족', '미니족'];
+    const PORK_BASE_NAMES = ['F족발', 'B족발', 'J족발', 'T족발', '무뼈족', '미니족', 'D보쌈'];
 
     function normalizePorkItemName(name) {
       const raw = String(name || '').trim();
-      const noR = raw.replace(/\(R\)/gi, '').trim();
+      if (!raw) return '';
+      const noR = raw.replace(/\(R\)/gi, '').replace(/\(r\)/gi, '').trim();
       for (const base of PORK_BASE_NAMES) {
         if (noR === base || noR.startsWith(base)) return base;
       }
-      return raw;
+      return noR;
     }
 
     function detectItemCategory(name) {
       const n = String(name || '').trim();
-      const noR = n.replace(/\(R\)/gi, '').trim();
-      if (JOKBAL_NAMES.some(k => noR === k || noR.startsWith(k))) return 'JOKBAL';
+      const noR = n.replace(/\(R\)/gi, '').replace(/\(r\)/gi, '').trim();
+      // 소스, 김치, 용기, 만두 등 가공식품/부자재는 일반품목으로 우선 분류
+      if (/소스|김치|용기|만두|닭발|필름|양념/.test(noR)) return 'GENERAL';
+      if (JOKBAL_NAMES.some(k => noR === k || noR.startsWith(k)) || noR.includes('족발')) return 'JOKBAL';
       if (noR === 'D보쌈' || noR.startsWith('D보쌈') || noR === '보쌈') return 'BOSSAM';
       return 'GENERAL';
     }
@@ -4733,8 +4736,8 @@
       const items = state.regLineItems || [];
       if (items.length === 0) {
         return {
-          badgeText: '전체 사유 (품목 선택 시 맞춤 전환)',
-          list: (state.reasons || []).filter(r => r.active !== false)
+          badgeText: '품목 선택 대기 중',
+          list: []
         };
       }
       const cats = new Set(items.map(it => detectItemCategory(it.itemName || it.name)));
@@ -4782,27 +4785,32 @@ function renderRegistrationStatic() {
       const { badgeText, list } = getActiveReasonsForReg();
       if (badgeEl) badgeEl.innerText = badgeText;
       if (reasonEl && list) {
-        const validIds = new Set(list.map(r => r.id));
-        if (!state.regSelectedReasonId || !validIds.has(state.regSelectedReasonId)) {
-          state.regSelectedReasonId = list[0] ? list[0].id : 'etc';
+        if (list.length === 0) {
+          reasonEl.innerHTML = `<div class="sm:col-span-2 text-center py-5 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-slate-500 text-xs">위 <strong>[2. 반품 품목 및 수량]</strong>에서 품목을 선택하면<br class="sm:hidden" /> <strong>족발류 · 보쌈 · 일반품목</strong> 맞춤 반품사유가 자동으로 표시됩니다.</div>`;
+        } else {
+          const validIds = new Set(list.map(r => r.id));
+          if (!state.regSelectedReasonId || !validIds.has(state.regSelectedReasonId)) {
+            state.regSelectedReasonId = list[0] ? list[0].id : 'etc';
+          }
+          const cur = state.regSelectedReasonId;
+          reasonEl.innerHTML = list.map(r => {
+            const isSel = r.id === cur;
+            const selCls = isSel ? 'border-slate-900 bg-slate-50 text-slate-900 font-semibold' : 'border-slate-200 hover:border-slate-300 text-slate-600 bg-white font-medium';
+            return `
+              <label onclick="selectReason('${r.id}')" class="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition text-xs ${selCls}">
+                <input type="radio" name="regReasonRadio" value="${r.id}" ${isSel ? 'checked' : ''} class="w-3.5 h-3.5 accent-slate-900 focus:ring-0 cursor-pointer" />
+                <span class="truncate">${r.label}</span>
+              </label>
+            `;
+          }).join('');
         }
-        const cur = state.regSelectedReasonId;
-        reasonEl.innerHTML = list.map(r => {
-          const isSel = r.id === cur;
-          const selCls = isSel ? 'border-slate-900 bg-slate-50 text-slate-900 font-semibold' : 'border-slate-200 hover:border-slate-300 text-slate-600 bg-white font-medium';
-          return `
-            <label onclick="selectReason('${r.id}')" class="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition text-xs ${selCls}">
-              <input type="radio" name="regReasonRadio" value="${r.id}" ${isSel ? 'checked' : ''} class="w-3.5 h-3.5 accent-slate-900 focus:ring-0 cursor-pointer" />
-              <span class="truncate">${r.label}</span>
-            </label>
-          `;
-        }).join('');
       }
       const quickEl = document.getElementById('quickItemsChips');
       if (quickEl && state.items) {
-        quickEl.innerHTML = state.items.slice(0, 5).map(it => `
-          <button type="button" onclick="selectItemForReg('${it.code}')" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-600 text-xs font-medium transition">
-            + ${it.name}
+        const cleanQuick = state.items.filter(it => !String(it.name || '').toUpperCase().includes('(R)')).slice(0, 6);
+        quickEl.innerHTML = cleanQuick.map(it => `
+          <button type="button" onclick="selectItemForReg('${it.code}')" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-600 text-xs font-medium transition">
+            + ${normalizePorkItemName(it.name)}
           </button>
         `).join('');
       }
@@ -4832,7 +4840,7 @@ function renderRegistrationStatic() {
     function handleItemSearch(val) {
       const q = (val || '').trim().toLowerCase();
       const dd = document.getElementById('itemDropdown');
-      const matches = state.items.filter(it => !q || it.name.toLowerCase().includes(q) || String(it.code).toLowerCase().includes(q)).slice(0, 30);
+      const matches = state.items.filter(it => !String(it.name || '').toUpperCase().includes('(R)') && (!q || it.name.toLowerCase().includes(q) || String(it.code).toLowerCase().includes(q))).slice(0, 30);
       if (matches.length === 0) { dd.classList.add('hidden'); return; }
       dd.innerHTML = matches.map(it => `<button type="button" onclick="selectItemForReg('${it.code}')" class="w-full px-4 py-3 text-left hover:bg-slate-50 flex items-center justify-between text-sm">
         <div>
@@ -4952,7 +4960,7 @@ function renderRegistrationStatic() {
       container.innerHTML = state.regLineItems.map((li, idx) => `<div class="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
         <div>
           <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${li.itemCode}</span>
-          <span class="font-bold text-sm text-slate-900">${li.itemName}</span>
+          <span class="font-bold text-sm text-slate-900">${normalizePorkItemName(li.itemName)}</span>
           <span class="text-xs text-slate-400 ml-1">(${li.unit})</span>
         </div>
         <div class="flex items-center gap-2">
@@ -5066,6 +5074,7 @@ function renderRegistrationStatic() {
       updateEditModeUI();
       renderRegistrationStatic();
       renderRegSelectedItems();
+      renderRegistrationStatic();
       renderRegPhotos();
       switchTab('REGISTER');
     }
@@ -5235,6 +5244,7 @@ function renderRegistrationStatic() {
       updateEditModeUI();
       renderRegistrationStatic();
       renderRegSelectedItems();
+      renderRegistrationStatic();
       renderRegPhotos();
     }
 
@@ -5293,7 +5303,7 @@ function renderRegistrationStatic() {
         return `<div class="p-3 flex items-center justify-between gap-2 border-b border-slate-100">
         <div>
           <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${it.itemCode || '수기'}</span>
-          <span class="font-bold text-sm text-slate-900">${it.itemName || it.name}</span>
+          <span class="font-bold text-sm text-slate-900">${normalizePorkItemName(it.itemName || it.name)}</span>
           <div class="text-xs text-slate-500 mt-0.5">
             요청: <strong>${it.requestedQty} ${it.unit}</strong>
             ${uPrice > 0 ? `<span class="ml-2 text-slate-400">단가 ${uPrice.toLocaleString()}원 · 합계 <strong class="text-slate-700">${lineAmt.toLocaleString()}원</strong></span>` : ''}
