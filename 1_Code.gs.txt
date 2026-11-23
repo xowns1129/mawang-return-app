@@ -186,13 +186,18 @@ function ensureSheetsInitialized() {
       reasonSheet.setFrozenRows(1);
 
       const defaultReasons = [
-        ['reason-1', 1, '1. 콜라겐 불량', '족발/보쌈 콜라겐 부위 상태 불량 또는 탄력 저하', 'Y'],
-        ['reason-2', 2, '2. 형태 불량 / 파손', '모양 불량, 포장 터짐, 용기 파손, 멍 자국 등', 'Y'],
-        ['reason-3', 3, '3. 진공 풀림', '원육 또는 소스류 유통 중 진공 포장 풀림/불량', 'Y'],
-        ['reason-4', 4, '4. 비계 / 지방 과다', '원육 내 비계 또는 지방 비율 기준치 초과', 'Y'],
-        ['reason-5', 5, '5. 변질 / 이취 / 과숙성', '냄새(이취), 변질, 과숙성, 곰팡이, 소비기한 임박 등', 'Y'],
-        ['reason-6', 6, '6. 오발주 / 배송오류', '가맹점 오발주, 센터 오출고, 규격/사이즈 착오', 'Y'],
-        ['reason-7', 7, '7. 기타 품질불량 / 회수', '중량 미달, 핏물 과다 등 기타 사유', 'Y']
+        ['jok-1', 1, '콜라겐 불량', '족발류 콜라겐 상태 불량 또는 탄력 저하', 'Y'],
+        ['jok-2', 2, '진공 풀림', '족발/보쌈 유통 중 진공 포장 풀림/불량', 'Y'],
+        ['bos-1', 3, '형태 불량 / 멍·파손', '원육 모양 불량, 피멍, 파손 등', 'Y'],
+        ['bos-2', 4, '비계 / 지방 과다', '보쌈 내 비계 또는 지방 비율 기준치 초과', 'Y'],
+        ['jok-4', 5, '중량·수량 미달', '계근 중량 또는 입고 수량 부족', 'Y'],
+        ['jok-5', 6, '변질 / 이취', '냄새(이취), 변질, 곰팡이 등 품질 이상', 'Y'],
+        ['gen-1', 7, '포장 터짐 / 용기·제품 파손', '일반 품목 팩 터짐, 누수, 용기 깨짐/파손', 'Y'],
+        ['gen-2', 8, '가맹점 오발주 / 미사용', '가맹점 오발주, 주문취소, 미사용 회수', 'Y'],
+        ['gen-3', 9, '과숙성 / 변질·이취', '보쌈무김치 과숙성, 소스·정육 변질/이취', 'Y'],
+        ['gen-4', 10, '출고오류 / 미출고·오배송', '센터 오출고, 재고부족 미입고', 'Y'],
+        ['gen-5', 11, '소비기한 임박·경과', '소비기한 임박 또는 경과 제품 출고', 'Y'],
+        ['etc',   12, '기타', '기타 사유 (상세 메모 직접 입력)', 'Y']
       ];
       reasonSheet.getRange(2, 1, defaultReasons.length, 5).setValues(defaultReasons);
     }
@@ -573,7 +578,7 @@ function apiUpdateReturnStatus(payload) {
               rObj.status = 'ERP_REGISTERED';
               rObj.erpRegisteredAt = nowIso;
               rObj.erpRegisteredBy = payload.actorName || 'ERP담당';
-              rObj.erpSlipNo = payload.erpSlipNo || '물류담 반품전표 일괄마감';
+              rObj.erpSlipNo = formatKstDate(nowIso).slice(0, 10);
               appendOrUpdateReturnRow(retSheet, rObj, rIdx);
             } catch (e) {}
           }
@@ -665,7 +670,7 @@ function apiUpdateReturnStatus(payload) {
       retObj.status = 'ERP_REGISTERED';
       retObj.erpRegisteredAt = nowIso;
       retObj.erpRegisteredBy = payload.actorName;
-      retObj.erpSlipNo = payload.erpSlipNo || '물류담 반품전표 입력완료';
+      retObj.erpSlipNo = formatKstDate(nowIso).slice(0, 10);
 
       notif = {
         id: 'notif-' + Date.now(),
@@ -959,7 +964,7 @@ function returnItemToRowValues(ret) {
     ret.collectedAt ? formatKstDate(ret.collectedAt) : '',
     ret.collectedBy || '',
     ret.erpRegisteredAt ? formatKstDate(ret.erpRegisteredAt) : '',
-    ret.erpSlipNo || '',
+    ret.status === 'ERP_REGISTERED' ? (ret.erpRegisteredAt ? formatKstDate(ret.erpRegisteredAt).slice(0, 10) : (ret.erpSlipNo || '')) : '',
     `${(ret.photos || []).length}장`,
     (ret.drivePhotoLinks || []).join(' , '),
     JSON.stringify(ret)
