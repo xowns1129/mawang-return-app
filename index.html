@@ -6216,60 +6216,18 @@ function renderRegistrationStatic() {
     function getLocalFallbackData() {
       return {
         users: DEFAULT_USERS_LIST,
-        returns: [
-          {
-            id: 'RT-20261104-003',
-            createdAt: '2026-11-04T11:20:00+09:00',
-            storeCode: '1042',
-            storeName: '마왕족발 강남역점',
-            center: '평택센터',
-            requesterId: 'sv-kim',
-            requesterName: '김태형 팀장',
-            reasonId: 'reason-3',
-            reasonLabel: '3. 진공 풀림',
-            requesterMemo: '금일 오전 입고분 중 F족발(R) 2팩 진공 풀림 반품 요청합니다.',
-            items: [{ itemCode: '35', itemName: 'F족발(R)', unit: 'kg', unitPrice: 12500, requestedQty: 14.8, collectedQty: 14.8, isWeightItem: true }],
-            photos: [],
-            status: 'PENDING'
-          },
-          {
-            id: 'RT-20261104-002',
-            createdAt: '2026-11-04T10:15:00+09:00',
-            storeCode: '2015',
-            storeName: '마왕족발 대구수성점',
-            center: '영천센터',
-            requesterId: 'sv-kim',
-            requesterName: '김태형 팀장',
-            reasonId: 'reason-2',
-            reasonLabel: '2. 형태 불량 / 파손',
-            requesterMemo: '마쉐프덮밥용기(세트) 박스 하단 눌림으로 3박스 반품 요청합니다.',
-            items: [{ itemCode: '260', itemName: '마쉐프덮밥용기(세트)', unit: 'BOX', unitPrice: 48000, requestedQty: 3, collectedQty: 2, isWeightItem: false }],
-            photos: [],
-            status: 'COLLECTED',
-            hasDiscrepancy: true,
-            collectionComment: '가맹점 방문 회수 시 1박스는 매장에서 정상품 선별하여 이미 사용하셨다고 하여, 실제 파손분 2박스만 회수 완료했습니다.'
-          }
-        ],
+        returns: [],
         reasons: [
-          { id: 'reason-1', order: 1, label: '1. 콜라겐 불량', description: '콜라겐 부위 상태 불량', active: true },
-          { id: 'reason-2', order: 2, label: '2. 형태 불량 / 파손', description: '모양 불량, 포장 터짐, 용기 파손', active: true },
-          { id: 'reason-3', order: 3, label: '3. 진공 풀림', description: '유통 중 진공 포장 풀림', active: true },
-          { id: 'reason-4', order: 4, label: '4. 비계 / 지방 과다', description: '비계 또는 지방 비율 초과', active: true },
-          { id: 'reason-5', order: 5, label: '5. 변질 / 이취 / 과숙성', description: '냄새, 변질, 소비기한 임박', active: true },
-          { id: 'reason-6', order: 6, label: '6. 오발주 / 배송오류', description: '가맹점 오발주, 센터 오출고', active: true },
-          { id: 'reason-7', order: 7, label: '7. 기타 품질불량 / 회수', description: '중량 미달 등 기타 사유', active: true }
+          { id: 'jok-1', order: 1, label: '콜라겐 불량', description: '족발류 콜라겐 상태 불량', active: true },
+          { id: 'jok-2', order: 2, label: '진공 풀림', description: '유통 중 진공 포장 풀림', active: true },
+          { id: 'bos-1', order: 3, label: '형태 불량 / 멍·파손', description: '원육 모양 불량, 피멍, 파손', active: true },
+          { id: 'bos-2', order: 4, label: '비계 / 지방 과다', description: '보쌈 비계/지방 초과', active: true },
+          { id: 'gen-1', order: 5, label: '포장 터짐 / 용기·제품 파손', description: '일반 품목 팩 터짐, 파손', active: true },
+          { id: 'gen-2', order: 6, label: '가맹점 오발주 / 미사용', description: '가맹점 오발주, 취소', active: true },
+          { id: 'etc', order: 7, label: '기타', description: '기타 사유', active: true }
         ],
-        stores: [
-          { code: '1042', name: '마왕족발 강남역점', center: '평택센터' },
-          { code: '2015', name: '마왕족발 대구수성점', center: '영천센터' },
-          { code: '3011', name: '마왕족발 전주혁신점', center: '전주센터' }
-        ],
-        items: [
-          { code: '35', name: 'F족발(R)', spec: '중량(kg)', unit: 'kg', price: 12500, isWeightItem: true },
-          { code: '34', name: 'B족발(R)', spec: '중량(kg)', unit: 'kg', price: 11800, isWeightItem: true },
-          { code: '41', name: 'D보쌈(R)', spec: '중량(kg)', unit: 'kg', price: 13200, isWeightItem: true },
-          { code: '260', name: '마쉐프덮밥용기(세트)', spec: '300입/BOX', unit: 'BOX', price: 48000, isWeightItem: false }
-        ],
+        stores: [],
+        items: [],
         notifications: []
       };
     }
