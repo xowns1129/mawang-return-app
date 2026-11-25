@@ -2036,7 +2036,12 @@
 
       if (data.reasons && data.reasons.length > 0) state.reasons = data.reasons;
       if (data.stores && data.stores.length > 0) state.stores = data.stores;
-      if (data.items && data.items.length > 0) state.items = data.items;
+      if (data.items && data.items.length > 0) {
+        state.items = data.items.map(it => {
+          const isPork = detectItemCategory(it.name) !== 'GENERAL';
+          return isPork ? { ...it, unit: 'kg', isWeightItem: true } : it;
+        });
+      }
       if (data.notifications) state.notifications = data.notifications;
 
       if (data.spreadsheetUrl) {
@@ -4567,8 +4572,9 @@ function renderRegistrationStatic() {
       }
 
       const qty = parseFloat(qtyInput ? qtyInput.value : '1') || 1;
-      const unit = unitSelect ? unitSelect.value : 'BOX';
-      const isWeight = unit === 'kg';
+      const isPork = detectItemCategory(name) !== 'GENERAL';
+      const isWeight = isPork || (unitSelect ? unitSelect.value === 'kg' : false);
+      const unit = isWeight ? 'kg' : (unitSelect ? unitSelect.value : 'BOX');
 
       const manualCode = 'M-' + Date.now().toString().slice(-3);
       state.regLineItems.push({
@@ -4592,6 +4598,8 @@ function renderRegistrationStatic() {
     function selectItemForReg(code) {
       const found = state.items.find(i => String(i.code) === String(code));
       if (!found) return;
+      const isWeight = Boolean(found.isWeightItem) || detectItemCategory(found.name) !== 'GENERAL';
+      const itemUnit = isWeight ? 'kg' : (found.unit || 'EA');
       const existing = state.regLineItems.find(li => String(li.itemCode) === String(code));
       if (existing) {
         existing.requestedQty = Number((existing.requestedQty + 1).toFixed(2));
@@ -4601,11 +4609,11 @@ function renderRegistrationStatic() {
           itemCode: found.code,
           itemName: found.name,
           spec: found.spec || '-',
-          unit: found.unit || 'EA',
+          unit: itemUnit,
           unitPrice: Number(found.price || 0),
-          requestedQty: found.isWeightItem ? 5.0 : 1,
-          collectedQty: found.isWeightItem ? 5.0 : 1,
-          isWeightItem: Boolean(found.isWeightItem)
+          requestedQty: isWeight ? 1 : 1,
+          collectedQty: isWeight ? 1 : 1,
+          isWeightItem: isWeight
         });
       }
       document.getElementById('regItemInput').value = '';
@@ -4617,7 +4625,7 @@ function renderRegistrationStatic() {
     function addManualItem() {
       const val = document.getElementById('regItemInput').value.trim();
       if (!val) return;
-      const isWeight = val.includes('(R)') || val.toLowerCase().includes('kg');
+      const isWeight = detectItemCategory(val) !== 'GENERAL' || val.includes('(R)') || val.toLowerCase().includes('kg');
       state.regLineItems.push({
         itemCode: 'M-' + String(Date.now()).slice(-3),
         itemName: val,

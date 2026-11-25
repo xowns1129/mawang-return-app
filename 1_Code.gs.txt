@@ -357,17 +357,23 @@ function apiGetAppData() {
   const items = [];
   if (itemSheet && itemSheet.getLastRow() >= 2) {
     const rows = itemSheet.getRange(2, 1, itemSheet.getLastRow() - 1, 6).getValues();
+    const isPorkWeightFn = function(nm) {
+      const n = String(nm || '').replace(/\(R\)/gi, '').trim();
+      if (/소스|김치|용기|만두|닭발|필름|양념/.test(n)) return false;
+      return ['F족발', 'B족발', 'J족발', 'T족발', '무뼈족', '미니족', 'D보쌈'].some(k => n === k || n.indexOf(k) === 0) || n.indexOf('족발') !== -1 || n === '보쌈';
+    };
     rows.forEach(r => {
       if (!r[1]) return;
       const itemNameStr = String(r[1]).trim();
       if (itemNameStr.toUpperCase().indexOf('(R)') !== -1) return;
+      const porkWeight = isPorkWeightFn(itemNameStr);
       items.push({
         code: String(r[0] || '').trim(),
         name: itemNameStr,
         spec: String(r[2] || '').trim(),
-        unit: String(r[3] || 'EA').trim(),
+        unit: porkWeight ? 'kg' : String(r[3] || 'EA').trim(),
         price: Number(r[4] || 0),
-        isWeightItem: String(r[5] || 'N').toUpperCase() === 'Y'
+        isWeightItem: porkWeight || (String(r[5] || 'N').toUpperCase() === 'Y')
       });
     });
   }
