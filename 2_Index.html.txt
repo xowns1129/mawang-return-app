@@ -2134,8 +2134,8 @@
                 collectedBy: c[21] ? String(c[21].v) : '',
                 erpRegisteredAt: c[22] ? String(c[22].v) : '',
                 erpSlipNo: c[23] ? String(c[23].v) : '',
-                photos: [],
-                drivePhotoLinks: c[25] && c[25].v ? String(c[25].v).split(' , ') : []
+                photos: c[25] && c[25].v ? String(c[25].v).split(' , ').filter(Boolean) : [],
+                drivePhotoLinks: c[25] && c[25].v ? String(c[25].v).split(' , ').filter(Boolean) : []
               });
             }
           });
