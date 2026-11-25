@@ -4966,18 +4966,34 @@ function renderRegistrationStatic() {
         container.innerHTML = `<div class="text-center py-5 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">반품할 품목을 위에서 검색하거나 선택해 추가해 주세요.</div>`;
         return;
       }
-      container.innerHTML = state.regLineItems.map((li, idx) => `<div class="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
-        <div>
-          <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${li.itemCode}</span>
-          <span class="font-bold text-sm text-slate-900">${normalizePorkItemName(li.itemName)}</span>
-          <span class="text-xs text-slate-400 ml-1">(${li.unit})</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <input type="number" step="0.01" min="0.01" value="${li.requestedQty}" onchange="updateRegItemQty(${idx}, this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white text-right font-bold text-sm" />
-          <span class="text-xs font-bold text-slate-600">${li.unit}</span>
-          <button type="button" onclick="removeRegItem(${idx})" class="text-slate-300 hover:text-slate-700 px-1.5">✕</button>
-        </div>
-      </div>`).join('');
+      const UNIT_OPTIONS = ['BOX', 'EA', '팩', '봉', 'kg', 'SET', '줄', '통', '병'];
+      container.innerHTML = state.regLineItems.map((li, idx) => {
+        const isPork = detectItemCategory(li.itemName) !== 'GENERAL';
+        const curUnit = isPork ? 'kg' : (li.unit || 'BOX');
+        const opts = UNIT_OPTIONS.includes(curUnit) ? UNIT_OPTIONS : [curUnit, ...UNIT_OPTIONS];
+        const unitControlHtml = isPork
+          ? `<span class="text-xs font-bold text-slate-700 px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 shrink-0">kg</span>`
+          : `<select onchange="updateRegItemUnit(${idx}, this.value)" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700 outline-none focus:border-slate-900 shrink-0">${opts.map(u => `<option value="${u}" ${u === curUnit ? 'selected' : ''}>${u}</option>`).join('')}</select>`;
+        return `<div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-3 sm:p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
+          <div class="min-w-0 flex-1">
+            <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${li.itemCode}</span>
+            <span class="font-bold text-sm text-slate-900">${normalizePorkItemName(li.itemName)}</span>
+            <span class="text-xs text-slate-400 ml-1">(${curUnit})</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input type="number" step="0.01" min="0.01" value="${li.requestedQty}" onchange="updateRegItemQty(${idx}, this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white text-right font-bold text-sm" />
+            ${unitControlHtml}
+            <button type="button" onclick="removeRegItem(${idx})" class="text-slate-400 hover:text-rose-600 px-1.5 py-1">✕</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function updateRegItemUnit(idx, val) {
+      if (!state.regLineItems[idx]) return;
+      state.regLineItems[idx].unit = val;
+      state.regLineItems[idx].isWeightItem = (val === 'kg');
+      renderRegSelectedItems();
     }
 
     function updateRegItemQty(idx, val) {
