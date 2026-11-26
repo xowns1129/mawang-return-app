@@ -405,7 +405,7 @@ function apiGetAppData() {
 }
 
 /**
- * 구글 드라이브 사진 저장 (매장별 > 품목별/불량사유별 하위 폴더 자동 분류)
+ * 구글 드라이브 사진 저장 (품목별 단일 폴더 > '일자 가맹점명 - 품명.jpg')
  */
 function savePhotosToGoogleDrive(returnId, storeName, base64Photos, itemName, reasonLabel) {
   if (!base64Photos || base64Photos.length === 0) return { driveLinks: [], displayPhotos: [] };
@@ -418,34 +418,37 @@ function savePhotosToGoogleDrive(returnId, storeName, base64Photos, itemName, re
     mainFolder = null;
   }
 
-  // 1. 매장별 폴더 생성/가져오기
-  let storeFolder = mainFolder;
-  if (mainFolder && storeName) {
-    try {
-      const cleanStore = String(storeName).replace(/[*?:/\\|]/g, '').trim();
-      const sFolders = mainFolder.getFoldersByName(cleanStore);
-      storeFolder = sFolders.hasNext() ? sFolders.next() : mainFolder.createFolder(cleanStore);
-    } catch (e) {
-      storeFolder = mainFolder;
-    }
+  const cleanItem = String(itemName || '기타품목')
+    .replace(/\(R\)/gi, '')
+    .replace(/[*?:/\\|]/g, '_')
+    .trim() || '기타품목';
+  const cleanStore = String(storeName || '가맹점')
+    .replace(/[*?:/\\|]/g, '_')
+    .trim() || '가맹점';
+
+  // 일자 추출 (RT-YYYYMMDD-xxx -> YYYY-MM-DD, 미일치 시 오늘 KST 날짜)
+  let dateStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  const idMatch = String(returnId || '').match(/RT-(\d{4})(\d{2})(\d{2})/);
+  if (idMatch) {
+    dateStr = `${idMatch[1]}-${idMatch[2]}-${idMatch[3]}`;
   }
 
-  // 2. 품목별(불량사유별) 세부 폴더 생성/가져오기
-  let targetFolder = storeFolder;
-  if (storeFolder && (itemName || reasonLabel)) {
+  // 1단계 품목별 폴더 생성/가져오기 (하위 폴더 없이 품목 폴더 안에 파일만 저장)
+  let targetFolder = mainFolder;
+  if (mainFolder) {
     try {
-      const cleanSub = `${itemName || '품목'}_${reasonLabel || '사유'}`.replace(/[*?:/\\|]/g, '').trim();
-      const subFolders = storeFolder.getFoldersByName(cleanSub);
-      targetFolder = subFolders.hasNext() ? subFolders.next() : storeFolder.createFolder(cleanSub);
+      const iFolders = mainFolder.getFoldersByName(cleanItem);
+      targetFolder = iFolders.hasNext() ? iFolders.next() : mainFolder.createFolder(cleanItem);
     } catch (e) {
-      targetFolder = storeFolder;
+      targetFolder = mainFolder;
     }
   }
 
   const driveLinks = [];
   const displayPhotos = [];
+  const validList = base64Photos.slice(0, 10);
 
-  base64Photos.slice(0, 10).forEach((dataUrl, idx) => {
+  validList.forEach((dataUrl, idx) => {
     if (!dataUrl || !dataUrl.startsWith('data:image')) {
       displayPhotos.push(dataUrl);
       return;
@@ -459,7 +462,8 @@ function savePhotosToGoogleDrive(returnId, storeName, base64Photos, itemName, re
       const mimeMatch = parts[0].match(/:(.*?);/);
       const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
       const byteCharacters = Utilities.base64Decode(parts[1]);
-      const fileName = `${returnId}_${storeName}_사진${idx + 1}.jpg`;
+      const suffix = validList.length > 1 ? ` (${idx + 1})` : '';
+      const fileName = `${dateStr} ${cleanStore} - ${cleanItem}${suffix}.jpg`;
       const blob = Utilities.newBlob(byteCharacters, mimeType, fileName);
       const file = targetFolder.createFile(blob);
       try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (shareErr) {}
