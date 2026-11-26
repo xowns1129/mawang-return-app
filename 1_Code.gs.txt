@@ -31,6 +31,7 @@ function onOpen() {
   try {
     SpreadsheetApp.getUi()
       .createMenu('🚀 마왕족발 반품관제')
+      .addItem('📅 기존 반품내역 11월(1~25일) 랜덤 날짜 적용', 'randomizeNovDatesInSheet')
       .addItem('📁 기존 드라이브 사진 품목별 폴더로 정리', 'reorganizeDrivePhotosByItem')
       .addItem('🔄 전체 시트 초기화 (초기DB 재생성)', 'setupInitialDatabase')
       .addToUi();
@@ -78,6 +79,8 @@ function doPost(e) {
       result = apiSaveReasons(request.payload);
     } else if (action === 'reorganizeDrivePhotos') {
       result = reorganizeDrivePhotosByItem();
+    } else if (action === 'randomizeNovDates') {
+      result = randomizeNovDatesInSheet();
     } else {
       result = { error: 'Unknown action: ' + action };
     }
@@ -1099,4 +1102,88 @@ function reorganizeDrivePhotosByItem() {
     lock.releaseLock();
   }
 }
+
+/**
+ * [반품내역 시트 11월(1일~25일) 랜덤 날짜 일괄 적용]
+ * 오늘(11월 26일) 이전 날짜(2026-11-01 ~ 2026-11-25)로 접수일/승인일/회수일/완료일을 자연스럽게 분산합니다.
+ */
+function randomizeNovDatesInSheet() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const ss = getTargetSpreadsheet();
+    const retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
+    if (!retSheet || retSheet.getLastRow() < 2) return { ok: false, message: '반품내역이 없습니다.' };
+
+    const lastRow = retSheet.getLastRow();
+    const rows = retSheet.getRange(2, 1, lastRow - 1, 27).getValues();
+    const updatedRows = [];
+
+    const pad2 = n => String(n).padStart(2, '0');
+    const makeIso = (day, hh, mm) => `2026-11-${pad2(day)}T${pad2(hh)}:${pad2(mm)}:00+09:00`;
+
+    rows.forEach((r, idx) => {
+      const jsonStr = r[26];
+      if (!jsonStr) {
+        updatedRows.push(r);
+        return;
+      }
+      try {
+        const ret = JSON.parse(jsonStr);
+        const st = ret.status || 'PENDING';
+
+        // 미완료 대기/진행건은 최근일(15~25일), 완료/종결건은 1~23일 랜덤 분포
+        let reqDay;
+        if (st === 'PENDING' || st === 'APPROVED') {
+          reqDay = 15 + Math.floor(Math.random() * 11); // 15 ~ 25
+        } else {
+          reqDay = 1 + Math.floor(Math.random() * 23);  // 1 ~ 23
+        }
+        const reqHour = 9 + Math.floor(Math.random() * 8);
+        const reqMin = Math.floor(Math.random() * 60);
+        ret.createdAt = makeIso(reqDay, reqHour, reqMin);
+        ret.id = `RT-202611${pad2(reqDay)}-${String(idx + 1).padStart(3, '0')}`;
+
+        const appDay = Math.min(25, reqDay + (Math.random() < 0.5 ? 0 : 1));
+        const colDay = Math.min(25, appDay + 1);
+        const erpDay = Math.min(25, colDay + (Math.random() < 0.6 ? 0 : 1));
+
+        if (ret.approvedAt || st === 'APPROVED' || st === 'COLLECTED' || st === 'ERP_REGISTERED') {
+          ret.approvedAt = makeIso(appDay, 10 + Math.floor(Math.random() * 6), Math.floor(Math.random() * 60));
+          ret.approvalScheduledDate = `2026-11-${pad2(colDay)}`;
+        }
+        if (ret.collectedAt || st === 'COLLECTED' || st === 'ERP_REGISTERED') {
+          ret.collectedAt = makeIso(colDay, 13 + Math.floor(Math.random() * 4), Math.floor(Math.random() * 60));
+        }
+        if (st === 'ERP_REGISTERED') {
+          ret.erpRegisteredAt = makeIso(erpDay, 16 + Math.floor(Math.random() * 2), Math.floor(Math.random() * 60));
+          ret.erpSlipNo = `2026-11-${pad2(erpDay)}`;
+        } else {
+          ret.erpRegisteredAt = '';
+          ret.erpSlipNo = '';
+        }
+        if (st === 'DISCARD_ONSITE') {
+          ret.discardedAt = makeIso(appDay, 11 + Math.floor(Math.random() * 5), Math.floor(Math.random() * 60));
+        }
+        if (st === 'REJECTED') {
+          ret.rejectedAt = makeIso(appDay, 11 + Math.floor(Math.random() * 5), Math.floor(Math.random() * 60));
+        }
+
+        updatedRows.push(returnItemToRowValues(ret));
+      } catch (e) {
+        updatedRows.push(r);
+      }
+    });
+
+    // 최신 접수일순 내림차순 정렬
+    updatedRows.sort((a, b) => String(b[1] || '').localeCompare(String(a[1] || '')));
+    retSheet.getRange(2, 1, updatedRows.length, 27).setValues(updatedRows);
+    SpreadsheetApp.flush();
+
+    return { ok: true, count: updatedRows.length };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 
