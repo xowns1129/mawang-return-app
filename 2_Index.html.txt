@@ -464,10 +464,10 @@
           </div>
         </div>
 
-        <!-- 4. 현장 사진 첨부 (최대 10장) -->
+        <!-- 4. 반품 이미지 첨부 (필수, 최대 10장) -->
         <div class="surface-card rounded-xl p-3.5 sm:p-4 space-y-2.5">
           <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h3 class="font-semibold text-slate-900 text-sm">4. 현장 증빙 사진</h3>
+            <h3 class="font-semibold text-slate-900 text-sm">4. 반품 이미지 <span class="text-xs font-semibold text-red-500 ml-1">*필수</span></h3>
             <span id="photoCounterBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0 / 10장</span>
           </div>
 
@@ -484,6 +484,28 @@
           </div>
 
           <div id="photoPreviewGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
+        </div>
+
+        <!-- 5. 반품보관장소 이미지 첨부 (선택, 최대 10장) -->
+        <div class="surface-card rounded-xl p-3.5 sm:p-4 space-y-2.5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="font-semibold text-slate-900 text-sm">5. 반품보관장소 이미지 <span class="text-xs font-medium text-slate-400 ml-1">(선택)</span></h3>
+            <span id="storagePhotoCounterBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0 / 10장</span>
+          </div>
+
+          <input id="storageCameraInput" type="file" accept="image/*" capture="environment" onchange="handleStoragePhotoFiles(this.files)" class="hidden" />
+          <input id="storageGalleryInput" type="file" accept="image/*" multiple onchange="handleStoragePhotoFiles(this.files)" class="hidden" />
+
+          <div class="flex flex-wrap gap-2.5">
+            <button type="button" onclick="document.getElementById('storageCameraInput').click()" class="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+              카메라 촬영
+            </button>
+            <button type="button" onclick="document.getElementById('storageGalleryInput').click()" class="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-semibold transition">
+              사진 앨범에서 선택
+            </button>
+          </div>
+
+          <div id="storagePhotoPreviewGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
         </div>
 
         <button id="submitReturnBtn" type="button" onclick="submitNewReturn()" class="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-xs transition flex items-center justify-center gap-2">
@@ -1667,6 +1689,8 @@
       regLineItems: [],
       regSelectedReasonId: 'reason-1',
       regPhotos: [],
+      regPhotoHashes: [],
+      regStoragePhotos: [],
       activeModalReturnId: null,
       modalEditableItems: [],
       modalHasDiscrepancy: false
@@ -2134,8 +2158,8 @@
                 collectedBy: c[21] ? String(c[21].v) : '',
                 erpRegisteredAt: c[22] ? String(c[22].v) : '',
                 erpSlipNo: c[23] ? String(c[23].v) : '',
-                photos: c[25] && c[25].v ? String(c[25].v).split(' , ').filter(Boolean) : [],
-                drivePhotoLinks: c[25] && c[25].v ? String(c[25].v).split(' , ').filter(Boolean) : []
+                photos: [],
+                drivePhotoLinks: c[25] && c[25].v ? String(c[25].v).split(' , ') : []
               });
             }
           });
@@ -4421,6 +4445,16 @@
     };
 
     function getActiveReasonsForReg() {
+      const dbReasons = (state.reasons || [])
+        .filter(r => r && r.active !== false && r.label)
+        .slice()
+        .sort((a, b) => (Number(a.order) || 999) - (Number(b.order) || 999));
+      if (dbReasons.length > 0) {
+        return {
+          badgeText: 'DB 반품사유설정',
+          list: dbReasons
+        };
+      }
       const items = state.regLineItems || [];
       if (items.length === 0) {
         return {
@@ -4458,8 +4492,9 @@
     }
 
     function findReasonById(reasonId) {
+      const fromDb = (state.reasons || []).find(r => r.id === reasonId);
+      if (fromDb) return fromDb;
       const all = [
-        ...(state.reasons || []),
         ...CATEGORY_REASONS_MAP.JOKBAL,
         ...CATEGORY_REASONS_MAP.BOSSAM,
         ...CATEGORY_REASONS_MAP.GENERAL
@@ -4692,18 +4727,133 @@ function renderRegistrationStatic() {
       renderRegistrationStatic();
     }
 
+    async function computeBufferSha256(buf) {
+      try {
+        if (window.crypto && window.crypto.subtle && buf) {
+          const hashBuf = await window.crypto.subtle.digest('SHA-256', buf);
+          return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function computeCanvasDHash(canvasOrImg) {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 9; c.height = 8;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(canvasOrImg, 0, 0, 9, 8);
+        const data = ctx.getImageData(0, 0, 9, 8).data;
+        let bits = '';
+        for (let y = 0; y < 8; y++) {
+          for (let x = 0; x < 8; x++) {
+            const idxL = (y * 9 + x) * 4;
+            const idxR = (y * 9 + x + 1) * 4;
+            const grayL = data[idxL] * 0.299 + data[idxL + 1] * 0.587 + data[idxL + 2] * 0.114;
+            const grayR = data[idxR] * 0.299 + data[idxR + 1] * 0.587 + data[idxR + 2] * 0.114;
+            bits += (grayL > grayR ? '1' : '0');
+          }
+        }
+        let hex = '';
+        for (let i = 0; i < 64; i += 4) {
+          hex += parseInt(bits.slice(i, i + 4), 2).toString(16);
+        }
+        return hex;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function computeDataUrlDHash(dataUrl) {
+      return new Promise((resolve) => {
+        if (!dataUrl || !String(dataUrl).startsWith('data:image')) { resolve(''); return; }
+        const img = new Image();
+        img.onload = () => resolve(computeCanvasDHash(img));
+        img.onerror = () => resolve('');
+        img.src = dataUrl;
+      });
+    }
+
+    function hammingDistHex(a, b) {
+      if (!a || !b || a.length !== b.length) return 999;
+      let dist = 0;
+      for (let i = 0; i < a.length; i++) {
+        let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
+        while (x) { dist += (x & 1); x >>= 1; }
+      }
+      return dist;
+    }
+
+    async function findDuplicateRecentPhoto(fp, excludeReturnId) {
+      if (!fp) return null;
+      // 1. 현재 작성 중인 사진 목록 내 중복
+      for (let i = 0; i < (state.regPhotoHashes || []).length; i++) {
+        const h = state.regPhotoHashes[i];
+        if (!h) continue;
+        if ((fp.sha256 && h.sha256 && fp.sha256 === h.sha256) || (fp.dHash && h.dHash && hammingDistHex(fp.dHash, h.dHash) <= 3)) {
+          return { source: 'CURRENT', detail: '현재 등록 화면에 이미 첨부된 동일한 사진입니다.' };
+        }
+      }
+      // 2. 최근 1개월(31일) 이내 기존 반품 내역 제품 사진과 비교
+      const cutoffMs = Date.now() - 31 * 86400 * 1000;
+      for (const ret of (state.returns || [])) {
+        if (excludeReturnId && ret.id === excludeReturnId) continue;
+        const createdMs = new Date(ret.createdAt || '').getTime();
+        if (isNaN(createdMs) || createdMs < cutoffMs) continue;
+
+        const storedHashes = Array.isArray(ret.photoHashes) ? ret.photoHashes : [];
+        for (const h of storedHashes) {
+          if (!h) continue;
+          if ((fp.sha256 && h.sha256 && fp.sha256 === h.sha256) || (fp.dHash && h.dHash && hammingDistHex(fp.dHash, h.dHash) <= 3)) {
+            const dStr = formatDateStr(ret.createdAt).slice(0, 10);
+            return { source: 'RECENT', detail: `기존 접수: ${dStr} · ${ret.storeName || ''}` };
+          }
+        }
+        // Fallback: photoHashes가 없는 구데이터 중 Base64 이미지가 직접 남아있는 경우 dHash 즉석 비교
+        if (storedHashes.length === 0 && Array.isArray(ret.photos)) {
+          for (const pSrc of ret.photos) {
+            if (String(pSrc || '').startsWith('data:image')) {
+              const pDHash = await computeDataUrlDHash(pSrc);
+              if (fp.dHash && pDHash && hammingDistHex(fp.dHash, pDHash) <= 3) {
+                const dStr = formatDateStr(ret.createdAt).slice(0, 10);
+                return { source: 'RECENT', detail: `기존 접수: ${dStr} · ${ret.storeName || ''}` };
+              }
+            }
+          }
+        }
+      }
+      return null;
+    }
+
     async function handlePhotoFiles(fileList) {
       if (!fileList || fileList.length === 0) return;
       const remain = 10 - state.regPhotos.length;
       if (remain <= 0) { showCustomDialog('사진은 최대 10장까지만 첨부할 수 있습니다.'); return; }
       const files = Array.from(fileList).slice(0, remain);
-      showLoading('고화질 사진을 고속 전송용으로 압축 중입니다...');
+      showLoading('사진 중복 여부 확인 및 압축 중입니다...');
+      const dupMessages = [];
       for (const file of files) {
+        let sha256 = '';
+        try {
+          const buf = await file.arrayBuffer();
+          sha256 = await computeBufferSha256(buf);
+        } catch (e) {}
         const compressed = await compressPhoto(file);
+        const dHash = await computeDataUrlDHash(compressed);
+        const fp = { sha256, dHash };
+        const dup = await findDuplicateRecentPhoto(fp, state.editingReturnId);
+        if (dup) {
+          dupMessages.push(dup.detail);
+          continue;
+        }
         state.regPhotos.push(compressed);
+        state.regPhotoHashes.push(fp);
       }
       hideLoading();
       renderRegPhotos();
+      if (dupMessages.length > 0) {
+        showCustomDialog(`동일 이미지가 등록되어 확인 부탁드립니다.\n\n(${dupMessages[0]})`, '중복 이미지 감지');
+      }
     }
 
     function compressPhoto(file) {
@@ -4736,7 +4886,39 @@ function renderRegistrationStatic() {
       </div>`).join('');
     }
 
-    function removeRegPhoto(idx) { state.regPhotos.splice(idx, 1); renderRegPhotos(); }
+    function removeRegPhoto(idx) {
+      state.regPhotos.splice(idx, 1);
+      if (state.regPhotoHashes && state.regPhotoHashes.length > idx) state.regPhotoHashes.splice(idx, 1);
+      renderRegPhotos();
+    }
+
+    async function handleStoragePhotoFiles(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      const remain = 10 - state.regStoragePhotos.length;
+      if (remain <= 0) { showCustomDialog('사진은 최대 10장까지만 첨부할 수 있습니다.'); return; }
+      const files = Array.from(fileList).slice(0, remain);
+      showLoading('고화질 사진을 고속 전송용으로 압축 중입니다...');
+      for (const file of files) {
+        const compressed = await compressPhoto(file);
+        state.regStoragePhotos.push(compressed);
+      }
+      hideLoading();
+      renderRegStoragePhotos();
+    }
+
+    function renderRegStoragePhotos() {
+      const badge = document.getElementById('storagePhotoCounterBadge');
+      const grid = document.getElementById('storagePhotoPreviewGrid');
+      if (badge) badge.innerText = `${state.regStoragePhotos.length} / 10장`;
+      if (!grid) return;
+      if (state.regStoragePhotos.length === 0) { grid.innerHTML = ''; return; }
+      grid.innerHTML = state.regStoragePhotos.map((src, idx) => `<div class="relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+        <img src="${src}" class="w-full h-full object-cover" />
+        <button type="button" onclick="removeRegStoragePhoto(${idx})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white text-xs font-bold">✕</button>
+      </div>`).join('');
+    }
+
+    function removeRegStoragePhoto(idx) { state.regStoragePhotos.splice(idx, 1); renderRegStoragePhotos(); }
 
     function startEditReturn(returnId) {
       const ret = state.returns.find(r => r.id === returnId);
@@ -4779,12 +4961,14 @@ function renderRegistrationStatic() {
         isWeightItem: Boolean(it.isWeightItem)
       }));
       state.regPhotos = Array.isArray(ret.photos) ? ret.photos.slice() : [];
+      state.regStoragePhotos = Array.isArray(ret.storagePhotos) ? ret.storagePhotos.slice() : [];
 
       updateEditModeUI();
       renderRegistrationStatic();
       renderRegSelectedItems();
       renderRegistrationStatic();
       renderRegPhotos();
+      renderRegStoragePhotos();
       switchTab('REGISTER');
     }
 
@@ -4850,7 +5034,8 @@ function renderRegistrationStatic() {
           reasonLabel: reasonObj.label,
           requesterMemo: memo,
           items: state.regLineItems,
-          photos: state.regPhotos
+          photos: state.regPhotos,
+          storagePhotos: state.regStoragePhotos
         };
 
         const applyEditLocally = () => {
@@ -4864,6 +5049,7 @@ function renderRegistrationStatic() {
             ret.requesterMemo = editPayload.requesterMemo;
             ret.items = JSON.parse(JSON.stringify(editPayload.items));
             ret.photos = editPayload.photos.slice();
+            ret.storagePhotos = editPayload.storagePhotos.slice();
           }
           saveLocalPreview();
           resetRegForm();
@@ -4929,10 +5115,12 @@ function renderRegistrationStatic() {
         reasonLabel: reasonObj.label,
         requesterMemo: memo,
         items: state.regLineItems,
-        photos: state.regPhotos
+        photos: state.regPhotos,
+        photoHashes: state.regPhotoHashes || [],
+        storagePhotos: state.regStoragePhotos
       };
 
-      showLoading('구글 스프레드시트와 드라이브에 반품 내역 및 사진을 저장 중입니다...');
+      showLoading('반품 접수를 진행중입니다. 잠시만 기다려주세요.');
 
       if (isGasEnv) {
         google.script.run
@@ -4977,6 +5165,8 @@ function renderRegistrationStatic() {
       state.regSelectedStore = null;
       state.regLineItems = [];
       state.regPhotos = [];
+      state.regPhotoHashes = [];
+      state.regStoragePhotos = [];
       const storeInput = document.getElementById('regStoreInput');
       const memoInput = document.getElementById('regMemoInput');
       if (storeInput) storeInput.value = '';
@@ -4986,6 +5176,7 @@ function renderRegistrationStatic() {
       renderRegSelectedItems();
       renderRegistrationStatic();
       renderRegPhotos();
+      renderRegStoragePhotos();
     }
 
     // =========================================================================
@@ -5035,6 +5226,10 @@ function renderRegistrationStatic() {
       const photosHtml = (ret.photos && ret.photos.length > 0)
         ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${ret.photos.map((p, i) => `<a href="${(ret.drivePhotoLinks && ret.drivePhotoLinks[i]) || p}" target="_blank" class="block aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-900"><img src="${p}" class="w-full h-full object-cover hover:scale-105 transition" /></a>`).join('')}</div>`
         : `<div class="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-400">첨부된 사진이 없습니다.</div>`;
+
+      const storagePhotosHtml = (ret.storagePhotos && ret.storagePhotos.length > 0)
+        ? `<div class="mt-3"><div class="text-xs font-semibold text-slate-400 mb-2.5">반품보관장소 이미지 · ${ret.storagePhotos.length}장</div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${ret.storagePhotos.map((p, i) => `<a href="${(ret.driveStoragePhotoLinks && ret.driveStoragePhotoLinks[i]) || p}" target="_blank" class="block aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-900"><img src="${p}" class="w-full h-full object-cover hover:scale-105 transition" /></a>`).join('')}</div></div>`
+        : '';
 
       const modalTotalAmount = state.modalEditableItems.reduce((sum, it) => sum + calcItemAmount(it, ret.status), 0);
       const itemsRowsHtml = state.modalEditableItems.map((it, idx) => {
@@ -5274,8 +5469,9 @@ function renderRegistrationStatic() {
           ${ret.requesterMemo ? `<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 text-xs sm:text-[13px] text-slate-700 leading-relaxed"><span class="text-slate-400 mr-1.5">메모</span>${ret.requesterMemo}</div>` : ''}
           ${ret.collectionComment ? `<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 text-xs sm:text-[13px] text-slate-700 leading-relaxed"><span class="text-slate-400 mr-1.5">회수 코멘트</span>${ret.collectionComment}</div>` : ''}
           <div>
-            <div class="text-xs font-semibold text-slate-400 mb-2.5">현장 사진 · ${(ret.photos || []).length}장</div>
+            <div class="text-xs font-semibold text-slate-400 mb-2.5">반품 이미지 · ${(ret.photos || []).length}장</div>
             ${photosHtml}
+            ${storagePhotosHtml}
           </div>
           <div class="rounded-2xl border border-slate-200/80 overflow-hidden">
             <div class="bg-slate-50/80 px-4 py-3 text-xs font-semibold text-slate-500 flex items-center justify-between">

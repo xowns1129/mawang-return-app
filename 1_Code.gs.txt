@@ -1,9 +1,9 @@
 /**
  * ============================================================================
- * [마왕족발 / 콜라겐랩] 구글 스프레드시트 기반 스마트 반품 관제 시스템 v3.0 (Code.gs)
- * - 전용 로그인 화면 (아이디/사번 + 비밀번호/PIN 인증) 탑재
- * - 브라우저 기본 alert 제거 (script.googleusercontent.com 팝업 완전 차단)
- * - LockService 동시성 보호로 스프레드시트 서비스 충돌 오류 원천 차단
+ * [마왕족발 / 콜라겐랩] 구글 스프레드시트 기반 스마트 반품 관제 시스템 v3.1 (Code.gs)
+ * - 가맹점 목록 1,000행까지 안정적 로드 및 컬럼 자동 인식
+ * - 반품 현장사진 + 보관 위치 사진 모두 구글 드라이브 저장 및 셀 용량 초과(사진 유실) 방지
+ * - 드라이브 저장 경로: 마왕족발_반품현장사진_보관함 > [가맹점명] 단일 폴더 누적 저장
  * ============================================================================
  */
 
@@ -21,10 +21,6 @@ const SHEET_NAMES = {
 const PHOTO_FOLDER_NAME = '마왕족발_반품현장사진_보관함';
 
 /**
- * 안전하게 대상 스프레드시트를 가져오는 헬퍼 함수
- */
-
-/**
  * 스프레드시트 열릴 때 커스텀 관리 메뉴 등록
  */
 function onOpen() {
@@ -32,7 +28,7 @@ function onOpen() {
     SpreadsheetApp.getUi()
       .createMenu('🚀 마왕족발 반품관제')
       .addItem('📅 기존 반품내역 11월(1~25일) 랜덤 날짜 적용', 'randomizeNovDatesInSheet')
-      .addItem('📁 기존 드라이브 사진 품목별 폴더로 정리', 'reorganizeDrivePhotosByItem')
+      .addItem('📁 기존 드라이브 사진 매장별 폴더로 정리', 'reorganizeDrivePhotosByStore')
       .addItem('🔄 전체 시트 초기화 (초기DB 재생성)', 'setupInitialDatabase')
       .addToUi();
   } catch (e) {}
@@ -47,12 +43,7 @@ function getTargetSpreadsheet() {
 }
 
 /**
- * 웹앱 접속 시 화면(Index.html)만 즉시 빠르게 반환 (doGet 내부에서 시트 쓰기 작업을 하지 않아 충돌 0%)
- */
-
-/**
  * [외부 웹사이트 연동용 API 엔드포인트]
- * 구글 배너 없는 전용 웹페이지(GitHub Pages 등)에서 호출 시 데이터를 처리하고 JSON으로 반환합니다.
  */
 function doPost(e) {
   try {
@@ -78,7 +69,7 @@ function doPost(e) {
     } else if (action === 'saveReasons') {
       result = apiSaveReasons(request.payload);
     } else if (action === 'reorganizeDrivePhotos') {
-      result = reorganizeDrivePhotosByItem();
+      result = reorganizeDrivePhotosByStore();
     } else if (action === 'randomizeNovDates') {
       result = randomizeNovDatesInSheet();
     } else {
@@ -102,6 +93,10 @@ function doGet(e) {
 
 function setupInitialDatabase() {
   return ensureSheetsInitialized();
+}
+
+function getInitialSampleNotifications() {
+  return [];
 }
 
 /**
@@ -262,7 +257,6 @@ function apiGetAppData() {
       if (parsedObj && parsedObj.id) {
         returns.push(parsedObj);
       } else {
-        // 1~26열 기반 강력 복원
         const statusVal = String(r[2] || '');
         let normStatus = 'PENDING';
         if (statusVal.indexOf('회수완료') !== -1) normStatus = 'COLLECTED';
@@ -270,6 +264,9 @@ function apiGetAppData() {
         else if (statusVal.indexOf('승인') !== -1) normStatus = 'APPROVED';
         else if (statusVal.indexOf('폐기') !== -1) normStatus = 'DISCARD_ONSITE';
         else if (statusVal.indexOf('거부') !== -1 || statusVal.indexOf('반려') !== -1) normStatus = 'REJECTED';
+
+        const links = r[25] ? String(r[25]).split(' , ').filter(Boolean) : [];
+        const thumbs = links.map(u => driveUrlToThumbnail(u));
 
         returns.push({
           id: String(r[0]),
@@ -296,8 +293,9 @@ function apiGetAppData() {
           collectedBy: r[21] ? String(r[21]) : '',
           erpRegisteredAt: r[22] ? String(r[22]) : '',
           erpSlipNo: r[23] ? String(r[23]) : '',
-          photos: [],
-          drivePhotoLinks: r[25] ? String(r[25]).split(' , ') : []
+          photos: thumbs,
+          locationPhotos: [],
+          drivePhotoLinks: links
         });
       }
     }
@@ -343,26 +341,48 @@ function apiGetAppData() {
     });
   }
 
-  // 4. 가맹점 목록 읽기
+  // 4. 가맹점 목록 읽기 (최소 1,000번째 행까지 강제 스캔)
   const storeSheet = ss.getSheetByName(SHEET_NAMES.STORES);
   const stores = [];
-  if (storeSheet && storeSheet.getLastRow() >= 2) {
-    const rows = storeSheet.getRange(2, 1, storeSheet.getLastRow() - 1, 3).getValues();
+  if (storeSheet) {
+    const maxScanRows = Math.max(storeSheet.getLastRow(), 1000);
+    const numCols = Math.max(storeSheet.getLastColumn(), 4);
+    const rows = storeSheet.getRange(2, 1, maxScanRows - 1, numCols).getValues();
     rows.forEach(r => {
-      if (!r[1]) return;
+      const col0 = String(r[0] || '').trim();
+      const col1 = String(r[1] || '').trim();
+      const col2 = String(r[2] || '').trim();
+      const col3 = String(r[3] || '').trim();
+
+      // A열: 거래처코드, B열: 가맹점명, C열: 관할센터 (또는 B열이 비어있고 A열에 매장명만 적은 경우까지 모두 수용)
+      let storeCode = col0;
+      let storeName = col1;
+      let storeCenter = col2;
+
+      if (!storeName && storeCode && isNaN(Number(storeCode))) {
+        storeName = storeCode;
+        storeCode = '';
+        storeCenter = col1 || col2 || '평택센터';
+      }
+      if (!storeName) return;
+
+      // 관할센터가 C열이 아닌 D열에 있는 경우 보정
+      if (!storeCenter && col3) storeCenter = col3;
+
       stores.push({
-        code: String(r[0] || '').trim(),
-        name: String(r[1]).trim(),
-        center: String(r[2] || '평택센터').trim()
+        code: storeCode,
+        name: storeName,
+        center: storeCenter || '평택센터'
       });
     });
   }
 
-  // 5. 품목 목록 읽기
+  // 5. 품목 목록 읽기 (1,000행까지 여유 스캔)
   const itemSheet = ss.getSheetByName(SHEET_NAMES.ITEMS);
   const items = [];
-  if (itemSheet && itemSheet.getLastRow() >= 2) {
-    const rows = itemSheet.getRange(2, 1, itemSheet.getLastRow() - 1, 6).getValues();
+  if (itemSheet) {
+    const maxItemRows = Math.max(itemSheet.getLastRow(), 1000);
+    const rows = itemSheet.getRange(2, 1, maxItemRows - 1, 6).getValues();
     const isPorkWeightFn = function(nm) {
       const n = String(nm || '').replace(/\(R\)/gi, '').trim();
       if (/소스|김치|용기|만두|닭발|필름|양념/.test(n)) return false;
@@ -411,10 +431,27 @@ function apiGetAppData() {
 }
 
 /**
- * 구글 드라이브 사진 저장 (품목별 단일 폴더 > '일자 가맹점명 - 품명.jpg')
+ * 구글 드라이브 파일 URL을 화면 표시용 썸네일 URL로 변환 (시트 50,000자 제한 방지)
  */
-function savePhotosToGoogleDrive(returnId, storeName, base64Photos, itemName, reasonLabel) {
-  if (!base64Photos || base64Photos.length === 0) return { driveLinks: [], displayPhotos: [] };
+function driveUrlToThumbnail(url) {
+  const s = String(url || '');
+  if (!s.startsWith('http')) return s;
+  const m = s.match(/\/d\/([a-zA-Z0-9_-]+)/) || s.match(/id=([a-zA-Z0-9_-]+)/);
+  if (m && m[1]) {
+    return `https://drive.google.com/thumbnail?id=${m[1]}&sz=w1000`;
+  }
+  return s;
+}
+
+/**
+ * 구글 드라이브 사진 저장
+ * - 폴더 구조: 마왕족발_반품현장사진_보관함 > [가맹점명] 단일 폴더에 계속 누적 저장
+ * - 일반 반품 사진 + 보관 위치 사진 모두 저장하고 썸네일 URL 반환 (유실 0%)
+ */
+function savePhotosToGoogleDrive(returnId, storeName, base64Photos, itemName, photoPrefixLabel) {
+  if (!base64Photos || base64Photos.length === 0) {
+    return { driveLinks: [], displayPhotos: [] };
+  }
 
   let mainFolder = null;
   try {
@@ -424,27 +461,28 @@ function savePhotosToGoogleDrive(returnId, storeName, base64Photos, itemName, re
     mainFolder = null;
   }
 
-  const cleanItem = String(itemName || '기타품목')
+  const cleanStore = String(storeName || '미지정가맹점')
+    .replace(/[*?:/\\|]/g, '_')
+    .trim() || '미지정가맹점';
+  const cleanItem = String(itemName || '반품품목')
     .replace(/\(R\)/gi, '')
     .replace(/[*?:/\\|]/g, '_')
-    .trim() || '기타품목';
-  const cleanStore = String(storeName || '가맹점')
-    .replace(/[*?:/\\|]/g, '_')
-    .trim() || '가맹점';
+    .trim() || '반품품목';
+  const tagPrefix = photoPrefixLabel ? `[${photoPrefixLabel}] ` : '';
 
-  // 일자 추출 (RT-YYYYMMDD-xxx -> YYYY-MM-DD, 미일치 시 오늘 KST 날짜)
+  // 일자 추출 (RT-YYYYMMDD-xxx -> YYYY-MM-DD)
   let dateStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   const idMatch = String(returnId || '').match(/RT-(\d{4})(\d{2})(\d{2})/);
   if (idMatch) {
     dateStr = `${idMatch[1]}-${idMatch[2]}-${idMatch[3]}`;
   }
 
-  // 1단계 품목별 폴더 생성/가져오기 (하위 폴더 없이 품목 폴더 안에 파일만 저장)
+  // 매장별 단일 폴더 생성/조회 (같은 매장명은 계속 해당 폴더로 들어감)
   let targetFolder = mainFolder;
   if (mainFolder) {
     try {
-      const iFolders = mainFolder.getFoldersByName(cleanItem);
-      targetFolder = iFolders.hasNext() ? iFolders.next() : mainFolder.createFolder(cleanItem);
+      const sFolders = mainFolder.getFoldersByName(cleanStore);
+      targetFolder = sFolders.hasNext() ? sFolders.next() : mainFolder.createFolder(cleanStore);
     } catch (e) {
       targetFolder = mainFolder;
     }
@@ -452,35 +490,58 @@ function savePhotosToGoogleDrive(returnId, storeName, base64Photos, itemName, re
 
   const driveLinks = [];
   const displayPhotos = [];
-  const validList = base64Photos.slice(0, 10);
+  const validList = base64Photos.slice(0, 15);
 
   validList.forEach((dataUrl, idx) => {
-    if (!dataUrl || !dataUrl.startsWith('data:image')) {
+    if (!dataUrl) return;
+
+    // 이미 URL 형태(기존 저장된 사진 수정 시)라면 그대로 유지
+    if (String(dataUrl).startsWith('http')) {
       displayPhotos.push(dataUrl);
+      if (String(dataUrl).indexOf('drive.google.com') !== -1) {
+        driveLinks.push(dataUrl);
+      }
       return;
     }
+
+    if (!String(dataUrl).startsWith('data:image')) {
+      return;
+    }
+
     if (!targetFolder) {
       displayPhotos.push(dataUrl);
       return;
     }
+
     try {
       const parts = dataUrl.split(',');
       const mimeMatch = parts[0].match(/:(.*?);/);
       const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
       const byteCharacters = Utilities.base64Decode(parts[1]);
       const suffix = validList.length > 1 ? ` (${idx + 1})` : '';
-      const fileName = `${dateStr} ${cleanStore} - ${cleanItem}${suffix}.jpg`;
+      const fileName = `${tagPrefix}${dateStr} ${cleanStore} - ${cleanItem}${suffix}.jpg`;
       const blob = Utilities.newBlob(byteCharacters, mimeType, fileName);
       const file = targetFolder.createFile(blob);
       try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (shareErr) {}
-      driveLinks.push(file.getUrl());
-      displayPhotos.push(dataUrl);
+      
+      const viewUrl = file.getUrl();
+      const thumbUrl = `https://drive.google.com/thumbnail?id=${file.getId()}&sz=w1000`;
+      driveLinks.push(viewUrl);
+      displayPhotos.push(thumbUrl); // Base64 대신 가벼운 URL 저장으로 50,000자 셀 한도 초과 유실 방지
     } catch (err) {
       displayPhotos.push(dataUrl);
     }
   });
 
   return { driveLinks: driveLinks, displayPhotos: displayPhotos };
+}
+
+/**
+ * payload 내 보관 위치 사진 배열 추출 헬퍼 (프론트엔드 필드명 변경에도 유연 대응)
+ */
+function extractLocationPhotos(payload) {
+  if (!payload) return [];
+  return payload.locationPhotos || payload.storagePhotos || payload.placePhotos || payload.storageLocationPhotos || [];
 }
 
 function apiCreateReturn(payload) {
@@ -497,7 +558,66 @@ function apiCreateReturn(payload) {
     const returnId = `RT-${datePart}-${seq}`;
 
     const firstItem = (payload.items && payload.items[0]) ? (payload.items[0].itemName || payload.items[0].name || '') : '';
-    const photoResult = savePhotosToGoogleDrive(returnId, payload.storeName, payload.photos || [], firstItem, payload.reasonLabel);
+
+    // 0) 최근 1개월(31일) 내 동일 제품 사진 중복 등록 서버 측 이중 차단
+    const incomingHashes = Array.isArray(payload.photoHashes) ? payload.photoHashes : [];
+    if (incomingHashes.length > 0 && retSheet.getLastRow() >= 2) {
+      const cutoffMs = Date.now() - 31 * 86400 * 1000;
+      const existingRows = retSheet.getRange(2, 1, retSheet.getLastRow() - 1, 27).getValues();
+      const hammingHex = function(a, b) {
+        if (!a || !b || a.length !== b.length) return 999;
+        let d = 0;
+        for (let k = 0; k < a.length; k++) {
+          let x = parseInt(a[k], 16) ^ parseInt(b[k], 16);
+          while (x) { d += (x & 1); x >>= 1; }
+        }
+        return d;
+      };
+      for (let i = 0; i < existingRows.length; i++) {
+        const jsonStr = existingRows[i][26];
+        if (!jsonStr) continue;
+        try {
+          const ex = JSON.parse(jsonStr);
+          const exMs = new Date(ex.createdAt || '').getTime();
+          if (isNaN(exMs) || exMs < cutoffMs) continue;
+          const exHashes = Array.isArray(ex.photoHashes) ? ex.photoHashes : [];
+          for (let a = 0; a < incomingHashes.length; a++) {
+            const nh = incomingHashes[a];
+            if (!nh) continue;
+            for (let b = 0; b < exHashes.length; b++) {
+              const eh = exHashes[b];
+              if (!eh) continue;
+              if ((nh.sha256 && eh.sha256 && nh.sha256 === eh.sha256) || (nh.dHash && eh.dHash && hammingHex(nh.dHash, eh.dHash) <= 3)) {
+                throw new Error('동일 이미지가 등록되어 확인 부탁드립니다. (' + formatKstDate(ex.createdAt).slice(0, 10) + ' · ' + (ex.storeName || '') + ')');
+              }
+            }
+          }
+        } catch (err) {
+          if (String(err.message || '').indexOf('동일 이미지가 등록되어') !== -1) throw err;
+        }
+      }
+    }
+
+    // 1) 일반 반품 현장 사진 저장
+    const mainPhotoRes = savePhotosToGoogleDrive(
+      returnId,
+      payload.storeName,
+      payload.photos || [],
+      firstItem,
+      '반품사진'
+    );
+
+    // 2) 반품 보관 위치 사진 별도 구분 저장 (같은 매장 폴더 안에 [보관위치] 말머리로 저장)
+    const rawLocPhotos = extractLocationPhotos(payload);
+    const locPhotoRes = savePhotosToGoogleDrive(
+      returnId,
+      payload.storeName,
+      rawLocPhotos,
+      firstItem,
+      '보관위치'
+    );
+
+    const allDriveLinks = [].concat(mainPhotoRes.driveLinks, locPhotoRes.driveLinks);
 
     const newReturn = {
       id: returnId,
@@ -511,14 +631,19 @@ function apiCreateReturn(payload) {
       reasonId: payload.reasonId,
       reasonLabel: payload.reasonLabel,
       requesterMemo: payload.requesterMemo || '',
+      storageLocation: payload.storageLocation || payload.locationMemo || '',
       items: payload.items || [],
-      photos: photoResult.displayPhotos,
-      drivePhotoLinks: photoResult.driveLinks,
+      photos: mainPhotoRes.displayPhotos,
+      photoHashes: incomingHashes,
+      locationPhotos: locPhotoRes.displayPhotos,
+      storagePhotos: locPhotoRes.displayPhotos,
+      drivePhotoLinks: allDriveLinks,
       status: 'PENDING'
     };
 
     appendOrUpdateReturnRow(retSheet, newReturn);
 
+    const totalPhotoCount = newReturn.photos.length + newReturn.locationPhotos.length;
     const itemSummary = newReturn.items.map(i => `${i.itemName} ${i.requestedQty}${i.unit}`).join(', ');
     const newNotif = {
       id: 'notif-' + Date.now(),
@@ -528,7 +653,7 @@ function apiCreateReturn(payload) {
       storeName: newReturn.storeName,
       center: newReturn.center,
       title: `🔔 [반품 접수 완료] ${newReturn.storeName} (${newReturn.center})`,
-      message: `${newReturn.requesterName}님이 [${itemSummary}] 반품을 등록했습니다. 사유: ${newReturn.reasonLabel} (사진 ${newReturn.photos.length}장)`,
+      message: `${newReturn.requesterName}님이 [${itemSummary}] 반품을 등록했습니다. 사유: ${newReturn.reasonLabel} (사진 ${totalPhotoCount}장)`,
       comment: newReturn.requesterMemo || '',
       readBy: []
     };
@@ -603,14 +728,28 @@ function apiUpdateReturnStatus(payload) {
       if (payload.reasonId) retObj.reasonId = payload.reasonId;
       if (payload.reasonLabel) retObj.reasonLabel = payload.reasonLabel;
       if (payload.requesterMemo !== undefined) retObj.requesterMemo = payload.requesterMemo;
+      if (payload.storageLocation !== undefined) retObj.storageLocation = payload.storageLocation;
       if (Array.isArray(payload.items) && payload.items.length > 0) retObj.items = payload.items;
+
+      const firstItem = (retObj.items && retObj.items[0]) ? (retObj.items[0].itemName || retObj.items[0].name || '') : '';
+      let updatedLinks = [];
+
       if (Array.isArray(payload.photos)) {
-        const firstItem = (retObj.items && retObj.items[0]) ? (retObj.items[0].itemName || retObj.items[0].name || '') : '';
-        const photoResult = savePhotosToGoogleDrive(retObj.id, retObj.storeName, payload.photos, firstItem, retObj.reasonLabel);
+        const photoResult = savePhotosToGoogleDrive(retObj.id, retObj.storeName, payload.photos, firstItem, '반품사진');
         retObj.photos = photoResult.displayPhotos;
-        if (photoResult.driveLinks && photoResult.driveLinks.length > 0) {
-          retObj.drivePhotoLinks = photoResult.driveLinks;
-        }
+        updatedLinks = updatedLinks.concat(photoResult.driveLinks);
+      }
+
+      const rawLocPhotos = extractLocationPhotos(payload);
+      if (Array.isArray(rawLocPhotos) && rawLocPhotos.length > 0) {
+        const locResult = savePhotosToGoogleDrive(retObj.id, retObj.storeName, rawLocPhotos, firstItem, '보관위치');
+        retObj.locationPhotos = locResult.displayPhotos;
+        retObj.storagePhotos = locResult.displayPhotos;
+        updatedLinks = updatedLinks.concat(locResult.driveLinks);
+      }
+
+      if (updatedLinks.length > 0) {
+        retObj.drivePhotoLinks = updatedLinks;
       }
       retObj.updatedAt = nowIso;
     } else if (payload.action === 'APPROVE') {
@@ -931,6 +1070,11 @@ function returnItemToRowValues(ret) {
   const erpReturnQty = isJeonju ? 0 : colSum;
   const requesterFull = `${ret.requesterName || ''} (${ret.requesterRole || ''})`.trim();
 
+  const mainPhotoCount = (ret.photos || []).length;
+  const locPhotoCount = (ret.locationPhotos || ret.storagePhotos || []).length;
+  const totalPhotoCount = mainPhotoCount + locPhotoCount;
+  const photoCountLabel = locPhotoCount > 0 ? `${totalPhotoCount}장(보관위치 ${locPhotoCount}장 포함)` : `${mainPhotoCount}장`;
+
   return [
     ret.id,
     formatKstDate(ret.createdAt),
@@ -956,7 +1100,7 @@ function returnItemToRowValues(ret) {
     ret.collectedBy || '',
     ret.erpRegisteredAt ? formatKstDate(ret.erpRegisteredAt) : '',
     ret.status === 'ERP_REGISTERED' ? (ret.erpRegisteredAt ? formatKstDate(ret.erpRegisteredAt).slice(0, 10) : (ret.erpSlipNo || '')) : '',
-    `${(ret.photos || []).length}장`,
+    photoCountLabel,
     (ret.drivePhotoLinks || []).join(' , '),
     JSON.stringify(ret)
   ];
@@ -997,12 +1141,11 @@ function formatKstDate(isoStr) {
 }
 
 /**
- * [기존 구글 드라이브 사진 폴더 정리 유틸리티]
- * 기존 '매장별 > 품목_사유' 폴더에 저장된 사진들을
- * '품목명' 단일 폴더로 이동하고 파일명을 'YYYY-MM-DD 가맹점명 - 품명.jpg'로 변경한 뒤,
- * 기존 매장별 빈 폴더를 모두 삭제합니다.
+ * [기존 구글 드라이브 사진 매장별 폴더 정리 유틸리티]
+ * - 기존 품목별/하위 폴더에 저장된 모든 사진을 '가맹점명' 단일 폴더로 이동하고,
+ *   더 이상 쓰지 않는 빈 폴더/품목 폴더를 정리합니다.
  */
-function reorganizeDrivePhotosByItem() {
+function reorganizeDrivePhotosByStore() {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -1010,7 +1153,6 @@ function reorganizeDrivePhotosByItem() {
     if (!folders.hasNext()) return { ok: false, message: '사진 보관함 폴더가 없습니다.' };
     const mainFolder = folders.next();
 
-    // 1. 시트에서 fileId -> { dateStr, storeName, itemName } 매핑 구축
     const ss = getTargetSpreadsheet();
     const retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
     const fileMetaMap = {};
@@ -1022,40 +1164,29 @@ function reorganizeDrivePhotosByItem() {
         try {
           const ret = JSON.parse(jsonStr);
           const links = ret.drivePhotoLinks || (r[25] ? String(r[25]).split(' , ').filter(Boolean) : []);
-          const firstItem = (ret.items && ret.items[0]) ? (ret.items[0].itemName || ret.items[0].name || '기타품목') : '기타품목';
-          const cleanItem = String(firstItem).replace(/\(R\)/gi, '').replace(/[*?:/\\|]/g, '_').trim() || '기타품목';
-          const cleanStore = String(ret.storeName || '가맹점').replace(/[*?:/\\|]/g, '_').trim() || '가맹점';
-          let dateStr = formatKstDate(ret.createdAt).slice(0, 10);
-          if (!dateStr) dateStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+          const cleanStore = String(ret.storeName || '미지정가맹점').replace(/[*?:/\\|]/g, '_').trim() || '미지정가맹점';
 
-          links.forEach((url, idx) => {
+          links.forEach(url => {
             const m = String(url).match(/\/d\/([a-zA-Z0-9_-]+)/) || String(url).match(/id=([a-zA-Z0-9_-]+)/);
             if (m && m[1]) {
-              fileMetaMap[m[1]] = {
-                dateStr: dateStr,
-                storeName: cleanStore,
-                itemName: cleanItem,
-                suffix: links.length > 1 ? ` (${idx + 1})` : ''
-              };
+              fileMetaMap[m[1]] = { storeName: cleanStore };
             }
           });
         } catch (e) {}
       });
     }
 
-    // 2. 품목 폴더 캐시 (새로 생성된 품목 폴더가 삭제되지 않도록 추적)
-    const itemFolderCache = {};
-    const validItemFolderIds = {};
-    function getOrCreateItemFolder(itemName) {
-      if (itemFolderCache[itemName]) return itemFolderCache[itemName];
-      const existing = mainFolder.getFoldersByName(itemName);
-      const f = existing.hasNext() ? existing.next() : mainFolder.createFolder(itemName);
-      itemFolderCache[itemName] = f;
-      validItemFolderIds[f.getId()] = true;
+    const storeFolderCache = {};
+    const validStoreFolderIds = {};
+    function getOrCreateStoreFolder(storeName) {
+      if (storeFolderCache[storeName]) return storeFolderCache[storeName];
+      const existing = mainFolder.getFoldersByName(storeName);
+      const f = existing.hasNext() ? existing.next() : mainFolder.createFolder(storeName);
+      storeFolderCache[storeName] = f;
+      validStoreFolderIds[f.getId()] = true;
       return f;
     }
 
-    // 3. 기존 하위 폴더 재귀 탐색하여 파일 이동 및 이름 변경
     let movedCount = 0;
     const oldTopFolders = [];
     const topSubs = mainFolder.getFolders();
@@ -1069,11 +1200,11 @@ function reorganizeDrivePhotosByItem() {
         const file = files.next();
         const meta = fileMetaMap[file.getId()];
         if (meta) {
-          const targetFolder = getOrCreateItemFolder(meta.itemName);
-          const newName = `${meta.dateStr} ${meta.storeName} - ${meta.itemName}${meta.suffix}.jpg`;
-          try { file.setName(newName); } catch (e) {}
-          try { file.moveTo(targetFolder); } catch (e) {}
-          movedCount++;
+          const targetFolder = getOrCreateStoreFolder(meta.storeName);
+          if (folder.getId() !== targetFolder.getId()) {
+            try { file.moveTo(targetFolder); } catch (e) {}
+            movedCount++;
+          }
         }
       }
       const subs = folder.getFolders();
@@ -1082,14 +1213,11 @@ function reorganizeDrivePhotosByItem() {
       }
     }
 
-    oldTopFolders.forEach(f => {
-      processFolder(f);
-    });
+    oldTopFolders.forEach(f => processFolder(f));
 
-    // 4. 기존 매장별 폴더 (품목 폴더가 아닌 폴더) 삭제
     let deletedFolders = 0;
     oldTopFolders.forEach(f => {
-      if (!validItemFolderIds[f.getId()]) {
+      if (!validStoreFolderIds[f.getId()]) {
         try {
           f.setTrashed(true);
           deletedFolders++;
@@ -1105,7 +1233,6 @@ function reorganizeDrivePhotosByItem() {
 
 /**
  * [반품내역 시트 11월(1일~25일) 랜덤 날짜 일괄 적용]
- * 오늘(11월 26일) 이전 날짜(2026-11-01 ~ 2026-11-25)로 접수일/승인일/회수일/완료일을 자연스럽게 분산합니다.
  */
 function randomizeNovDatesInSheet() {
   const lock = LockService.getScriptLock();
@@ -1132,12 +1259,11 @@ function randomizeNovDatesInSheet() {
         const ret = JSON.parse(jsonStr);
         const st = ret.status || 'PENDING';
 
-        // 미완료 대기/진행건은 최근일(15~25일), 완료/종결건은 1~23일 랜덤 분포
         let reqDay;
         if (st === 'PENDING' || st === 'APPROVED') {
-          reqDay = 15 + Math.floor(Math.random() * 11); // 15 ~ 25
+          reqDay = 15 + Math.floor(Math.random() * 11);
         } else {
-          reqDay = 1 + Math.floor(Math.random() * 23);  // 1 ~ 23
+          reqDay = 1 + Math.floor(Math.random() * 23);
         }
         const reqHour = 9 + Math.floor(Math.random() * 8);
         const reqMin = Math.floor(Math.random() * 60);
@@ -1175,7 +1301,6 @@ function randomizeNovDatesInSheet() {
       }
     });
 
-    // 최신 접수일순 내림차순 정렬
     updatedRows.sort((a, b) => String(b[1] || '').localeCompare(String(a[1] || '')));
     retSheet.getRange(2, 1, updatedRows.length, 27).setValues(updatedRows);
     SpreadsheetApp.flush();
@@ -1185,5 +1310,3 @@ function randomizeNovDatesInSheet() {
     lock.releaseLock();
   }
 }
-
-
