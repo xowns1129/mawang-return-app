@@ -491,8 +491,8 @@ function apiCreateReturn(payload) {
     const retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
     const notifSheet = ss.getSheetByName(SHEET_NAMES.NOTIFICATIONS);
 
-    const nowIso = new Date().toISOString();
-    const datePart = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
+    const nowIso = (payload && payload.createdAt) ? payload.createdAt : new Date().toISOString();
+    const datePart = Utilities.formatDate(new Date(nowIso), 'Asia/Seoul', 'yyyyMMdd');
     const seq = String(retSheet.getLastRow()).padStart(3, '0');
     const returnId = `RT-${datePart}-${seq}`;
 
@@ -553,7 +553,7 @@ function apiUpdateReturnStatus(payload) {
     if (lastRow < 2) throw new Error('반품 내역이 없습니다.');
 
     const idCol = retSheet.getRange(2, 1, lastRow - 1, 1).getValues();
-    const nowIso = new Date().toISOString();
+    const nowIso = (payload && payload.actionAt) ? payload.actionAt : new Date().toISOString();
 
     if (payload.action === 'BULK_ERP' && Array.isArray(payload.ids)) {
       const idSet = {};
