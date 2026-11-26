@@ -31,6 +31,7 @@ function onOpen() {
   try {
     SpreadsheetApp.getUi()
       .createMenu('🚀 마왕족발 반품관제')
+      .addItem('📁 기존 드라이브 사진 품목별 폴더로 정리', 'reorganizeDrivePhotosByItem')
       .addItem('🔄 전체 시트 초기화 (초기DB 재생성)', 'setupInitialDatabase')
       .addToUi();
   } catch (e) {}
@@ -75,6 +76,8 @@ function doPost(e) {
       result = apiDeleteItem(request.payload);
     } else if (action === 'saveReasons') {
       result = apiSaveReasons(request.payload);
+    } else if (action === 'reorganizeDrivePhotos') {
+      result = reorganizeDrivePhotosByItem();
     } else {
       result = { error: 'Unknown action: ' + action };
     }
@@ -989,3 +992,111 @@ function formatKstDate(isoStr) {
     return isoStr;
   }
 }
+
+/**
+ * [기존 구글 드라이브 사진 폴더 정리 유틸리티]
+ * 기존 '매장별 > 품목_사유' 폴더에 저장된 사진들을
+ * '품목명' 단일 폴더로 이동하고 파일명을 'YYYY-MM-DD 가맹점명 - 품명.jpg'로 변경한 뒤,
+ * 기존 매장별 빈 폴더를 모두 삭제합니다.
+ */
+function reorganizeDrivePhotosByItem() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const folders = DriveApp.getFoldersByName(PHOTO_FOLDER_NAME);
+    if (!folders.hasNext()) return { ok: false, message: '사진 보관함 폴더가 없습니다.' };
+    const mainFolder = folders.next();
+
+    // 1. 시트에서 fileId -> { dateStr, storeName, itemName } 매핑 구축
+    const ss = getTargetSpreadsheet();
+    const retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
+    const fileMetaMap = {};
+    if (retSheet && retSheet.getLastRow() >= 2) {
+      const rows = retSheet.getRange(2, 1, retSheet.getLastRow() - 1, 27).getValues();
+      rows.forEach(r => {
+        const jsonStr = r[26];
+        if (!jsonStr) return;
+        try {
+          const ret = JSON.parse(jsonStr);
+          const links = ret.drivePhotoLinks || (r[25] ? String(r[25]).split(' , ').filter(Boolean) : []);
+          const firstItem = (ret.items && ret.items[0]) ? (ret.items[0].itemName || ret.items[0].name || '기타품목') : '기타품목';
+          const cleanItem = String(firstItem).replace(/\(R\)/gi, '').replace(/[*?:/\\|]/g, '_').trim() || '기타품목';
+          const cleanStore = String(ret.storeName || '가맹점').replace(/[*?:/\\|]/g, '_').trim() || '가맹점';
+          let dateStr = formatKstDate(ret.createdAt).slice(0, 10);
+          if (!dateStr) dateStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+
+          links.forEach((url, idx) => {
+            const m = String(url).match(/\/d\/([a-zA-Z0-9_-]+)/) || String(url).match(/id=([a-zA-Z0-9_-]+)/);
+            if (m && m[1]) {
+              fileMetaMap[m[1]] = {
+                dateStr: dateStr,
+                storeName: cleanStore,
+                itemName: cleanItem,
+                suffix: links.length > 1 ? ` (${idx + 1})` : ''
+              };
+            }
+          });
+        } catch (e) {}
+      });
+    }
+
+    // 2. 품목 폴더 캐시 (새로 생성된 품목 폴더가 삭제되지 않도록 추적)
+    const itemFolderCache = {};
+    const validItemFolderIds = {};
+    function getOrCreateItemFolder(itemName) {
+      if (itemFolderCache[itemName]) return itemFolderCache[itemName];
+      const existing = mainFolder.getFoldersByName(itemName);
+      const f = existing.hasNext() ? existing.next() : mainFolder.createFolder(itemName);
+      itemFolderCache[itemName] = f;
+      validItemFolderIds[f.getId()] = true;
+      return f;
+    }
+
+    // 3. 기존 하위 폴더 재귀 탐색하여 파일 이동 및 이름 변경
+    let movedCount = 0;
+    const oldTopFolders = [];
+    const topSubs = mainFolder.getFolders();
+    while (topSubs.hasNext()) {
+      oldTopFolders.push(topSubs.next());
+    }
+
+    function processFolder(folder) {
+      const files = folder.getFiles();
+      while (files.hasNext()) {
+        const file = files.next();
+        const meta = fileMetaMap[file.getId()];
+        if (meta) {
+          const targetFolder = getOrCreateItemFolder(meta.itemName);
+          const newName = `${meta.dateStr} ${meta.storeName} - ${meta.itemName}${meta.suffix}.jpg`;
+          try { file.setName(newName); } catch (e) {}
+          try { file.moveTo(targetFolder); } catch (e) {}
+          movedCount++;
+        }
+      }
+      const subs = folder.getFolders();
+      while (subs.hasNext()) {
+        processFolder(subs.next());
+      }
+    }
+
+    oldTopFolders.forEach(f => {
+      processFolder(f);
+    });
+
+    // 4. 기존 매장별 폴더 (품목 폴더가 아닌 폴더) 삭제
+    let deletedFolders = 0;
+    oldTopFolders.forEach(f => {
+      if (!validItemFolderIds[f.getId()]) {
+        try {
+          f.setTrashed(true);
+          deletedFolders++;
+        } catch (e) {}
+      }
+    });
+
+    return { ok: true, movedCount: movedCount, deletedFolders: deletedFolders };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
