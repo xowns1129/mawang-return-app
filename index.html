@@ -482,7 +482,7 @@
         <div class="surface-card rounded-xl p-3.5 sm:p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-1 border-b border-slate-100 pb-3">
             <h3 class="font-semibold text-slate-900 text-sm">2. 반품 품목 및 수량</h3>
-            <span class="text-[11px] text-slate-400">족발·보쌈류는 kg, 일반 품목은 단위 선택 가능</span>
+            <span class="text-[11px] text-slate-400">1회 접수 시 1개 품목만 등록 가능 · 족발/보쌈은 kg</span>
           </div>
           <div class="relative">
             <div class="flex gap-2">
@@ -4934,7 +4934,8 @@ function renderRegistrationStatic() {
       const unit = isWeight ? 'kg' : (unitSelect ? unitSelect.value : 'BOX');
 
       const manualCode = 'M-' + Date.now().toString().slice(-3);
-      state.regLineItems.push({
+      const replaced = state.regLineItems.length > 0;
+      state.regLineItems = [{
         itemCode: manualCode,
         itemName: name,
         spec: '수기입력',
@@ -4943,13 +4944,13 @@ function renderRegistrationStatic() {
         requestedQty: qty,
         collectedQty: qty,
         unitPrice: 0
-      });
+      }];
 
       if (nameInput) nameInput.value = '';
       if (qtyInput) qtyInput.value = '1';
       renderRegSelectedItems();
       renderRegistrationStatic();
-      showToast({ title: '✍️ 품목 추가', message: `수기 품목 [${name}] (${qty}${unit}) 추가됨` });
+      showToast({ title: replaced ? '🔄 품목 변경 (1회 1품목)' : '✍️ 품목 추가', message: `수기 품목 [${name}] (${qty}${unit}) 선택됨` });
     }
 
     function selectItemForReg(code) {
@@ -4962,16 +4963,20 @@ function renderRegistrationStatic() {
         existing.requestedQty = Number((existing.requestedQty + 1).toFixed(2));
         existing.collectedQty = existing.requestedQty;
       } else {
-        state.regLineItems.push({
+        const hadOther = state.regLineItems.length > 0;
+        state.regLineItems = [{
           itemCode: found.code,
           itemName: found.name,
           spec: found.spec || '-',
           unit: itemUnit,
           unitPrice: Number(found.price || 0),
-          requestedQty: isWeight ? 1 : 1,
-          collectedQty: isWeight ? 1 : 1,
+          requestedQty: 1,
+          collectedQty: 1,
           isWeightItem: isWeight
-        });
+        }];
+        if (hadOther) {
+          showToast({ title: '🔄 품목 변경 (1회 1품목)', message: `1회 접수 시 1개 품목만 등록 가능해 [${normalizePorkItemName(found.name)}](으)로 변경되었습니다.` });
+        }
       }
       document.getElementById('regItemInput').value = '';
       document.getElementById('itemDropdown').classList.add('hidden');
@@ -4983,7 +4988,8 @@ function renderRegistrationStatic() {
       const val = document.getElementById('regItemInput').value.trim();
       if (!val) return;
       const isWeight = detectItemCategory(val) !== 'GENERAL' || val.includes('(R)') || val.toLowerCase().includes('kg');
-      state.regLineItems.push({
+      const hadOther = state.regLineItems.length > 0;
+      state.regLineItems = [{
         itemCode: 'M-' + String(Date.now()).slice(-3),
         itemName: val,
         spec: isWeight ? '중량(kg)' : '단품',
@@ -4992,7 +4998,10 @@ function renderRegistrationStatic() {
         requestedQty: 1,
         collectedQty: 1,
         isWeightItem: isWeight
-      });
+      }];
+      if (hadOther) {
+        showToast({ title: '🔄 품목 변경 (1회 1품목)', message: `1회 접수 시 1개 품목만 등록 가능해 [${val}](으)로 변경되었습니다.` });
+      }
       document.getElementById('regItemInput').value = '';
       document.getElementById('itemDropdown').classList.add('hidden');
       renderRegSelectedItems();
@@ -5326,7 +5335,8 @@ function renderRegistrationStatic() {
       }
       const storeNameInput = document.getElementById('regStoreInput').value.trim();
       if (!storeNameInput) { showCustomDialog('반품할 가맹점을 선택하거나 입력해 주세요.'); return; }
-      if (state.regLineItems.length === 0) { showCustomDialog('반품할 품목을 최소 1개 이상 추가해 주세요.'); return; }
+      if (state.regLineItems.length === 0) { showCustomDialog('반품할 품목을 선택해 주세요.'); return; }
+      if (state.regLineItems.length > 1) { showCustomDialog('반품 등록은 1회 1개 품목만 등록할 수 있습니다.'); return; }
       if (!state.regPhotos || state.regPhotos.length === 0) {
         showCustomDialog('사진 등록 부탁드립니다.', '사진 첨부 필수');
         setTimeout(() => { closeCustomDialog(); }, 1800);
