@@ -39,6 +39,14 @@
     .word-keep { word-break: keep-all; overflow-wrap: break-word; }
     input[type="date"] { min-width: 0; max-width: 100%; }
     input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+    /* Vercel 보고서 양식 (.qr) 스타일 */
+    .qr-head { border-left: 5px solid #C8202A; padding: 4px 0 4px 14px; }
+    .qr-slide { border-top: 3px solid #C8202A; padding-top: 16px; }
+    .qr-band { background: #EFEAE1; border-radius: 10px; padding: 14px 18px; }
+    .qr-table thead tr { background: #211C18 !important; color: #FFFFFF !important; }
+    .qr-table thead th { color: #FFFFFF !important; border-color: #211C18 !important; font-weight: 600; }
+    .qr-table tbody tr:nth-child(even) { background: rgba(239, 234, 225, 0.45); }
+    .ez-card { background: #FFFFFF; border: 1px solid #E0D9CD; border-left: 5px solid #C8202A; border-radius: 12px; padding: 14px 16px; }
     /* 세련된 얇은 스크롤바 */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -830,45 +838,43 @@
         </div>
       </section>
 
-      <!-- TAB 5: 관리자 전용 품질 및 반품 운영 종합 리포트 (오직 canAdmin만 열람 가능) -->
-      <section id="tab-REPORT" class="space-y-7 hidden pb-12">
-        <!-- 리포트 상단 헤더 & 컨트롤 바 (깨끗한 화이트 서피스 카드) -->
-        <div class="surface-card rounded-xl p-3.5 sm:p-4 space-y-3">
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-5">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold tracking-wider uppercase">Analytics Report</span>
-              </div>
-              <h2 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 mt-1">품질 및 반품 통계 리포트</h2>
+      <!-- TAB 5: 관리자 전용 품질 및 반품 운영 종합 리포트 (Vercel .qr 회사 양식 틀 + 항목별 사진 뷰) -->
+      <section id="tab-REPORT" class="space-y-6 hidden pb-12">
+        <!-- 리포트 상단 헤더 & 컨트롤 바 -->
+        <div class="surface-card rounded-xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#E0D9CD] pb-4">
+            <div class="qr-head">
+              <div class="text-[#C8202A] text-[11px] font-bold tracking-wider uppercase">Quality & Return Report</div>
+              <h2 class="text-lg sm:text-xl font-bold tracking-tight text-[#211C18] mt-0.5">품질 및 반품 통계 보고서</h2>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-200/90 transition">
+              <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#EFEAE1] text-[#211C18] text-xs font-semibold border border-[#E0D9CD] transition">
                 <span>인쇄</span>
               </button>
-              <button onclick="downloadReportExcel()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition">
+              <button onclick="downloadReportExcel()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6A3520] hover:bg-[#522817] text-white text-xs font-semibold shadow-xs transition">
                 <span>종합 리포트 엑셀 다운로드</span>
               </button>
             </div>
           </div>
 
           <!-- 필터 및 뷰 모드 스위처 -->
-          <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full xl:w-auto">
-              <div class="w-full sm:w-auto flex sm:inline-flex justify-between bg-slate-100/90 p-1 rounded-xl text-xs">
-                <button onclick="setReportPeriod('TODAY')" id="rptPeriod-TODAY" class="flex-1 sm:flex-initial px-2 sm:px-3 py-1.5 rounded-lg font-medium text-slate-500 hover:text-slate-900 transition">오늘</button>
-                <button onclick="setReportPeriod('3DAYS')" id="rptPeriod-3DAYS" class="flex-1 sm:flex-initial px-2 sm:px-3 py-1.5 rounded-lg font-medium text-slate-500 hover:text-slate-900 transition">3일</button>
-                <button onclick="setReportPeriod('WEEK')" id="rptPeriod-WEEK" class="flex-1 sm:flex-initial px-2 sm:px-3 py-1.5 rounded-lg font-medium text-slate-500 hover:text-slate-900 transition">7일</button>
-                <button onclick="setReportPeriod('MONTH')" id="rptPeriod-MONTH" class="flex-1 sm:flex-initial px-2 sm:px-3 py-1.5 rounded-lg font-semibold bg-white text-slate-900 shadow-xs transition">이번 달</button>
-                <button onclick="setReportPeriod('ALL')" id="rptPeriod-ALL" class="flex-1 sm:flex-initial px-2 sm:px-3 py-1.5 rounded-lg font-medium text-slate-500 hover:text-slate-900 transition">전체</button>
+              <div class="w-full sm:w-auto flex sm:inline-flex justify-between bg-[#EFEAE1] p-1 rounded-lg text-xs">
+                <button onclick="setReportPeriod('TODAY')" id="rptPeriod-TODAY" class="flex-1 sm:flex-initial px-2 sm:px-3 py-1.5 rounded-md font-medium text-[#615A52] hover:text-[#211C18] transition">오늘</button>
+                <button onclick="setReportPeriod('3DAYS')" id="rptPeriod-3DAYS" class="flex-1 sm:flex-initial px-2 sm:px-3 py-1.5 rounded-md font-medium text-[#615A52] hover:text-[#211C18] transition">3일</button>
+                <button onclick="setReportPeriod('WEEK')" id="rptPeriod-WEEK" class="flex-1 sm:flex-initial px-2 sm:px-3 py-1.5 rounded-md font-medium text-[#615A52] hover:text-[#211C18] transition">7일</button>
+                <button onclick="setReportPeriod('MONTH')" id="rptPeriod-MONTH" class="flex-1 sm:flex-initial px-2 sm:px-3 py-1.5 rounded-md font-semibold bg-white text-[#211C18] shadow-xs transition">이번 달</button>
+                <button onclick="setReportPeriod('ALL')" id="rptPeriod-ALL" class="flex-1 sm:flex-initial px-2 sm:px-3 py-1.5 rounded-md font-medium text-[#615A52] hover:text-[#211C18] transition">전체</button>
               </div>
 
-              <div class="w-full sm:w-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:flex items-center gap-1 sm:gap-1.5 bg-slate-50 px-2 sm:px-3 py-1.5 rounded-xl border border-slate-200/80">
-                <input type="date" id="rptDateFrom" onchange="handleReportCustomDate()" class="w-full min-w-0 bg-transparent text-slate-700 font-mono font-medium text-[10.5px] sm:text-[11px] outline-none" />
-                <span class="text-slate-300 text-[10px] shrink-0">~</span>
-                <input type="date" id="rptDateTo" onchange="handleReportCustomDate()" class="w-full min-w-0 bg-transparent text-slate-700 font-mono font-medium text-[10.5px] sm:text-[11px] outline-none" />
+              <div class="w-full sm:w-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:flex items-center gap-1 sm:gap-1.5 bg-[#F5F1EA] px-2 sm:px-3 py-1.5 rounded-lg border border-[#E0D9CD]">
+                <input type="date" id="rptDateFrom" onchange="handleReportCustomDate()" class="w-full min-w-0 bg-transparent text-[#211C18] font-mono font-medium text-[10.5px] sm:text-[11px] outline-none" />
+                <span class="text-[#8C847A] text-[10px] shrink-0">~</span>
+                <input type="date" id="rptDateTo" onchange="handleReportCustomDate()" class="w-full min-w-0 bg-transparent text-[#211C18] font-mono font-medium text-[10.5px] sm:text-[11px] outline-none" />
               </div>
 
-              <select id="rptCenterSelect" onchange="renderReport()" class="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-slate-50 text-slate-700 border border-slate-200/80 text-xs font-semibold outline-none focus:border-slate-900">
+              <select id="rptCenterSelect" onchange="renderReport()" class="w-full sm:w-auto px-3.5 py-2 rounded-lg bg-[#F5F1EA] text-[#211C18] border border-[#E0D9CD] text-xs font-semibold outline-none focus:border-[#6A3520]">
                 <option value="ALL">전체 5개 센터</option>
                 <option value="평택">평택센터</option>
                 <option value="영천">영천센터</option>
@@ -879,196 +885,200 @@
             </div>
 
             <!-- 뷰 모드 전환 버튼 (통계 vs 사진 갤러리) -->
-            <div class="w-full sm:w-auto flex sm:inline-flex bg-slate-100/90 p-1 rounded-xl text-xs font-semibold">
-              <button onclick="setReportViewMode('DASH')" id="rptViewBtn-DASH" class="flex-1 sm:flex-initial px-4 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition">
-                종합 통계 분석
+            <div class="w-full sm:w-auto flex sm:inline-flex bg-[#EFEAE1] p-1 rounded-lg text-xs font-semibold">
+              <button onclick="setReportViewMode('DASH')" id="rptViewBtn-DASH" class="flex-1 sm:flex-initial px-4 py-1.5 rounded-md bg-white text-[#211C18] shadow-xs transition">
+                종합 통계 보고서
               </button>
-              <button onclick="setReportViewMode('GALLERY')" id="rptViewBtn-GALLERY" class="flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-slate-500 hover:text-slate-900 transition">
-                증빙 사진 갤러리
+              <button onclick="setReportViewMode('GALLERY')" id="rptViewBtn-GALLERY" class="flex-1 sm:flex-initial px-4 py-1.5 rounded-md text-[#615A52] hover:text-[#211C18] transition">
+                전체 사진 갤러리
               </button>
             </div>
           </div>
         </div>
 
-        <!-- [VIEW 1] 종합 통계 대시보드 패널 -->
-        <div id="reportSubPanel-DASH" class="space-y-7">
-          <!-- 핵심 KPI 4종 카드 (절제된 모노톤 지표 카드) -->
-                    <!-- [신규] 경영진 3줄 핵심 요약 브리핑 (Executive Briefing) -->
-          <div id="rptExecutiveSummaryCard" class="surface-card rounded-xl p-4 sm:p-4.5 border-l-4 border-l-slate-900 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-slate-900"></span>
-                <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">경영진 핵심 요약 브리핑 (Executive Briefing)</h3>
+        <!-- [VIEW 1] 종합 통계 보고서 (Vercel .qr 양식 틀) -->
+        <div id="reportSubPanel-DASH" class="space-y-6">
+          <!-- 핵심 KPI 요약 밴드 (.qr-band) -->
+          <div class="qr-band grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <div class="text-[#615A52] text-[11px] font-semibold">총 반품 접수 · 금액</div>
+              <div class="mt-1 flex items-baseline gap-2 flex-wrap">
+                <span class="text-xl sm:text-2xl font-bold tracking-tight text-[#211C18] tabular-nums" id="kpiRptTotalReturns">0건</span>
+                <span class="text-xs font-semibold text-[#6A3520] tabular-nums" id="kpiRptTotalAmount">0원</span>
               </div>
-              <span id="rptExecSummaryPeriodBadge" class="text-[11px] text-slate-400 font-mono">실시간 자동 분석</span>
+              <p class="text-[11px] text-[#8C847A] mt-0.5" id="kpiRptPhotoSummary">첨부 사진 총 0장</p>
             </div>
-            <div id="rptExecSummaryLines" class="space-y-1.5 text-xs text-slate-700 leading-relaxed font-medium"></div>
+
+            <div>
+              <div class="text-[#615A52] text-[11px] font-semibold">실물 회수 완료율</div>
+              <div class="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-[#211C18] tabular-nums" id="kpiRptCollectionRate">0%</div>
+              <p class="text-[11px] text-[#8C847A] mt-0.5" id="kpiRptCollectionDetail">회수 0건 / 대기 0건</p>
+            </div>
+
+            <div>
+              <div class="text-[#615A52] text-[11px] font-semibold">실물 수량 불일치</div>
+              <div class="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-[#211C18] tabular-nums" id="kpiRptDiscrepancyCount">0건</div>
+              <p class="text-[11px] text-[#8C847A] mt-0.5" id="kpiRptDiscrepancyRate"></p>
+            </div>
+
+            <div>
+              <div class="text-[#615A52] text-[11px] font-semibold">최다 발생 반품 사유</div>
+              <div class="mt-1 text-base sm:text-lg font-bold tracking-tight text-[#C8202A] truncate" id="kpiRptTopReasonName">-</div>
+              <p class="text-[11px] text-[#8C847A] mt-0.5" id="kpiRptTopReasonShare"></p>
+            </div>
           </div>
 
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="surface-card rounded-2xl p-6 flex flex-col justify-between">
-              <div class="text-slate-400 text-xs font-medium">총 반품 접수 · 금액</div>
-              <div class="mt-4">
-                <div class="flex items-baseline gap-2.5">
-                  <span class="text-2xl font-bold tracking-tight text-slate-900" id="kpiRptTotalReturns">0건</span>
-                  <span class="text-xs font-semibold text-slate-500" id="kpiRptTotalAmount">0원</span>
-                </div>
-                <p class="text-[11px] text-slate-400 mt-1.5" id="kpiRptPhotoSummary">첨부 사진 총 0장</p>
+          <!-- 경영진 핵심 요약 브리핑 -->
+          <div id="rptExecutiveSummaryCard" class="surface-card rounded-xl p-4 border-l-4 border-l-[#6A3520] space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-[#C8202A]"></span>
+                <h3 class="text-xs font-bold text-[#211C18] uppercase tracking-wider">경영진 핵심 요약 브리핑</h3>
               </div>
+              <span id="rptExecSummaryPeriodBadge" class="text-[11px] text-[#8C847A] font-mono">실시간 자동 분석</span>
             </div>
+            <div id="rptExecSummaryLines" class="space-y-1 text-xs text-[#211C18] leading-relaxed font-medium"></div>
+          </div>
 
-            <div class="surface-card rounded-2xl p-6 flex flex-col justify-between">
-              <div class="text-slate-400 text-xs font-medium">실물 회수 완료율</div>
-              <div class="mt-4">
-                <div class="text-2xl font-bold tracking-tight text-slate-900" id="kpiRptCollectionRate">0%</div>
-                <p class="text-[11px] text-slate-400 mt-1.5" id="kpiRptCollectionDetail">회수 0건 / 대기 0건</p>
+          <!-- [핵심 신설] 항목별 반품 사진 카드 (.ez-cards 스타일: 품목별 건수·금액 + 현장 사진 바로보기) -->
+          <div class="surface-card rounded-xl p-4 sm:p-5 qr-slide space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-[#211C18] text-sm sm:text-base">항목(품목)별 반품 요약 및 현장 사진</h3>
+                <p class="text-xs text-[#615A52] mt-0.5">각 품목 카드에서 실제 반품 사진을 바로 확인·확대할 수 있습니다.</p>
               </div>
             </div>
-
-            <div class="surface-card rounded-2xl p-6 flex flex-col justify-between">
-              <div class="text-slate-400 text-xs font-medium">실물 수량 불일치</div>
-              <div class="mt-4">
-                <div class="text-2xl font-bold tracking-tight text-slate-900" id="kpiRptDiscrepancyCount">0건</div>
-                <p class="text-[11px] text-slate-400 mt-1.5" id="kpiRptDiscrepancyRate"></p>
-              </div>
-            </div>
-
-            <div class="surface-card rounded-2xl p-6 flex flex-col justify-between">
-              <div class="text-slate-400 text-xs font-medium">최다 발생 반품 사유</div>
-              <div class="mt-4">
-                <div class="text-lg font-bold tracking-tight text-slate-900 truncate" id="kpiRptTopReasonName">-</div>
-                <p class="text-[11px] text-slate-400 mt-1.5" id="kpiRptTopReasonShare"></p>
-              </div>
-            </div>
+            <div id="rptItemPhotoCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
           </div>
 
           <!-- 중간 2단: 센터별 현황 & 사유별 비중 그래프 -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <!-- 5대 센터별 처리 현황 -->
-            <div class="lg:col-span-7 surface-card rounded-2xl p-6 sm:p-7 space-y-5">
-              <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
-                <h3 class="font-bold text-slate-900 text-sm sm:text-base">5대 물류센터별 처리 현황</h3>
-                <span class="text-xs text-slate-400">평택 · 영천 · 전주 · 포천 · 제주</span>
+            <div class="lg:col-span-7 surface-card rounded-xl p-4 sm:p-5 qr-slide space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-[#211C18] text-sm sm:text-base">5대 물류센터별 처리 현황</h3>
+                  <p class="text-[11px] text-[#8C847A]">센터별 사진 버튼 클릭 시 해당 센터 사진 모아보기</p>
+                </div>
+                <span class="text-xs text-[#615A52]">평택 · 영천 · 전주 · 포천 · 제주</span>
               </div>
-              <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse text-xs">
+              <div class="overflow-x-auto rounded-lg border border-[#E0D9CD]">
+                <table class="w-full text-left border-collapse text-xs qr-table">
                   <thead>
-                    <tr class="bg-slate-50/80 text-slate-400 font-semibold border-b border-slate-200/80 text-[11px]">
-                      <th class="py-2 px-2.5">센터구분</th>
-                      <th class="py-2 px-1.5 text-center">총접수</th>
-                      <th class="py-2 px-1.5 text-center">승인</th>
-                      <th class="py-2 px-1.5 text-center">회수</th>
-                      <th class="py-2 px-1.5 text-center">ERP마감</th>
-                      <th class="py-2 px-1.5 text-center">수량차이</th>
-                      <th class="py-2 px-1.5 text-center">회수SLA</th>
-                      <th class="py-2 px-2.5 text-right">반품금액</th>
+                    <tr class="text-[11px]">
+                      <th class="py-2.5 px-2.5">센터구분</th>
+                      <th class="py-2.5 px-1.5 text-center">총접수</th>
+                      <th class="py-2.5 px-1.5 text-center">승인</th>
+                      <th class="py-2.5 px-1.5 text-center">회수</th>
+                      <th class="py-2.5 px-1.5 text-center">ERP마감</th>
+                      <th class="py-2.5 px-1.5 text-center">수량차이</th>
+                      <th class="py-2.5 px-1.5 text-center">회수SLA</th>
+                      <th class="py-2.5 px-2.5 text-right">반품금액</th>
                     </tr>
                   </thead>
-                  <tbody id="rptCenterTableBody" class="divide-y divide-slate-100"></tbody>
+                  <tbody id="rptCenterTableBody" class="divide-y divide-[#EFEAE1]"></tbody>
                 </table>
               </div>
             </div>
 
             <!-- 반품 사유별 점유율 그래프 -->
-            <div class="lg:col-span-5 surface-card rounded-xl p-3.5 sm:p-4 space-y-3">
-              <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <div class="lg:col-span-5 surface-card rounded-xl p-4 sm:p-5 qr-slide space-y-3">
+              <div class="flex items-center justify-between">
                 <div>
-                  <h3 class="font-bold text-slate-900 text-sm">반품 사유 & 3대 귀책처 분석</h3>
-                  <p class="text-[11px] text-slate-400">공장 제조 vs 물류 배송 vs 매장 과실</p>
+                  <h3 class="font-bold text-[#211C18] text-sm sm:text-base">반품 사유 & 3대 귀책처</h3>
+                  <p class="text-[11px] text-[#8C847A]">사유별 사진 아이콘 클릭 시 현장 사진 확인</p>
                 </div>
-                <span class="text-[11px] font-semibold text-slate-500">반품금액 기준 순위</span>
+                <span class="text-[11px] font-semibold text-[#6A3520]">금액 순위</span>
               </div>
 
               <!-- 3대 귀책처 요약 칩 -->
-              <div class="grid grid-cols-3 gap-2 pb-2 border-b border-slate-100">
-                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200/70 text-center">
-                  <div class="text-[10px] text-slate-500 font-medium">제조공장 하자</div>
-                  <div id="attrMfrAmt" class="text-xs font-bold text-slate-900 mt-0.5">0원</div>
-                  <div id="attrMfrRatio" class="text-[10px] text-slate-400 font-mono font-medium">0%</div>
+              <div class="grid grid-cols-3 gap-2 pb-2 border-b border-[#EFEAE1]">
+                <div class="p-2 rounded-lg bg-[#F5F1EA] border border-[#E0D9CD] text-center">
+                  <div class="text-[10px] text-[#615A52] font-medium">제조공장 하자</div>
+                  <div id="attrMfrAmt" class="text-xs font-bold text-[#211C18] mt-0.5">0원</div>
+                  <div id="attrMfrRatio" class="text-[10px] text-[#8C847A] font-mono font-medium">0%</div>
                 </div>
-                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200/70 text-center">
-                  <div class="text-[10px] text-slate-500 font-medium">물류배송 사고</div>
-                  <div id="attrLogAmt" class="text-xs font-bold text-slate-900 mt-0.5">0원</div>
-                  <div id="attrLogRatio" class="text-[10px] text-slate-400 font-mono font-medium">0%</div>
+                <div class="p-2 rounded-lg bg-[#F5F1EA] border border-[#E0D9CD] text-center">
+                  <div class="text-[10px] text-[#615A52] font-medium">물류배송 사고</div>
+                  <div id="attrLogAmt" class="text-xs font-bold text-[#211C18] mt-0.5">0원</div>
+                  <div id="attrLogRatio" class="text-[10px] text-[#8C847A] font-mono font-medium">0%</div>
                 </div>
-                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200/70 text-center">
-                  <div class="text-[10px] text-slate-500 font-medium">매장운영 과실</div>
-                  <div id="attrStoreAmt" class="text-xs font-bold text-slate-900 mt-0.5">0원</div>
-                  <div id="attrStoreRatio" class="text-[10px] text-slate-400 font-mono font-medium">0%</div>
+                <div class="p-2 rounded-lg bg-[#F5F1EA] border border-[#E0D9CD] text-center">
+                  <div class="text-[10px] text-[#615A52] font-medium">매장운영 과실</div>
+                  <div id="attrStoreAmt" class="text-xs font-bold text-[#211C18] mt-0.5">0원</div>
+                  <div id="attrStoreRatio" class="text-[10px] text-[#8C847A] font-mono font-medium">0%</div>
                 </div>
               </div>
-              <div id="rptReasonBarsContainer" class="space-y-3.5 pt-1"></div>
+              <div id="rptReasonBarsContainer" class="space-y-3 pt-1"></div>
             </div>
           </div>
 
-          <!-- 품목별 반품 통계 & 사유별 상세 분석 -->
-          <div class="surface-card rounded-xl p-3.5 sm:p-4 space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <!-- 품목별 반품 통계 & 사유별 상세 분석 표 -->
+          <div class="surface-card rounded-xl p-4 sm:p-5 qr-slide space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div class="flex items-center gap-2.5">
-                  <h3 class="font-bold text-slate-900 text-sm sm:text-base">품목별 반품 통계 및 사유별 상세 분석</h3>
-                  <span id="rptItemTotalBadge" class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">0개 품목</span>
+                  <h3 class="font-bold text-[#211C18] text-sm sm:text-base">품목별 반품 상세 표</h3>
+                  <span id="rptItemTotalBadge" class="px-2.5 py-0.5 rounded-full bg-[#EFEAE1] text-[#6A3520] text-[11px] font-semibold">0개 품목</span>
                 </div>
-                <p class="text-xs text-slate-400 mt-1">품목을 선택하면 불량사유별 세부 건수·수량·반품금액·가맹점 내역과 현장 사진을 확인할 수 있습니다.</p>
+                <p class="text-xs text-[#615A52] mt-0.5">품목이나 증빙사진 버튼을 누르면 세부 내역과 현장 사진을 확인할 수 있습니다.</p>
               </div>
               <div class="flex items-center gap-2">
-                <input id="rptItemStatSearch" type="text" oninput="renderReportItemStats()" placeholder="품목명 · 품목코드 검색..." class="w-full sm:w-60 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs outline-none focus:border-slate-900 transition" />
+                <input id="rptItemStatSearch" type="text" oninput="renderReportItemStats()" placeholder="품목명 · 품목코드 검색..." class="w-full sm:w-60 px-3.5 py-2 rounded-lg border border-[#E0D9CD] bg-[#F5F1EA]/60 focus:bg-white text-xs outline-none focus:border-[#6A3520] transition" />
               </div>
             </div>
 
-            <div class="overflow-x-auto border border-slate-200/80 rounded-2xl">
-              <table class="w-full text-left border-collapse text-xs">
+            <div class="overflow-x-auto border border-[#E0D9CD] rounded-xl">
+              <table class="w-full text-left border-collapse text-xs qr-table">
                 <thead>
-                  <tr class="bg-slate-50/80 text-slate-400 font-semibold border-b border-slate-200/80 text-[11px]">
-                    <th class="py-3 px-3 text-center w-12">순위</th>
-                    <th class="py-3 px-3.5">품목코드 · 품목명</th>
-                    <th class="py-3 px-2.5 text-center">반품건수</th>
-                    <th class="py-3 px-2.5 text-right">신청수량</th>
-                    <th class="py-3 px-2.5 text-right">회수수량</th>
-                    <th class="py-3 px-3 text-right">반품금액</th>
-                    <th class="py-3 px-3.5">사유별 분포 (클릭 시 상세 필터)</th>
-                    <th class="py-3 px-2.5 text-center">증빙사진</th>
-                    <th class="py-3 px-3 text-center w-20">상세</th>
+                  <tr class="text-[11px]">
+                    <th class="py-2.5 px-3 text-center w-12">순위</th>
+                    <th class="py-2.5 px-3.5">품목코드 · 품목명</th>
+                    <th class="py-2.5 px-2.5 text-center">반품건수</th>
+                    <th class="py-2.5 px-2.5 text-right">신청수량</th>
+                    <th class="py-2.5 px-2.5 text-right">회수수량</th>
+                    <th class="py-2.5 px-3 text-right">반품금액</th>
+                    <th class="py-2.5 px-3.5">사유별 분포</th>
+                    <th class="py-2.5 px-2.5 text-center">증빙사진</th>
+                    <th class="py-2.5 px-3 text-center w-20">상세</th>
                   </tr>
                 </thead>
-                <tbody id="rptItemStatsTableBody" class="divide-y divide-slate-100"></tbody>
+                <tbody id="rptItemStatsTableBody" class="divide-y divide-[#EFEAE1]"></tbody>
               </table>
             </div>
           </div>
 
           <!-- 하단 2단: 매장별 반품 현황 & 수량 차이 코멘트 내역 -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <!-- 매장별 반품 현황 -->
-            <div class="lg:col-span-6 surface-card rounded-2xl p-6 sm:p-7 space-y-5">
-              <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
-                <h3 class="font-bold text-slate-900 text-sm sm:text-base">매장별 반품 현황</h3>
-                <span class="text-xs text-slate-400">매장 클릭 시 상세 내역 펼침</span>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-6 surface-card rounded-xl p-4 sm:p-5 qr-slide space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-[#211C18] text-sm sm:text-base">매장별 반품 현황</h3>
+                <span class="text-xs text-[#8C847A]">매장 · 사진 클릭 시 상세 확인</span>
               </div>
-              <div class="overflow-x-auto max-h-96">
-                <table class="w-full text-left border-collapse text-xs">
-                  <thead class="sticky top-0 bg-slate-50">
-                    <tr class="bg-slate-50/80 text-slate-400 font-semibold border-b border-slate-200/80 text-[11px]">
-                      <th class="py-3 px-2 text-center w-12">순위</th>
-                      <th class="py-3 px-3">가맹점명</th>
-                      <th class="py-3 px-2 text-center">센터</th>
-                      <th class="py-3 px-2 text-center">건수</th>
-                      <th class="py-3 px-2.5 text-right">반품금액</th>
-                      <th class="py-3 px-2 text-center">증빙</th>
+              <div class="overflow-x-auto max-h-96 border border-[#E0D9CD] rounded-xl">
+                <table class="w-full text-left border-collapse text-xs qr-table">
+                  <thead class="sticky top-0">
+                    <tr class="text-[11px]">
+                      <th class="py-2.5 px-2 text-center w-12">순위</th>
+                      <th class="py-2.5 px-3">가맹점명</th>
+                      <th class="py-2.5 px-2 text-center">센터</th>
+                      <th class="py-2.5 px-2 text-center">건수</th>
+                      <th class="py-2.5 px-2.5 text-right">반품금액</th>
+                      <th class="py-2.5 px-2 text-center">증빙</th>
                     </tr>
                   </thead>
-                  <tbody id="rptTopStoresBody" class="divide-y divide-slate-100"></tbody>
+                  <tbody id="rptTopStoresBody" class="divide-y divide-[#EFEAE1]"></tbody>
                 </table>
               </div>
             </div>
 
-            <!-- 실물 수량 불일치 코멘트 전수 추적 -->
-            <div class="lg:col-span-6 surface-card rounded-2xl p-6 sm:p-7 space-y-5">
-              <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+            <div class="lg:col-span-6 surface-card rounded-xl p-4 sm:p-5 qr-slide space-y-4">
+              <div class="flex items-center justify-between">
                 <div>
-                  <h3 class="font-bold text-slate-900 text-sm sm:text-base">실물 수량 불일치 및 회수 코멘트</h3>
-                  <p class="text-xs text-slate-400 mt-0.5">신청 수량과 실물 회수 수량이 달랐던 전표 내역</p>
+                  <h3 class="font-bold text-[#211C18] text-sm sm:text-base">실물 수량 불일치 및 회수 코멘트</h3>
+                  <p class="text-xs text-[#8C847A] mt-0.5">신청 수량과 실물 회수 수량이 달랐던 전표</p>
                 </div>
-                <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">전수 대조</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-[#EFEAE1] text-[#6A3520] text-[11px] font-semibold">전수 대조</span>
               </div>
               <div id="rptDiscrepancyList" class="space-y-3 max-h-80 overflow-y-auto pr-1"></div>
             </div>
@@ -2816,6 +2826,8 @@
       renderReportCenterTable(returns);
       // 2. 반품 사유별 점유율 (금액 순 정렬)
       renderReportReasonBars(returns, totalReturnAmount);
+      // 2b. 항목(품목)별 반품 요약 및 현장 사진 카드 (.ez-cards 스타일)
+      renderReportItemPhotoCards(returns);
       // 3. 품목별 상세 분석 (금액 순 정렬 & 중량 감량 로스 분석)
       renderReportItemStats(returns);
       // 4. 매장별 반품 현황 (금액 순 정렬)
@@ -3001,8 +3013,83 @@
                 <span class="text-slate-400 font-normal text-[11px] ml-1">(${item.count}건 · ${pct}%)</span>
               </div>
             </div>
-            <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-              <div class="h-full bg-slate-900 rounded-full transition-all" style="width: ${pct}%"></div>
+            <div class="w-full h-1.5 rounded-full bg-[#EFEAE1] overflow-hidden">
+              <div class="h-full bg-[#9A5A3B] rounded-full transition-all" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // [신규] Vercel 보고서(.ez-cards) 스타일의 항목별 반품 요약 + 사진 바로보기 카드
+    function renderReportItemPhotoCards(returns) {
+      const grid = document.getElementById('rptItemPhotoCardsGrid');
+      if (!grid) return;
+      if (!returns || returns.length === 0) {
+        grid.innerHTML = '<div class="sm:col-span-2 lg:col-span-3 text-xs text-[#8C847A] py-8 text-center bg-[#F5F1EA]/60 rounded-xl">선택한 기간에 반품 내역이 없습니다.</div>';
+        return;
+      }
+
+      const map = new Map();
+      returns.forEach(r => {
+        const items = (r.items && r.items.length > 0) ? r.items : [{ itemName: '기타품목', unit: 'EA', requestedQty: 1 }];
+        const photos = (r.photos || []).filter(Boolean);
+        items.forEach(it => {
+          const name = normalizePorkItemName(it.itemName || it.name || '기타품목');
+          if (!map.has(name)) {
+            map.set(name, { name: name, count: 0, amount: 0, photos: [], reasons: {} });
+          }
+          const g = map.get(name);
+          g.count++;
+          g.amount += calcItemAmount(it, r.status);
+          const rl = r.reasonLabel || '기타';
+          g.reasons[rl] = (g.reasons[rl] || 0) + 1;
+          photos.forEach(pUrl => {
+            if (g.photos.length < 20) {
+              g.photos.push({
+                url: pUrl,
+                storeName: r.storeName || '',
+                reason: rl,
+                date: formatDateStr(r.createdAt).slice(0, 10),
+                memo: r.requesterMemo || ''
+              });
+            }
+          });
+        });
+      });
+
+      const list = Array.from(map.values()).sort((a, b) => b.amount - a.amount || b.count - a.count);
+      grid.innerHTML = list.map(g => {
+        const topReason = Object.entries(g.reasons).sort((a, b) => b[1] - a[1])[0]?.[0] || '-';
+        const safeName = g.name.replace(/'/g, "\\'");
+        const thumbs = g.photos.slice(0, 4).map(ph => {
+          const safeUrl = ph.url.replace(/'/g, "\\'");
+          const safeStore = ph.storeName.replace(/'/g, "\\'");
+          const safeReason = ph.reason.replace(/'/g, "\\'");
+          const safeMemo = (ph.memo || '').replace(/'/g, "\\'").replace(/\n/g, ' ');
+          return `<img src="${ph.url}" onclick="openReportLightbox('${safeUrl}', '${safeStore}', '${safeName}', '${safeReason}', '${ph.date}', '${safeMemo}')" class="w-12 h-12 rounded-lg object-cover border border-[#E0D9CD] cursor-zoom-in hover:scale-105 transition shrink-0" loading="lazy" />`;
+        }).join('');
+
+        return `
+          <div class="ez-card flex flex-col justify-between gap-2.5">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <h4 class="font-bold text-sm text-[#211C18] truncate">${g.name}</h4>
+                <span class="text-xs font-bold text-[#6A3520] font-mono tabular-nums shrink-0">${g.amount.toLocaleString()}원</span>
+              </div>
+              <div class="text-[11px] text-[#615A52] mt-1 flex items-center justify-between gap-2">
+                <span>${g.count}건 · 주 사유: <strong class="text-[#211C18]">${topReason}</strong></span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#EFEAE1]">
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                ${thumbs || '<span class="text-[11px] text-[#8C847A]">첨부 사진 없음</span>'}
+              </div>
+              ${g.photos.length > 0 ? `
+                <button type="button" onclick="openReportPhotosModal('ITEM', '${safeName}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#EFEAE1] hover:bg-[#E0D9CD] text-[#6A3520] text-[11px] font-semibold transition">
+                  사진 ${g.photos.length}
+                </button>
+              ` : ''}
             </div>
           </div>
         `;
