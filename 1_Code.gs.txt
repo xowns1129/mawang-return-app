@@ -631,6 +631,8 @@ function apiCreateReturn(payload) {
       reasonId: payload.reasonId,
       reasonLabel: payload.reasonLabel,
       requesterMemo: payload.requesterMemo || '',
+      mfgDate: payload.mfgDate || '',
+      expDate: payload.expDate || '',
       storageLocation: payload.storageLocation || payload.locationMemo || '',
       items: payload.items || [],
       photos: mainPhotoRes.displayPhotos,
@@ -728,6 +730,8 @@ function apiUpdateReturnStatus(payload) {
       if (payload.reasonId) retObj.reasonId = payload.reasonId;
       if (payload.reasonLabel) retObj.reasonLabel = payload.reasonLabel;
       if (payload.requesterMemo !== undefined) retObj.requesterMemo = payload.requesterMemo;
+      if (payload.mfgDate !== undefined) retObj.mfgDate = payload.mfgDate;
+      if (payload.expDate !== undefined) retObj.expDate = payload.expDate;
       if (payload.storageLocation !== undefined) retObj.storageLocation = payload.storageLocation;
       if (Array.isArray(payload.items) && payload.items.length > 0) retObj.items = payload.items;
 

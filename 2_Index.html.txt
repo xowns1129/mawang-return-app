@@ -91,8 +91,8 @@
   <!-- =====================================================================
        커스텀 인앱 알림 모달 (브라우저 script.googleusercontent.com 팝업 완전 대체)
        ===================================================================== -->
-  <div id="customDialogModal" class="fixed inset-0 z-[60] bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl border border-slate-200/80 p-6 space-y-4 text-center">
+  <div id="customDialogModal" class="fixed inset-0 z-[60] bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 hidden" onclick="closeCustomDialog()">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl border border-slate-200/80 p-6 space-y-4 text-center" onclick="event.stopPropagation()">
       <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-800 mx-auto flex items-center justify-center text-base font-bold">!</div>
       <div id="customDialogTitle" class="font-bold text-base text-slate-900">시스템 안내</div>
       <p id="customDialogMessage" class="text-xs sm:text-sm text-slate-500 leading-relaxed whitespace-pre-wrap"></p>
@@ -101,8 +101,8 @@
   </div>
 
   <!-- 접수대기 전표 삭제 확인 인앱 모달 -->
-  <div id="deleteConfirmModal" class="fixed inset-0 z-[65] bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl border border-slate-200/80 p-6 space-y-4 text-center">
+  <div id="deleteConfirmModal" class="fixed inset-0 z-[65] bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 hidden" onclick="closeDeleteConfirmModal()">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl border border-slate-200/80 p-6 space-y-4 text-center" onclick="event.stopPropagation()">
       <div class="w-10 h-10 rounded-full bg-rose-50 text-rose-600 mx-auto flex items-center justify-center text-sm font-bold">!</div>
       <div class="font-bold text-base text-slate-900">접수대기 전표 삭제</div>
       <p id="deleteConfirmMsg" class="text-xs sm:text-sm text-slate-500 leading-relaxed whitespace-pre-wrap"></p>
@@ -116,8 +116,8 @@
   <!-- =====================================================================
        마이페이지 (MY) 모달 : 내 프로필, 등록한 반품 내역, 비밀번호(PIN) 변경
        ===================================================================== -->
-  <div id="myPageModal" class="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden flex flex-col max-h-[92vh]">
+  <div id="myPageModal" class="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 hidden" onclick="closeMyPageModal()">
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden flex flex-col max-h-[92vh]" onclick="event.stopPropagation()">
       <!-- Header -->
       <div class="bg-white px-6 py-5 flex items-center justify-between border-b border-slate-100 shrink-0">
         <div class="flex items-center gap-2.5">
@@ -449,6 +449,28 @@
 
           <div id="quickItemsChips" class="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 whitespace-nowrap touch-scroll"></div>
           <div id="selectedItemsContainer" class="space-y-2"></div>
+
+          <!-- 제조일자 · 소비일자 선택 (없는 품목은 빈칸 등록 가능) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1.5">제조일자 <span class="text-[11px] text-slate-400">(선택 · 미입력 가능)</span></label>
+              <div class="flex items-center gap-1.5">
+                <select id="regMfgDatePreset" onchange="syncRegDatePreset('mfg', this.value)" class="min-w-0 flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs font-medium text-slate-700 outline-none focus:border-slate-900 transition">
+                  <option value="">선택 안함 (빈칸)</option>
+                </select>
+                <input id="regMfgDateInput" type="date" onchange="syncRegDateInput('mfg', this.value)" class="w-[125px] shrink-0 px-2 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white font-mono text-[11px] text-slate-700 outline-none focus:border-slate-900 transition" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1.5">소비일자 <span class="text-[11px] text-slate-400">(선택 · 미입력 가능)</span></label>
+              <div class="flex items-center gap-1.5">
+                <select id="regExpDatePreset" onchange="syncRegDatePreset('exp', this.value)" class="min-w-0 flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs font-medium text-slate-700 outline-none focus:border-slate-900 transition">
+                  <option value="">선택 안함 (빈칸)</option>
+                </select>
+                <input id="regExpDateInput" type="date" onchange="syncRegDateInput('exp', this.value)" class="w-[125px] shrink-0 px-2 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white font-mono text-[11px] text-slate-700 outline-none focus:border-slate-900 transition" />
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- 3. 반품 사유 선택 및 등록자 추가 메모 -->
@@ -1067,8 +1089,8 @@
     </nav>
 
     <!-- 상세 보기 및 전과정 처리 모달 (모바일 바텀 시트 & PC 중앙 모달) -->
-    <div id="actionModal" class="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-6 overflow-hidden hidden">
-      <div class="bg-white w-full max-w-2xl rounded-t-3xl md:rounded-3xl shadow-[0_24px_60px_rgba(15,23,42,0.14)] border border-slate-200/80 overflow-hidden max-h-[92vh] flex flex-col">
+    <div id="actionModal" class="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-6 overflow-hidden hidden" onclick="closeActionModal()">
+      <div class="bg-white w-full max-w-2xl rounded-t-3xl md:rounded-3xl shadow-[0_24px_60px_rgba(15,23,42,0.14)] border border-slate-200/80 overflow-hidden max-h-[92vh] flex flex-col" onclick="event.stopPropagation()">
         <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto my-2.5 md:hidden shrink-0"></div>
         <div id="modalContent" class="overflow-y-auto flex-1 touch-scroll"></div>
       </div>
@@ -4537,7 +4559,69 @@ function renderRegistrationStatic() {
           </button>
         `).join('');
       }
+      initRegDateDropdowns();
     }
+
+    function initRegDateDropdowns() {
+      const mfgSel = document.getElementById('regMfgDatePreset');
+      const expSel = document.getElementById('regExpDatePreset');
+      const today = new Date();
+      const fmtYmd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+
+      if (mfgSel && mfgSel.options.length <= 1) {
+        let html = '<option value="">선택 안함 (빈칸)</option>';
+        for (let i = 0; i <= 60; i++) {
+          const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+          const ymd = fmtYmd(d);
+          const tag = i === 0 ? '오늘' : `${i}일 전`;
+          html += `<option value="${ymd}">${ymd} (${dayNames[d.getDay()]} · ${tag})</option>`;
+        }
+        mfgSel.innerHTML = html;
+      }
+      if (expSel && expSel.options.length <= 1) {
+        let html = '<option value="">선택 안함 (빈칸)</option>';
+        for (let i = -14; i <= 120; i++) {
+          const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+          const ymd = fmtYmd(d);
+          const tag = i === 0 ? '오늘' : (i > 0 ? `+${i}일` : `${i}일`);
+          html += `<option value="${ymd}">${ymd} (${dayNames[d.getDay()]} · ${tag})</option>`;
+        }
+        expSel.innerHTML = html;
+      }
+    }
+
+    function syncRegDatePreset(kind, val) {
+      const inp = document.getElementById(kind === 'mfg' ? 'regMfgDateInput' : 'regExpDateInput');
+      if (inp) inp.value = val || '';
+    }
+
+    function syncRegDateInput(kind, val) {
+      const sel = document.getElementById(kind === 'mfg' ? 'regMfgDatePreset' : 'regExpDatePreset');
+      if (!sel) return;
+      const hasOpt = Array.from(sel.options).some(o => o.value === val);
+      if (val && !hasOpt) {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.text = val;
+        sel.appendChild(opt);
+      }
+      sel.value = val || '';
+    }
+
+    // 드롭다운 바깥쪽 클릭 시 자동 닫기
+    document.addEventListener('click', function(e) {
+      const sInp = document.getElementById('regStoreInput');
+      const sDd = document.getElementById('storeDropdown');
+      if (sDd && !sDd.classList.contains('hidden')) {
+        if (!sDd.contains(e.target) && e.target !== sInp) sDd.classList.add('hidden');
+      }
+      const iInp = document.getElementById('regItemInput');
+      const iDd = document.getElementById('itemDropdown');
+      if (iDd && !iDd.classList.contains('hidden')) {
+        if (!iDd.contains(e.target) && e.target !== iInp) iDd.classList.add('hidden');
+      }
+    });
 
     function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationStatic(); }
 
@@ -4955,6 +5039,9 @@ function renderRegistrationStatic() {
       if (storeInput) storeInput.value = ret.storeName || '';
       if (centerSelect) centerSelect.value = ret.center || '평택센터';
       if (memoInput) memoInput.value = ret.requesterMemo || '';
+      initRegDateDropdowns();
+      syncRegDateInput('mfg', ret.mfgDate || '');
+      syncRegDateInput('exp', ret.expDate || '');
 
       const matchedReason = (state.reasons || []).find(rs => rs.id === ret.reasonId || rs.label === ret.reasonLabel);
       state.regSelectedReasonId = matchedReason ? matchedReason.id : ((state.reasons[0] && state.reasons[0].id) || 'reason-1');
@@ -5030,6 +5117,8 @@ function renderRegistrationStatic() {
       const center = document.getElementById('regCenterSelect').value;
       const reasonObj = findReasonById(state.regSelectedReasonId) || state.reasons[0] || { id: 'etc', label: '기타' };
       const memo = document.getElementById('regMemoInput').value.trim();
+      const mfgDateVal = (document.getElementById('regMfgDateInput')?.value || document.getElementById('regMfgDatePreset')?.value || '').trim();
+      const expDateVal = (document.getElementById('regExpDateInput')?.value || document.getElementById('regExpDatePreset')?.value || '').trim();
 
       if (isEditing) {
         const targetId = state.editingReturnId;
@@ -5043,6 +5132,8 @@ function renderRegistrationStatic() {
           reasonId: reasonObj.id,
           reasonLabel: reasonObj.label,
           requesterMemo: memo,
+          mfgDate: mfgDateVal,
+          expDate: expDateVal,
           items: state.regLineItems,
           photos: state.regPhotos,
           storagePhotos: state.regStoragePhotos
@@ -5057,6 +5148,8 @@ function renderRegistrationStatic() {
             ret.reasonId = editPayload.reasonId;
             ret.reasonLabel = editPayload.reasonLabel;
             ret.requesterMemo = editPayload.requesterMemo;
+            ret.mfgDate = editPayload.mfgDate;
+            ret.expDate = editPayload.expDate;
             ret.items = JSON.parse(JSON.stringify(editPayload.items));
             ret.photos = editPayload.photos.slice();
             ret.storagePhotos = editPayload.storagePhotos.slice();
@@ -5124,6 +5217,8 @@ function renderRegistrationStatic() {
         reasonId: reasonObj.id,
         reasonLabel: reasonObj.label,
         requesterMemo: memo,
+        mfgDate: mfgDateVal,
+        expDate: expDateVal,
         items: state.regLineItems,
         photos: state.regPhotos,
         photoHashes: state.regPhotoHashes || [],
@@ -5181,6 +5276,8 @@ function renderRegistrationStatic() {
       const memoInput = document.getElementById('regMemoInput');
       if (storeInput) storeInput.value = '';
       if (memoInput) memoInput.value = '';
+      syncRegDateInput('mfg', '');
+      syncRegDateInput('exp', '');
       updateEditModeUI();
       renderRegistrationStatic();
       renderRegSelectedItems();
@@ -5476,6 +5573,7 @@ function renderRegistrationStatic() {
             <div><span class="text-xs text-slate-400">반품 사유</span> <strong class="text-sm text-slate-900 ml-1.5">${ret.reasonLabel}</strong></div>
             ${getStatusBadgeHtml(ret.status, ret.hasDiscrepancy)}
           </div>
+          ${(ret.mfgDate || ret.expDate) ? `<div class="flex flex-wrap gap-2 text-xs">${ret.mfgDate ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium font-mono">제조일자: ${ret.mfgDate}</span>` : ''}${ret.expDate ? `<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200/70 font-medium font-mono">소비일자: ${ret.expDate}</span>` : ''}</div>` : ''}
           ${ret.requesterMemo ? `<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 text-xs sm:text-[13px] text-slate-700 leading-relaxed"><span class="text-slate-400 mr-1.5">메모</span>${ret.requesterMemo}</div>` : ''}
           ${ret.collectionComment ? `<div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 text-xs sm:text-[13px] text-slate-700 leading-relaxed"><span class="text-slate-400 mr-1.5">회수 코멘트</span>${ret.collectionComment}</div>` : ''}
           <div>
