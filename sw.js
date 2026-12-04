@@ -1,5 +1,5 @@
-// 마왕족발 스마트 반품관제 시스템 서비스 워커 v1.0
-const CACHE_NAME = 'mawang-return-cache-v1';
+// 마왕족발 스마트 반품관제 시스템 서비스 워커 v2.0
+const CACHE_NAME = 'mawang-return-cache-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -50,6 +50,40 @@ self.addEventListener('fetch', (event) => {
         return cachedResponse;
       }
       return fetch(event.request);
+    })
+  );
+});
+
+// 백그라운드 푸시 알림 수신 및 클릭 시 웹앱 열기
+self.addEventListener('push', (event) => {
+  let payload = { title: '마왕족발 스마트 반품관제', body: '새로운 반품 알림이 도착했습니다.', url: './index.html' };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      payload = Object.assign(payload, parsed);
+    }
+  } catch (e) {
+    if (event.data) payload.body = event.data.text();
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      data: { url: payload.url || './index.html' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || './index.html';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) return client.focus();
+      }
+      if (clients.openWindow) return clients.openWindow(targetUrl);
     })
   );
 });

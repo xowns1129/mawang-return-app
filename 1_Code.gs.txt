@@ -261,6 +261,7 @@ function apiGetAppData() {
         let normStatus = 'PENDING';
         if (statusVal.indexOf('회수완료') !== -1) normStatus = 'COLLECTED';
         else if (statusVal.indexOf('전표완료') !== -1 || statusVal.indexOf('마감') !== -1) normStatus = 'ERP_REGISTERED';
+        else if (statusVal.indexOf('검토') !== -1 || statusVal.indexOf('협조') !== -1) normStatus = 'REVIEW_REQUESTED';
         else if (statusVal.indexOf('승인') !== -1) normStatus = 'APPROVED';
         else if (statusVal.indexOf('폐기') !== -1) normStatus = 'DISCARD_ONSITE';
         else if (statusVal.indexOf('거부') !== -1 || statusVal.indexOf('반려') !== -1) normStatus = 'REJECTED';
@@ -818,6 +819,25 @@ function apiUpdateReturnStatus(payload) {
         comment: '',
         readBy: []
       };
+    } else if (payload.action === 'REVIEW_REQUEST') {
+      retObj.status = 'REVIEW_REQUESTED';
+      retObj.reviewRequestedAt = nowIso;
+      retObj.reviewRequestedBy = payload.actorName;
+      retObj.reviewDept = payload.reviewDept || '타부서';
+      retObj.reviewComment = payload.reviewComment || '타부서 협조 검토 요청';
+
+      notif = {
+        id: 'notif-' + Date.now(),
+        createdAt: nowIso,
+        type: 'RETURN_REVIEW_REQUESTED',
+        returnId: retObj.id,
+        storeName: retObj.storeName,
+        center: retObj.center,
+        title: `🔍 [검토요청 · ${retObj.reviewDept}] ${retObj.storeName}`,
+        message: `${retObj.center}(${payload.actorName})에서 [${retObj.reviewDept}] 협조 검토를 요청했습니다.`,
+        comment: retObj.reviewComment,
+        readBy: []
+      };
     } else if (payload.action === 'DISCARD_ONSITE') {
       retObj.status = 'DISCARD_ONSITE';
       retObj.discardedAt = nowIso;
@@ -1054,6 +1074,7 @@ function apiSaveReasons(reasonsList) {
 function returnItemToRowValues(ret) {
   const statusMap = {
     PENDING: '1.접수대기',
+    REVIEW_REQUESTED: '검토요청(타부서협조)',
     APPROVED: '2.센터승인(회수대기)',
     DISCARD_ONSITE: '3.매장자체폐기(미회수)',
     COLLECTED: '4.회수완료(ERP대기)',
