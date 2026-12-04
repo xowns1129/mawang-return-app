@@ -669,7 +669,14 @@ function apiCreateReturn(payload) {
     };
     appendNotificationRow(notifSheet, newNotif);
     SpreadsheetApp.flush();
-    try { sendFcmPushForNotif(newNotif); } catch (e) {}
+    try {
+      sendFcmPushForNotif(newNotif, null, {
+        requesterId: newReturn.requesterId,
+        requesterName: newReturn.requesterName,
+        center: newReturn.center,
+        actorName: newReturn.requesterName
+      });
+    } catch (e) {}
 
     return apiGetAppData();
   } finally {
@@ -895,7 +902,14 @@ function apiUpdateReturnStatus(payload) {
     }
     SpreadsheetApp.flush();
     if (notif) {
-      try { sendFcmPushForNotif(notif); } catch (e) {}
+      try {
+        sendFcmPushForNotif(notif, null, {
+          requesterId: retObj.requesterId,
+          requesterName: retObj.requesterName,
+          center: retObj.center,
+          actorName: payload.actorName || ''
+        });
+      } catch (e) {}
     }
 
     return apiGetAppData();
@@ -1471,7 +1485,7 @@ function getFirebaseAccessToken_() {
   return '';
 }
 
-function sendFcmPushForNotif(notif, onlyTokens) {
+function sendFcmPushForNotif(notif, onlyTokens, retContext) {
   const props = PropertiesService.getScriptProperties();
   const projectId = props.getProperty('FCM_PROJECT_ID');
   if (!projectId) return { sent: 0, reason: 'NO_PROJECT_ID' };
@@ -1488,11 +1502,63 @@ function sendFcmPushForNotif(notif, onlyTokens) {
     ss = getTargetSpreadsheet();
     sh = ss.getSheetByName(SHEET_NAMES.PUSH_TOKENS);
     if (!sh || sh.getLastRow() < 2) return { sent: 0, reason: 'NO_TOKENS' };
+
+    // 사용자계정관리 시트에서 권한/센터 정보 로드
+    const userMap = {};
+    const userSheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    if (userSheet && userSheet.getLastRow() >= 2) {
+      const uRows = userSheet.getRange(2, 1, userSheet.getLastRow() - 1, 11).getValues();
+      uRows.forEach(u => {
+        const uid = String(u[0] || '').trim();
+        if (!uid) return;
+        userMap[uid] = {
+          id: uid,
+          name: String(u[2] || '').trim(),
+          center: String(u[4] || '전체센터').trim(),
+          canApprove: String(u[6] || 'N').toUpperCase() === 'Y',
+          canCollect: String(u[7] || 'N').toUpperCase() === 'Y',
+          canAdmin: String(u[9] || 'N').toUpperCase() === 'Y'
+        };
+      });
+    }
+
+    const reqId = String((retContext && retContext.requesterId) || '').trim();
+    const reqName = String((retContext && retContext.requesterName) || '').trim();
+    const retCenterNorm = String((retContext && retContext.center) || (notif && notif.center) || '').replace(/센터$/, '').trim();
+    const actorName = String((retContext && retContext.actorName) || '').trim();
+
     const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues();
     const seen = {};
     rows.forEach(r => {
       const tk = String(r[0] || '').trim();
-      if (tk && !seen[tk]) {
+      if (!tk || seen[tk]) return;
+
+      const uId = String(r[1] || '').trim();
+      const uName = String(r[2] || '').trim();
+      const tkCenter = String(r[3] || '').trim();
+      const uInfo = userMap[uId] || {};
+      const uCenter = String(uInfo.center || tkCenter || '').trim();
+      const uCenterNorm = uCenter.replace(/센터$/, '').trim();
+      const isCenterManager = Boolean(uInfo.canApprove || uInfo.canCollect || uInfo.canAdmin);
+
+      // 1) 본인이 작성한 게시물(전표)인지 확인
+      const isAuthor = (reqId && uId && uId === reqId) || (reqName && uName && uName === reqName);
+
+      // 2) 센터 담당자(승인/회수/관리 권한자)인 경우 본인 센터(또는 전체센터) 알림 수신
+      const isMatchingCenterManager = isCenterManager && (
+        uCenter === '전체센터' ||
+        (retCenterNorm && uCenterNorm && retCenterNorm === uCenterNorm)
+      );
+
+      if (!retContext) {
+        // 컨텍스트 없는 일반 호출은 전체 발송
+        seen[tk] = true;
+        targetTokens.push(tk);
+      } else if (isAuthor || isMatchingCenterManager) {
+        // 본인이 방금 수행한 액션(등록/승인/회수 등)에 대한 자기 알림 제외
+        if (actorName && uName && actorName === uName) {
+          return;
+        }
         seen[tk] = true;
         targetTokens.push(tk);
       }
