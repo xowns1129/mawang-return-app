@@ -15,7 +15,8 @@ const SHEET_NAMES = {
   USERS: '사용자계정관리',
   STORES: '가맹점목록',
   ITEMS: '품목목록',
-  NOTIFICATIONS: '알림내역'
+  NOTIFICATIONS: '알림내역',
+  PUSH_TOKENS: '푸시토큰목록'
 };
 
 const PHOTO_FOLDER_NAME = '마왕족발_반품현장사진_보관함';
@@ -68,6 +69,12 @@ function doPost(e) {
       result = apiDeleteItem(request.payload);
     } else if (action === 'saveReasons') {
       result = apiSaveReasons(request.payload);
+    } else if (action === 'savePushToken') {
+      result = apiSavePushToken(request.payload);
+    } else if (action === 'testPushNotification') {
+      result = apiTestPushNotification(request.payload);
+    } else if (action === 'setupFirebaseConfig') {
+      result = apiSetupFirebaseConfig(request.payload);
     } else if (action === 'reorganizeDrivePhotos') {
       result = reorganizeDrivePhotosByStore();
     } else if (action === 'randomizeNovDates') {
@@ -662,6 +669,7 @@ function apiCreateReturn(payload) {
     };
     appendNotificationRow(notifSheet, newNotif);
     SpreadsheetApp.flush();
+    try { sendFcmPushForNotif(newNotif); } catch (e) {}
 
     return apiGetAppData();
   } finally {
@@ -886,6 +894,9 @@ function apiUpdateReturnStatus(payload) {
       appendNotificationRow(notifSheet, notif);
     }
     SpreadsheetApp.flush();
+    if (notif) {
+      try { sendFcmPushForNotif(notif); } catch (e) {}
+    }
 
     return apiGetAppData();
   } finally {
@@ -1334,4 +1345,210 @@ function randomizeNovDatesInSheet() {
   } finally {
     lock.releaseLock();
   }
+}
+
+// =========================================================================
+// Firebase Cloud Messaging (FCM v1) 웹 푸시 알림 연동
+// =========================================================================
+function getOrCreatePushTokenSheet_(ss) {
+  let sh = ss.getSheetByName(SHEET_NAMES.PUSH_TOKENS);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_NAMES.PUSH_TOKENS);
+    const headers = ['FCM토큰', '사용자ID', '사용자명', '관할센터', '권한', '최종등록일시'];
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+    styleHeaderRow(sh, headers.length, '#0f172a');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function apiSetupFirebaseConfig(payload) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('FCM_PRIVATE_KEY') && !(payload && payload.force)) {
+    return { ok: true, alreadyConfigured: true };
+  }
+  if (!payload || !payload.projectId || !payload.clientEmail || !payload.privateKey) {
+    throw new Error('Firebase 설정 정보가 누락되었습니다.');
+  }
+  props.setProperties({
+    FCM_PROJECT_ID: String(payload.projectId).trim(),
+    FCM_CLIENT_EMAIL: String(payload.clientEmail).trim(),
+    FCM_PRIVATE_KEY: String(payload.privateKey).replace(/\\n/g, '\n')
+  });
+  CacheService.getScriptCache().remove('FCM_ACCESS_TOKEN');
+  return { ok: true, configured: true };
+}
+
+function apiSavePushToken(payload) {
+  if (!payload || !payload.token) throw new Error('푸시 토큰이 없습니다.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getTargetSpreadsheet();
+    const sh = getOrCreatePushTokenSheet_(ss);
+    const token = String(payload.token).trim();
+    const nowIso = new Date().toISOString();
+    const rowVals = [
+      token,
+      String(payload.userId || ''),
+      String(payload.userName || ''),
+      String(payload.center || ''),
+      String(payload.role || ''),
+      nowIso
+    ];
+
+    const lastRow = sh.getLastRow();
+    if (lastRow >= 2) {
+      const tokens = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (let i = 0; i < tokens.length; i++) {
+        if (String(tokens[i][0]).trim() === token) {
+          sh.getRange(i + 2, 1, 1, 6).setValues([rowVals]);
+          SpreadsheetApp.flush();
+          return { ok: true, updated: true };
+        }
+      }
+    }
+    sh.appendRow(rowVals);
+    SpreadsheetApp.flush();
+    return { ok: true, created: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiTestPushNotification(payload) {
+  const notif = {
+    id: 'test-' + Date.now(),
+    title: '🔔 마왕족발 반품관제 테스트 알림',
+    message: `${(payload && payload.userName) || '관리자'}님 기기에서 보낸 테스트 푸시 알림입니다.`,
+    returnId: '',
+    center: '전체센터'
+  };
+  const res = sendFcmPushForNotif(notif, payload && payload.token ? [String(payload.token).trim()] : null);
+  return Object.assign({ ok: true }, res);
+}
+
+function getFirebaseAccessToken_() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get('FCM_ACCESS_TOKEN');
+  if (cached) return cached;
+
+  const props = PropertiesService.getScriptProperties();
+  const clientEmail = props.getProperty('FCM_CLIENT_EMAIL');
+  const privateKey = props.getProperty('FCM_PRIVATE_KEY');
+  const projectId = props.getProperty('FCM_PROJECT_ID');
+  if (!clientEmail || !privateKey || !projectId) return '';
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const header = { alg: 'RS256', typ: 'JWT' };
+  const claim = {
+    iss: clientEmail,
+    scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: nowSec,
+    exp: nowSec + 3600
+  };
+  const enc = obj => Utilities.base64EncodeWebSafe(JSON.stringify(obj)).replace(/=+$/, '');
+  const unsigned = enc(header) + '.' + enc(claim);
+  const sigBytes = Utilities.computeRsaSha256Signature(unsigned, privateKey);
+  const sig = Utilities.base64EncodeWebSafe(sigBytes).replace(/=+$/, '');
+  const jwt = unsigned + '.' + sig;
+
+  const resp = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', {
+    method: 'post',
+    payload: {
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: jwt
+    },
+    muteHttpExceptions: true
+  });
+  if (resp.getResponseCode() !== 200) return '';
+  const data = JSON.parse(resp.getContentText() || '{}');
+  if (data.access_token) {
+    cache.put('FCM_ACCESS_TOKEN', data.access_token, 3000);
+    return data.access_token;
+  }
+  return '';
+}
+
+function sendFcmPushForNotif(notif, onlyTokens) {
+  const props = PropertiesService.getScriptProperties();
+  const projectId = props.getProperty('FCM_PROJECT_ID');
+  if (!projectId) return { sent: 0, reason: 'NO_PROJECT_ID' };
+
+  const accessToken = getFirebaseAccessToken_();
+  if (!accessToken) return { sent: 0, reason: 'NO_ACCESS_TOKEN' };
+
+  let targetTokens = [];
+  let ss = null;
+  let sh = null;
+  if (Array.isArray(onlyTokens) && onlyTokens.length > 0) {
+    targetTokens = onlyTokens.filter(Boolean);
+  } else {
+    ss = getTargetSpreadsheet();
+    sh = ss.getSheetByName(SHEET_NAMES.PUSH_TOKENS);
+    if (!sh || sh.getLastRow() < 2) return { sent: 0, reason: 'NO_TOKENS' };
+    const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues();
+    const seen = {};
+    rows.forEach(r => {
+      const tk = String(r[0] || '').trim();
+      if (tk && !seen[tk]) {
+        seen[tk] = true;
+        targetTokens.push(tk);
+      }
+    });
+  }
+
+  if (targetTokens.length === 0) return { sent: 0, reason: 'EMPTY_TOKENS' };
+
+  const url = `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`;
+  const title = String((notif && notif.title) || '마왕족발 반품관제 알림');
+  const body = String((notif && notif.message) || '새로운 반품 알림이 도착했습니다.');
+  const returnId = String((notif && notif.returnId) || '');
+  const appUrl = 'https://mawang-return-app-dcs9.vercel.app/';
+
+  let sent = 0;
+  const staleTokens = {};
+
+  targetTokens.forEach(tk => {
+    const msgPayload = {
+      message: {
+        token: tk,
+        notification: { title: title, body: body },
+        data: { returnId: returnId, url: appUrl },
+        webpush: {
+          notification: {
+            title: title,
+            body: body,
+            icon: appUrl + 'icon-192.png',
+            badge: appUrl + 'icon-192.png'
+          },
+          fcm_options: { link: appUrl }
+        }
+      }
+    };
+    const r = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + accessToken },
+      payload: JSON.stringify(msgPayload),
+      muteHttpExceptions: true
+    });
+    const code = r.getResponseCode();
+    if (code === 200) {
+      sent++;
+    } else if (code === 404 || (r.getContentText() || '').indexOf('UNREGISTERED') !== -1) {
+      staleTokens[tk] = true;
+    }
+  });
+
+  if (sh && Object.keys(staleTokens).length > 0 && sh.getLastRow() >= 2) {
+    const vals = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+    for (let i = vals.length - 1; i >= 0; i--) {
+      if (staleTokens[String(vals[i][0] || '').trim()]) {
+        sh.deleteRow(i + 2);
+      }
+    }
+  }
+  return { sent: sent, total: targetTokens.length };
 }

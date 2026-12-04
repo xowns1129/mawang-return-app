@@ -7,6 +7,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
   <style>
     html, body {
       max-width: 100%;
@@ -542,7 +544,9 @@
             <h3 class="font-bold text-slate-900 text-base tracking-tight">알림 센터</h3>
             <p class="text-xs text-slate-400 mt-0.5">반품 접수, 승인, 회수, 마감 상태 변경 내역입니다.</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="enablePushBtn" onclick="enablePhonePushNotification()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">폰 푸시 알림 켜기</button>
+            <button type="button" id="testPushBtn" onclick="sendTestPhonePush()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition hidden">테스트 알림</button>
             <button onclick="markAllNotificationsRead()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-semibold transition">모두 읽음 처리</button>
           </div>
         </div>
@@ -2004,6 +2008,134 @@
       if (loginEl) loginEl.classList.add('hidden');
       if (appEl) appEl.classList.remove('hidden');
       renderAll();
+      initFirebasePush(true);
+    }
+
+    // =========================================================================
+    // Firebase Cloud Messaging (FCM) 웹 푸시 알림 연동
+    // =========================================================================
+    const FCM_WEB_CONFIG = {
+      apiKey: "AIzaSyChMf-w_U7yl8QXaqPMoKzED-0Hg3A5b8g",
+      authDomain: "mawang-return.firebaseapp.com",
+      projectId: "mawang-return",
+      storageBucket: "mawang-return.firebasestorage.app",
+      messagingSenderId: "375513341895",
+      appId: "1:375513341895:web:f217f8f2d020f3874bc3e2"
+    };
+    const FCM_VAPID_KEY = "BF8QBNj7ovJgvgPT4fapq1R6SVc-t2TXDs6uNodrgXk-7mdf5ciP6Zot2XG1wQr6rlTzxoPD6Db1ewAWlCvKFG0";
+    let fcmMessagingInstance = null;
+    let currentFcmToken = safeStorageGet('mawang_fcm_token', '') || '';
+
+    function updatePushButtonUI() {
+      const btn = document.getElementById('enablePushBtn');
+      const testBtn = document.getElementById('testPushBtn');
+      if (!btn) return;
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || typeof google !== 'undefined') {
+        btn.innerText = 'PWA 앱에서 푸시 지원';
+        btn.disabled = true;
+        btn.className = 'px-3.5 py-2 rounded-xl bg-slate-100 text-slate-400 text-xs font-semibold cursor-not-allowed';
+        return;
+      }
+      if (Notification.permission === 'granted' && currentFcmToken) {
+        btn.innerText = '폰 푸시 알림 ON';
+        btn.className = 'px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold transition';
+        if (testBtn) testBtn.classList.remove('hidden');
+      } else if (Notification.permission === 'denied') {
+        btn.innerText = '알림 차단됨 (브라우저 설정 확인)';
+        btn.className = 'px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold transition';
+      } else {
+        btn.innerText = '폰 푸시 알림 켜기';
+        btn.className = 'px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition';
+      }
+    }
+
+    async function initFirebasePush(silentOnly) {
+      try {
+        updatePushButtonUI();
+        if (typeof google !== 'undefined') return; // GAS iframe 내에서는 미실행
+        if (!('Notification' in window) || !('serviceWorker' in navigator)) return;
+        if (typeof firebase === 'undefined' || !firebase.messaging) return;
+        if (silentOnly && Notification.permission !== 'granted') return;
+
+        if (!firebase.apps.length) {
+          firebase.initializeApp(FCM_WEB_CONFIG);
+        }
+        if (!fcmMessagingInstance) {
+          fcmMessagingInstance = firebase.messaging();
+          fcmMessagingInstance.onMessage((payload) => {
+            const n = payload.notification || {};
+            const d = payload.data || {};
+            showToast({
+              title: n.title || d.title || '마왕족발 반품관제 알림',
+              message: n.body || d.body || '새로운 알림이 있습니다.',
+              returnId: d.returnId || ''
+            });
+          });
+        }
+
+        const reg = await navigator.serviceWorker.register('./sw.js');
+        await navigator.serviceWorker.ready;
+        const token = await fcmMessagingInstance.getToken({
+          vapidKey: FCM_VAPID_KEY,
+          serviceWorkerRegistration: reg
+        });
+        if (token) {
+          currentFcmToken = token;
+          safeStorageSet('mawang_fcm_token', token);
+          updatePushButtonUI();
+          if (typeof callGasApi === 'function' && state.currentUser) {
+            await callGasApi('savePushToken', {
+              token: token,
+              userId: state.currentUser.id,
+              userName: state.currentUser.name,
+              center: state.currentUser.center || '전체센터',
+              role: state.currentUser.role || ''
+            });
+          }
+        }
+      } catch (err) {
+        console.log('FCM init error:', err);
+        updatePushButtonUI();
+      }
+    }
+
+    async function enablePhonePushNotification() {
+      if (!('Notification' in window)) {
+        showCustomDialog('이 브라우저/환경에서는 푸시 알림을 지원하지 않습니다. 설치된 PWA 앱에서 열어주세요.', '안내');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        updatePushButtonUI();
+        showCustomDialog('알림 권한이 허용되지 않았습니다. 기기/브라우저 설정에서 알림을 허용해 주세요.', '알림 권한 필요');
+        return;
+      }
+      await initFirebasePush(false);
+      if (currentFcmToken) {
+        showCustomDialog('폰 상단 푸시 알림이 활성화되었습니다! [테스트 알림] 버튼으로 바로 확인해 보세요.', '푸시 알림 ON');
+      } else {
+        showCustomDialog('푸시 토큰 발급에 실패했습니다. 잠시 후 다시 시도해 주세요.', '오류');
+      }
+    }
+
+    async function sendTestPhonePush() {
+      if (typeof callGasApi !== 'function') return;
+      try {
+        showLoading('테스트 푸시 알림 발송 중...');
+        const res = await callGasApi('testPushNotification', {
+          token: currentFcmToken,
+          userName: (state.currentUser && state.currentUser.name) || '관리자'
+        });
+        hideLoading();
+        if (res && res.sent > 0) {
+          showCustomDialog('테스트 푸시 알림을 발송했습니다! 잠시 후 기기 상단에 알림이 표시됩니다.', '발송 완료');
+        } else {
+          showCustomDialog('발송 대상 토큰이 없거나 서버 설정 확인이 필요합니다. (' + ((res && res.reason) || 'UNKNOWN') + ')', '안내');
+        }
+      } catch (e) {
+        hideLoading();
+        showCustomDialog('테스트 알림 발송 실패: ' + e.message, '오류');
+      }
     }
 
     function handleLogout() {
