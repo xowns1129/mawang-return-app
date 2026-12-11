@@ -6716,7 +6716,9 @@ function renderRegistrationStatic() {
 
       closeActionModal();
       applyOptimisticStatus();
-      showToast({ title: '처리 완료', message: doneMsg });
+      if (action === 'ERP' || action === 'REJECT') {
+        showToast({ title: action === 'ERP' ? '전표마감 완료' : '반품반려 완료', message: doneMsg });
+      }
 
       // 1. Google Apps Script 환경인 경우 (백그라운드 저장)
       if (isGasEnv) {
