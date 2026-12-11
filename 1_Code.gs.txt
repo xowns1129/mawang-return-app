@@ -262,6 +262,10 @@ function apiGetAppData() {
       }
 
       if (parsedObj && parsedObj.id) {
+        const createdMs = new Date(parsedObj.createdAt || '').getTime();
+        if (parsedObj.photoHashes && (!isNaN(createdMs) && createdMs < Date.now() - 35 * 86400 * 1000)) {
+          delete parsedObj.photoHashes; // 35일 초과 오래된 건은 해시 제외로 응답 경량화
+        }
         returns.push(parsedObj);
       } else {
         const statusVal = String(r[2] || '');
@@ -309,6 +313,13 @@ function apiGetAppData() {
     }
   }
 
+function getMasterDataCached_(ss) {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get('MASTER_DATA_V1');
+  if (cached) {
+    try { return JSON.parse(cached); } catch (e) {}
+  }
+
   // 2. 사용자계정관리 읽기
   const userSheet = ss.getSheetByName(SHEET_NAMES.USERS);
   const users = [];
@@ -349,7 +360,7 @@ function apiGetAppData() {
     });
   }
 
-  // 4. 가맹점 목록 읽기 (최소 1,000번째 행까지 강제 스캔)
+  // 4. 가맹점 목록 읽기 (최소 1,000번째 행까지 스캔)
   const storeSheet = ss.getSheetByName(SHEET_NAMES.STORES);
   const stores = [];
   if (storeSheet) {
@@ -362,7 +373,6 @@ function apiGetAppData() {
       const col2 = String(r[2] || '').trim();
       const col3 = String(r[3] || '').trim();
 
-      // A열: 거래처코드, B열: 가맹점명, C열: 관할센터 (또는 B열이 비어있고 A열에 매장명만 적은 경우까지 모두 수용)
       let storeCode = col0;
       let storeName = col1;
       let storeCenter = col2;
@@ -373,8 +383,6 @@ function apiGetAppData() {
         storeCenter = col1 || col2 || '평택센터';
       }
       if (!storeName) return;
-
-      // 관할센터가 C열이 아닌 D열에 있는 경우 보정
       if (!storeCenter && col3) storeCenter = col3;
 
       stores.push({
@@ -412,6 +420,18 @@ function apiGetAppData() {
     });
   }
 
+  const master = { users: users, reasons: reasons, stores: stores, items: items };
+  try {
+    const str = JSON.stringify(master);
+    if (str.length < 95000) cache.put('MASTER_DATA_V1', str, 300);
+  } catch (e) {}
+  return master;
+}
+
+function invalidateMasterCache_() {
+  try { CacheService.getScriptCache().remove('MASTER_DATA_V1'); } catch (e) {}
+}
+
   // 6. 알림내역 읽기
   const notifSheet = ss.getSheetByName(SHEET_NAMES.NOTIFICATIONS);
   const notifications = [];
@@ -427,15 +447,17 @@ function apiGetAppData() {
     }
   }
 
-  return JSON.parse(JSON.stringify({
+  const master = getMasterDataCached_(ss);
+
+  return {
     returns: returns,
-    users: users,
-    reasons: reasons,
-    stores: stores,
-    items: items,
+    users: master.users,
+    reasons: master.reasons,
+    stores: master.stores,
+    items: master.items,
     notifications: notifications,
     spreadsheetUrl: ss.getUrl()
-  }));
+  };
 }
 
 /**
@@ -553,81 +575,85 @@ function extractLocationPhotos(payload) {
 }
 
 function apiCreateReturn(payload) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const ss = getTargetSpreadsheet();
-    const retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
-    const notifSheet = ss.getSheetByName(SHEET_NAMES.NOTIFICATIONS);
+  const ss = getTargetSpreadsheet();
+  const retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
+  const notifSheet = ss.getSheetByName(SHEET_NAMES.NOTIFICATIONS);
 
-    const nowIso = (payload && payload.createdAt) ? payload.createdAt : new Date().toISOString();
-    const datePart = Utilities.formatDate(new Date(nowIso), 'Asia/Seoul', 'yyyyMMdd');
-    const seq = String(retSheet.getLastRow()).padStart(3, '0');
-    const returnId = `RT-${datePart}-${seq}`;
+  const nowIso = (payload && payload.createdAt) ? payload.createdAt : new Date().toISOString();
+  const datePart = Utilities.formatDate(new Date(nowIso), 'Asia/Seoul', 'yyyyMMdd');
+  const tempId = `RT-${datePart}-${Date.now().toString().slice(-4)}`;
 
-    const firstItem = (payload.items && payload.items[0]) ? (payload.items[0].itemName || payload.items[0].name || '') : '';
+  const firstItem = (payload.items && payload.items[0]) ? (payload.items[0].itemName || payload.items[0].name || '') : '';
 
-    // 0) 최근 1개월(31일) 내 동일 제품 사진 중복 등록 서버 측 이중 차단
-    const incomingHashes = Array.isArray(payload.photoHashes) ? payload.photoHashes : [];
-    if (incomingHashes.length > 0 && retSheet.getLastRow() >= 2) {
-      const cutoffMs = Date.now() - 31 * 86400 * 1000;
-      const existingRows = retSheet.getRange(2, 1, retSheet.getLastRow() - 1, 27).getValues();
-      const hammingHex = function(a, b) {
-        if (!a || !b || a.length !== b.length) return 999;
-        let d = 0;
-        for (let k = 0; k < a.length; k++) {
-          let x = parseInt(a[k], 16) ^ parseInt(b[k], 16);
-          while (x) { d += (x & 1); x >>= 1; }
-        }
-        return d;
-      };
-      for (let i = 0; i < existingRows.length; i++) {
-        const jsonStr = existingRows[i][26];
-        if (!jsonStr) continue;
-        try {
-          const ex = JSON.parse(jsonStr);
-          const exMs = new Date(ex.createdAt || '').getTime();
-          if (isNaN(exMs) || exMs < cutoffMs) continue;
-          const exHashes = Array.isArray(ex.photoHashes) ? ex.photoHashes : [];
-          for (let a = 0; a < incomingHashes.length; a++) {
-            const nh = incomingHashes[a];
-            if (!nh) continue;
-            for (let b = 0; b < exHashes.length; b++) {
-              const eh = exHashes[b];
-              if (!eh) continue;
-              if ((nh.sha256 && eh.sha256 && nh.sha256 === eh.sha256) || (nh.dHash && eh.dHash && hammingHex(nh.dHash, eh.dHash) <= 3)) {
-                throw new Error('동일 이미지가 등록되어 확인 부탁드립니다. (' + formatKstDate(ex.createdAt).slice(0, 10) + ' · ' + (ex.storeName || '') + ')');
-              }
+  // 0) 최근 1개월(31일) 내 동일 제품 사진 중복 등록 서버 측 이중 차단 (락 없이 읽기만 수행)
+  const incomingHashes = Array.isArray(payload.photoHashes) ? payload.photoHashes : [];
+  if (incomingHashes.length > 0 && retSheet.getLastRow() >= 2) {
+    const cutoffMs = Date.now() - 31 * 86400 * 1000;
+    const existingRows = retSheet.getRange(2, 1, retSheet.getLastRow() - 1, 27).getValues();
+    const hammingHex = function(a, b) {
+      if (!a || !b || a.length !== b.length) return 999;
+      let d = 0;
+      for (let k = 0; k < a.length; k++) {
+        let x = parseInt(a[k], 16) ^ parseInt(b[k], 16);
+        while (x) { d += (x & 1); x >>= 1; }
+      }
+      return d;
+    };
+    for (let i = 0; i < existingRows.length; i++) {
+      const jsonStr = existingRows[i][26];
+      if (!jsonStr) continue;
+      try {
+        const ex = JSON.parse(jsonStr);
+        const exMs = new Date(ex.createdAt || '').getTime();
+        if (isNaN(exMs) || exMs < cutoffMs) continue;
+        const exHashes = Array.isArray(ex.photoHashes) ? ex.photoHashes : [];
+        for (let a = 0; a < incomingHashes.length; a++) {
+          const nh = incomingHashes[a];
+          if (!nh) continue;
+          for (let b = 0; b < exHashes.length; b++) {
+            const eh = exHashes[b];
+            if (!eh) continue;
+            if ((nh.sha256 && eh.sha256 && nh.sha256 === eh.sha256) || (nh.dHash && eh.dHash && hammingHex(nh.dHash, eh.dHash) <= 3)) {
+              throw new Error('동일 이미지가 등록되어 확인 부탁드립니다. (' + formatKstDate(ex.createdAt).slice(0, 10) + ' · ' + (ex.storeName || '') + ')');
             }
           }
-        } catch (err) {
-          if (String(err.message || '').indexOf('동일 이미지가 등록되어') !== -1) throw err;
         }
+      } catch (err) {
+        if (String(err.message || '').indexOf('동일 이미지가 등록되어') !== -1) throw err;
       }
     }
+  }
 
-    // 1) 일반 반품 현장 사진 저장
-    const mainPhotoRes = savePhotosToGoogleDrive(
-      returnId,
-      payload.storeName,
-      payload.photos || [],
-      firstItem,
-      '반품사진'
-    );
+  // 1) 일반 반품 현장 사진 저장 (락 밖에서 먼저 처리 → 30장 업로드 시에도 다른 사용자 락 대기 없음)
+  const mainPhotoRes = savePhotosToGoogleDrive(
+    tempId,
+    payload.storeName,
+    payload.photos || [],
+    firstItem,
+    '반품사진'
+  );
 
-    // 2) 반품 보관 위치 사진 별도 구분 저장 (같은 매장 폴더 안에 [보관위치] 말머리로 저장)
-    const rawLocPhotos = extractLocationPhotos(payload);
-    const locPhotoRes = savePhotosToGoogleDrive(
-      returnId,
-      payload.storeName,
-      rawLocPhotos,
-      firstItem,
-      '보관위치'
-    );
+  // 2) 반품 보관 위치 사진 별도 구분 저장
+  const rawLocPhotos = extractLocationPhotos(payload);
+  const locPhotoRes = savePhotosToGoogleDrive(
+    tempId,
+    payload.storeName,
+    rawLocPhotos,
+    firstItem,
+    '보관위치'
+  );
 
+  // 3) 시트 행 추가 시점에만 초단기 락 사용
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  let newReturn = null;
+  let newNotif = null;
+  try {
+    const seq = String(retSheet.getLastRow()).padStart(3, '0');
+    const returnId = `RT-${datePart}-${seq}`;
     const allDriveLinks = [].concat(mainPhotoRes.driveLinks, locPhotoRes.driveLinks);
 
-    const newReturn = {
+    newReturn = {
       id: returnId,
       createdAt: nowIso,
       storeCode: payload.storeCode || '-',
@@ -655,7 +681,7 @@ function apiCreateReturn(payload) {
 
     const totalPhotoCount = newReturn.photos.length + newReturn.locationPhotos.length;
     const itemSummary = newReturn.items.map(i => `${i.itemName} ${i.requestedQty}${i.unit}`).join(', ');
-    const newNotif = {
+    newNotif = {
       id: 'notif-' + Date.now(),
       createdAt: nowIso,
       type: 'RETURN_REGISTERED',
@@ -669,19 +695,20 @@ function apiCreateReturn(payload) {
     };
     appendNotificationRow(notifSheet, newNotif);
     SpreadsheetApp.flush();
-    try {
-      sendFcmPushForNotif(newNotif, null, {
-        requesterId: newReturn.requesterId,
-        requesterName: newReturn.requesterName,
-        center: newReturn.center,
-        actorName: newReturn.requesterName
-      });
-    } catch (e) {}
-
-    return apiGetAppData();
   } finally {
     lock.releaseLock();
   }
+
+  try {
+    sendFcmPushForNotif(newNotif, null, {
+      requesterId: newReturn.requesterId,
+      requesterName: newReturn.requesterName,
+      center: newReturn.center,
+      actorName: newReturn.requesterName
+    });
+  } catch (e) {}
+
+  return apiGetAppData();
 }
 
 function apiUpdateReturnStatus(payload) {
@@ -944,6 +971,7 @@ function apiDeleteReturn(payload) {
 
     retSheet.deleteRow(targetRowIdx);
     SpreadsheetApp.flush();
+    invalidateMasterCache_();
     return apiGetAppData();
   } finally {
     lock.releaseLock();
@@ -980,6 +1008,7 @@ function apiSaveUsers(usersList) {
       userSheet.getRange(2, 1, rows.length, 11).setValues(rows);
     }
     SpreadsheetApp.flush();
+    invalidateMasterCache_();
     return apiGetAppData();
   } finally {
     lock.releaseLock();
@@ -1064,6 +1093,7 @@ function apiDeleteItem(itemCode) {
       }
     }
     SpreadsheetApp.flush();
+    invalidateMasterCache_();
     return apiGetAppData();
   } finally {
     lock.releaseLock();
@@ -1090,6 +1120,7 @@ function apiSaveReasons(reasonsList) {
       reasonSheet.getRange(2, 1, rows.length, 5).setValues(rows);
     }
     SpreadsheetApp.flush();
+    invalidateMasterCache_();
     return apiGetAppData();
   } finally {
     lock.releaseLock();
