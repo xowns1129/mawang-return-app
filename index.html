@@ -2698,6 +2698,36 @@
       }
 
       renderAll();
+
+      // [속도 최적화] 기기 로컬 캐시에 경량 스냅샷 저장 (다음 실행 시 0.1초 선표시용)
+      try {
+        const leanReturns = (state.returns || []).slice(0, 300).map(r => {
+          const copy = { ...r };
+          delete copy.photoHashes;
+          return copy;
+        });
+        safeStorageSet('mawang_app_cache_v1', JSON.stringify({
+          returns: leanReturns,
+          users: state.users,
+          reasons: state.reasons,
+          stores: state.stores,
+          items: state.items,
+          notifications: (state.notifications || []).slice(0, 40)
+        }));
+      } catch (e) {}
+    }
+
+    function hydrateFromAppCache() {
+      try {
+        const raw = safeStorageGet('mawang_app_cache_v1', '');
+        if (!raw) return false;
+        const cached = JSON.parse(raw);
+        if (!cached || !Array.isArray(cached.returns)) return false;
+        applyServerData(cached, true);
+        return true;
+      } catch (e) {
+        return false;
+      }
     }
 
         // =========================================================================
@@ -2819,11 +2849,12 @@
         return;
       }
 
-      if (showSpinner) showLoading('불러오는 중');
+      const hasCached = (typeof hydrateFromAppCache === 'function') ? hydrateFromAppCache() : false;
+      if (showSpinner && !hasCached) showLoading('불러오는 중');
       try {
         const res = await callGasApi('getAppData');
         hideLoading();
-        applyServerData(res, showSpinner);
+        applyServerData(res, showSpinner && !hasCached);
         updateApiStatusUI();
       } catch (err) {
         hideLoading();
@@ -5268,47 +5299,39 @@
         renderAll();
       };
 
-      showLoading(`선택한 ${targetIds.length}건의 전표를 물류담 ERP 마감 완료 상태로 일괄 처리 중...`);
+      const prevStatuses = state.returns.map(r => ({ id: r.id, status: r.status, erpRegisteredAt: r.erpRegisteredAt, erpSlipNo: r.erpSlipNo }));
+      applyBulkLocally();
+      showToast({ title: '🧾 일괄 ERP 마감 처리', message: `${targetIds.length}건 즉시 반영됨 (시트 동기화 중)` });
 
       if (isGasEnv) {
         google.script.run
           .withSuccessHandler((res) => {
-            hideLoading();
-            state.selectedErpIds = [];
-            if (res && Array.isArray(res.returns)) {
-              applyServerData(res, false);
-            } else {
-              applyBulkLocally();
-            }
-            showToast({ title: '🧾 일괄 ERP 마감 완료', message: `총 ${targetIds.length}건의 전표가 일괄 마감 처리되었습니다.` });
+            if (res && Array.isArray(res.returns)) applyServerData(res, false);
           })
           .withFailureHandler((err) => {
-            hideLoading();
-            applyBulkLocally();
-            showToast({ title: '🧾 일괄 ERP 마감 완료', message: `총 ${targetIds.length}건의 전표가 마감 처리되었습니다.` });
+            prevStatuses.forEach(p => {
+              const item = state.returns.find(r => r.id === p.id);
+              if (item) { item.status = p.status; item.erpRegisteredAt = p.erpRegisteredAt; item.erpSlipNo = p.erpSlipNo; }
+            });
+            renderAll();
+            showCustomDialog('일괄 마감 저장 오류: ' + err.message, '오류');
           })
           .apiUpdateReturnStatus(payload);
       } else if (typeof callGasApi === 'function') {
         callGasApi('updateReturnStatus', payload).then(res => {
-          hideLoading();
-          state.selectedErpIds = [];
-          if (res && Array.isArray(res.returns)) {
-            applyServerData(res, false);
-          } else {
-            applyBulkLocally();
-          }
-          showToast({ title: '🧾 일괄 ERP 마감 완료', message: `총 ${targetIds.length}건의 전표가 일괄 마감 처리되었습니다.` });
-        }).catch(() => {
-          hideLoading();
-          applyBulkLocally();
-          showToast({ title: '🧾 일괄 ERP 마감 완료', message: `총 ${targetIds.length}건의 전표가 마감 처리되었습니다.` });
+          if (res && Array.isArray(res.returns)) applyServerData(res, false);
+        }).catch(err => {
+          prevStatuses.forEach(p => {
+            const item = state.returns.find(r => r.id === p.id);
+            if (item) { item.status = p.status; item.erpRegisteredAt = p.erpRegisteredAt; item.erpSlipNo = p.erpSlipNo; }
+          });
+          renderAll();
+          showCustomDialog('일괄 마감 저장 실패: ' + err.message, '오류');
         });
       } else {
         setTimeout(() => {
-          hideLoading();
-          applyBulkLocally();
-          showToast({ title: '🧾 일괄 ERP 마감 완료', message: `총 ${targetIds.length}건의 전표가 일괄 마감 처리되었습니다.` });
-        }, 250);
+          showToast({ title: '🧾 일괄 ERP 마감 완료', message: `총 ${targetIds.length}건의 전표가 마감 처리되었습니다.` });
+        }, 150);
       }
     }
 
@@ -6950,82 +6973,74 @@ function renderRegistrationStatic() {
         payload.erpSlipNo = (document.getElementById('modalErpSlip').value || '').trim();
       }
 
-      closeActionModal();
-      showLoading('반품 전표 처리 상태를 업데이트하는 중입니다...');
+      const prevSnapshot = JSON.parse(JSON.stringify(ret));
+      const applyOptimisticStatus = () => {
+        if (action === 'APPROVE') {
+          ret.status = 'APPROVED';
+          ret.approvalScheduledDate = payload.scheduledDate;
+          ret.approvalNote = payload.approvalNote;
+        } else if (action === 'COLLECT') {
+          ret.status = 'COLLECTED';
+          ret.items = payload.updatedItems;
+          ret.hasDiscrepancy = payload.hasDiscrepancy;
+          ret.collectionComment = payload.collectionComment;
+        } else if (action === 'REVIEW_REQUEST') {
+          ret.status = 'REVIEW_REQUESTED';
+          ret.reviewDept = payload.reviewDept;
+          ret.reviewComment = payload.reviewComment;
+        } else if (action === 'DISCARD_ONSITE') {
+          ret.status = 'DISCARD_ONSITE';
+          ret.discardComment = payload.discardComment;
+          ret.items = payload.updatedItems;
+        } else if (action === 'REJECT') {
+          ret.status = 'REJECTED';
+          ret.rejectionReason = payload.rejectionReason;
+        } else if (action === 'ERP') {
+          ret.status = 'ERP_REGISTERED';
+          ret.erpSlipNo = payload.erpSlipNo;
+        }
+        saveLocalPreview();
+        renderAll();
+      };
 
-      // 1. Google Apps Script 환경인 경우 (스프레드시트 직접 실행)
+      const rollbackOptimisticStatus = () => {
+        const idx = state.returns.findIndex(r => r.id === id);
+        if (idx !== -1) state.returns[idx] = prevSnapshot;
+        renderAll();
+      };
+
+      let doneMsg = '처리 상태가 업데이트되었습니다.';
+      if (action === 'APPROVE') doneMsg = '반품 승인이 완료되었습니다. (회수 일정 배정)';
+      else if (action === 'COLLECT') doneMsg = '실물 회수가 완료되었습니다. (ERP 등록 대기)';
+      else if (action === 'REVIEW_REQUEST') doneMsg = '타부서 협조 검토요청이 등록되었습니다.';
+      else if (action === 'DISCARD_ONSITE') doneMsg = '매장 자체폐기가 승인되었습니다. (ERP 반품차감 대기)';
+      else if (action === 'REJECT') doneMsg = '반품 신청이 거부(반려) 처리되었습니다.';
+      else if (action === 'ERP') doneMsg = '물류담 ERP 전표 연동이 완료되었습니다.';
+
+      closeActionModal();
+      applyOptimisticStatus();
+      showToast({ title: '처리 완료', message: doneMsg });
+
+      // 1. Google Apps Script 환경인 경우 (백그라운드 저장)
       if (isGasEnv) {
         google.script.run
           .withSuccessHandler((res) => {
-            hideLoading();
-            applyServerData(res, false);
-            if (res.notifications && res.notifications[0]) showToast(res.notifications[0]);
-            let msg = '처리 상태가 업데이트되었습니다.';
-            if (action === 'APPROVE') msg = '반품 승인이 완료되었습니다. (회수 일정 배정)';
-            else if (action === 'COLLECT') msg = '실물 회수가 완료되었습니다. (ERP 등록 대기)';
-            else if (action === 'REVIEW_REQUEST') msg = '타부서 협조 검토요청이 등록되었습니다.';
-            else if (action === 'DISCARD_ONSITE') msg = '매장 자체폐기가 승인되었습니다. (ERP 반품차감 대기)';
-            else if (action === 'REJECT') msg = '반품 신청이 거부(반려) 처리되었습니다.';
-            else if (action === 'ERP') msg = '물류담 ERP 전표 연동이 완료되었습니다.';
-            showCustomDialog(msg, '처리 완료');
+            if (res && Array.isArray(res.returns)) applyServerData(res, false);
           })
           .withFailureHandler((err) => {
-            hideLoading();
+            rollbackOptimisticStatus();
             showCustomDialog('상태 업데이트 오류: ' + err.message, '오류');
           })
           .apiUpdateReturnStatus(payload);
       }
-      // 2. 외부 독립 웹앱 환경 (callGasApi 사용)
+      // 2. 외부 독립 웹앱 환경 (백그라운드 저장)
       else if (typeof callGasApi === 'function') {
         callGasApi('updateReturnStatus', payload).then(res => {
-          hideLoading();
-          applyServerData(res, false);
-          if (res.notifications && res.notifications[0]) showToast(res.notifications[0]);
-          let msg = '처리 상태가 업데이트되었습니다.';
-          if (action === 'APPROVE') msg = '반품 승인이 완료되었습니다. (회수 일정 배정)';
-          else if (action === 'COLLECT') msg = '실물 회수가 완료되었습니다. (ERP 등록 대기)';
-          else if (action === 'REVIEW_REQUEST') msg = '타부서 협조 검토요청이 등록되었습니다.';
-          else if (action === 'DISCARD_ONSITE') msg = '매장 자체폐기가 승인되었습니다. (ERP 반품차감 대기)';
-          else if (action === 'REJECT') msg = '반품 신청이 거부(반려) 처리되었습니다.';
-          else if (action === 'ERP') msg = '물류담 ERP 전표 연동이 완료되었습니다.';
-          showCustomDialog(msg, '처리 완료');
+          if (res && Array.isArray(res.returns)) applyServerData(res, false);
         }).catch(err => {
-          hideLoading();
+          rollbackOptimisticStatus();
           showCustomDialog('상태 업데이트 실패: ' + err.message, '오류');
         });
-      }
-      // 3. 로컬 가상 테스트 환경
-      else {
-        setTimeout(() => {
-          hideLoading();
-          if (action === 'APPROVE') {
-            ret.status = 'APPROVED';
-            ret.approvalScheduledDate = payload.scheduledDate;
-            ret.approvalNote = payload.approvalNote;
-          } else if (action === 'COLLECT') {
-            ret.status = 'COLLECTED';
-            ret.items = payload.updatedItems;
-            ret.hasDiscrepancy = payload.hasDiscrepancy;
-            ret.collectionComment = payload.collectionComment;
-          } else if (action === 'REVIEW_REQUEST') {
-            ret.status = 'REVIEW_REQUESTED';
-            ret.reviewDept = payload.reviewDept;
-            ret.reviewComment = payload.reviewComment;
-          } else if (action === 'DISCARD_ONSITE') {
-            ret.status = 'DISCARD_ONSITE';
-            ret.discardComment = payload.discardComment;
-            ret.items = payload.updatedItems;
-          } else if (action === 'REJECT') {
-            ret.status = 'REJECTED';
-            ret.rejectionReason = payload.rejectionReason;
-          } else if (action === 'ERP') {
-            ret.status = 'ERP_REGISTERED';
-            ret.erpSlipNo = payload.erpSlipNo;
-          }
-          saveLocalPreview();
-          renderAll();
-          showCustomDialog('상태가 로컬에 업데이트되었습니다. (가상 테스트)', '완료');
-        }, 300);
       }
     }
 
@@ -7064,7 +7079,6 @@ function renderRegistrationStatic() {
       if (!ret) return;
 
       closeActionModal();
-      showLoading('삭제중...');
 
       const payload = {
         id: id,
@@ -7072,49 +7086,31 @@ function renderRegistrationStatic() {
         actorName: state.currentUser ? state.currentUser.name : ''
       };
 
-      const removeLocally = () => {
-        state.returns = state.returns.filter(r => r.id !== id);
-        saveLocalPreview();
-        renderAll();
-      };
+      const prevReturns = state.returns.slice();
+      state.returns = state.returns.filter(r => r.id !== id);
+      saveLocalPreview();
+      renderAll();
+      showToast('전표가 삭제되었습니다.');
 
       if (isGasEnv) {
         google.script.run
           .withSuccessHandler((res) => {
-            hideLoading();
-            if (res && Array.isArray(res.returns)) {
-              applyServerData(res, false);
-            } else {
-              removeLocally();
-            }
-            showToast('전표가 삭제되었습니다.');
+            if (res && Array.isArray(res.returns)) applyServerData(res, false);
           })
           .withFailureHandler((err) => {
-            hideLoading();
-            removeLocally();
-            showToast('전표가 삭제되었습니다.');
+            state.returns = prevReturns;
+            renderAll();
+            showCustomDialog('삭제 오류: ' + err.message, '오류');
           })
           .apiUpdateReturnStatus(payload);
       } else if (typeof callGasApi === 'function') {
         callGasApi('deleteReturn', payload).then(res => {
-          hideLoading();
-          if (res && Array.isArray(res.returns)) {
-            applyServerData(res, false);
-          } else {
-            removeLocally();
-          }
-          showToast('전표가 삭제되었습니다.');
+          if (res && Array.isArray(res.returns)) applyServerData(res, false);
         }).catch(err => {
-          hideLoading();
-          removeLocally();
-          showToast('전표가 삭제되었습니다.');
+          state.returns = prevReturns;
+          renderAll();
+          showCustomDialog('삭제 실패: ' + err.message, '오류');
         });
-      } else {
-        setTimeout(() => {
-          hideLoading();
-          removeLocally();
-          showToast('전표가 삭제되었습니다.');
-        }, 200);
       }
     }
 
