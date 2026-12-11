@@ -1,5 +1,5 @@
-// 마왕족발 스마트 반품관제 시스템 서비스 워커 v3.0 (PWA + Firebase FCM)
-const CACHE_NAME = 'mawang-return-cache-v3';
+// 마왕족발 스마트 반품관제 시스템 서비스 워커 v4.0 (PWA + Firebase FCM)
+const CACHE_NAME = 'mawang-return-cache-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
