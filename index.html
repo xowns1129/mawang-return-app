@@ -1411,11 +1411,6 @@
             <div class="text-slate-400 mt-0.5" id="rptLightboxReason">사유: 진공불량 · 접수일시: 2026-11-04</div>
             <div class="text-slate-500 text-[11px] mt-0.5" id="rptLightboxMemo">메모: -</div>
           </div>
-          <div class="shrink-0 flex items-center gap-2">
-            <a id="rptLightboxOpenNewTab" href="#" target="_blank" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold transition">
-              새 탭에서 원본 보기
-            </a>
-          </div>
         </div>
       </div>
     </div>
@@ -5188,14 +5183,12 @@
       const itemEl = document.getElementById('rptLightboxItem');
       const reasonEl = document.getElementById('rptLightboxReason');
       const memoEl = document.getElementById('rptLightboxMemo');
-      const newTabLink = document.getElementById('rptLightboxOpenNewTab');
 
       if (img) img.src = imgUrl;
       if (storeEl) storeEl.innerText = storeName || '마왕족발 가맹점';
       if (itemEl) itemEl.innerText = `· ${itemName || '반품 품목'}`;
       if (reasonEl) reasonEl.innerText = `사유: ${reason || '미지정'} · 접수일시: ${dateStr || ''}`;
       if (memoEl) memoEl.innerText = memo ? `신청자 메모: ${memo}` : '메모 없음';
-      if (newTabLink) newTabLink.href = imgUrl;
 
       if (modal) modal.classList.remove('hidden');
     }
