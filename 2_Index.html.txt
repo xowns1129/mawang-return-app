@@ -447,6 +447,18 @@
           </div>
         </div>
 
+        <!-- 1.5 담긴 반품 품목 목록 (다건 이어쓰기 대기열) -->
+        <div id="regQueueCard" class="hidden surface-card rounded-xl p-3.5 sm:p-4 space-y-2.5 border-2 border-slate-900/15 bg-slate-50/40">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-slate-900 text-sm">담긴 반품 목록</h3>
+              <span id="regQueueCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-white">0건</span>
+            </div>
+            <button type="button" onclick="clearRegQueue()" class="text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition">전체 비우기</button>
+          </div>
+          <div id="regQueueList" class="space-y-2"></div>
+        </div>
+
         <!-- 2. 반품 품목 추가 -->
         <div class="surface-card rounded-xl p-3.5 sm:p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-1 border-b border-slate-100 pb-3">
@@ -520,6 +532,16 @@
           </div>
 
           <div id="photoPreviewGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
+        </div>
+
+        <!-- 다른 품목 이어서 추가 액션 바 -->
+        <div id="regAddQueueBar" class="surface-card rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-slate-50/70">
+          <div class="text-xs text-slate-600">
+            <span class="font-semibold text-slate-900">다른 종류 품목도 이어서 등록</span>할 수 있습니다. (가맹점·보관장소 사진 유지)
+          </div>
+          <button type="button" onclick="queueCurrentReturnItem()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 font-bold text-xs shadow-2xs transition shrink-0">
+            + 이 품목 담고 다른 품목 이어쓰기
+          </button>
         </div>
 
         <!-- 5. 반품보관장소 이미지 첨부 (선택, 최대 10장) -->
@@ -1925,6 +1947,7 @@
       lastNotifId: null,
       regSelectedStore: null,
       regLineItems: [],
+      regQueuedEntries: [],
       regSelectedReasonId: 'reason-1',
       regPhotos: [],
       regPhotoHashes: [],
@@ -6054,6 +6077,7 @@ function renderRegistrationStatic() {
       const container = document.getElementById('selectedItemsContainer');
       if (state.regLineItems.length === 0) {
         container.innerHTML = `<div class="text-center py-5 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">반품할 품목을 위에서 검색하거나 선택해 추가해 주세요.</div>`;
+        if (typeof updateSubmitBtnLabel === 'function') updateSubmitBtnLabel();
         return;
       }
       const UNIT_OPTIONS = ['BOX', 'EA', '팩', '봉', 'g', 'kg', 'SET', '줄', '통', '병'];
@@ -6076,6 +6100,7 @@ function renderRegistrationStatic() {
           </div>
         </div>`;
       }).join('');
+      if (typeof updateSubmitBtnLabel === 'function') updateSubmitBtnLabel();
     }
 
     function updateRegItemUnit(idx, val) {
@@ -6345,9 +6370,10 @@ function renderRegistrationStatic() {
       updateEditModeUI();
       renderRegistrationStatic();
       renderRegSelectedItems();
-      renderRegistrationStatic();
+      renderRegQueue();
       renderRegPhotos();
       renderRegStoragePhotos();
+      updateSubmitBtnLabel();
       switchTab('REGISTER');
     }
 
@@ -6377,6 +6403,209 @@ function renderRegistrationStatic() {
           : 'text-[11px] px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold';
       }
       if (btnText) btnText.innerText = isEditing ? '전표 수정 저장' : '반품 등록';
+      const addQueueBar = document.getElementById('regAddQueueBar');
+      if (addQueueBar) addQueueBar.classList.toggle('hidden', isEditing);
+      if (typeof renderRegQueue === 'function') renderRegQueue();
+      if (typeof updateSubmitBtnLabel === 'function') updateSubmitBtnLabel();
+    }
+
+    function updateSubmitBtnLabel() {
+      const btnText = document.getElementById('submitReturnBtnText');
+      if (!btnText) return;
+      if (state.editingReturnId) {
+        btnText.innerText = '전표 수정 저장';
+        return;
+      }
+      const qLen = (state.regQueuedEntries || []).length;
+      if (qLen === 0) {
+        btnText.innerText = '반품 신청 등록';
+        return;
+      }
+      const hasCurrent = (state.regLineItems && state.regLineItems.length > 0) || (state.regPhotos && state.regPhotos.length > 0);
+      const total = qLen + (hasCurrent ? 1 : 0);
+      btnText.innerText = `총 ${total}건 일괄 접수하기`;
+    }
+
+    function renderRegQueue() {
+      const card = document.getElementById('regQueueCard');
+      const listEl = document.getElementById('regQueueList');
+      const badgeEl = document.getElementById('regQueueCountBadge');
+      if (!card || !listEl) return;
+
+      const entries = state.regQueuedEntries || [];
+      if (state.editingReturnId || entries.length === 0) {
+        card.classList.add('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+      card.classList.remove('hidden');
+      if (badgeEl) badgeEl.innerText = `${entries.length}건`;
+
+      listEl.innerHTML = entries.map((ent, idx) => {
+        const it = (ent.items && ent.items[0]) ? ent.items[0] : { itemName: '품목', requestedQty: 0, unit: 'BOX' };
+        const itemName = normalizePorkItemName(it.itemName || '품목');
+        const unit = it.unit || (detectItemCategory(itemName) !== 'GENERAL' ? 'g' : 'BOX');
+        const photoCnt = (ent.photos || []).length;
+        const dateText = [ent.mfgDate ? `제조 ${ent.mfgDate}` : '', ent.expDate ? `소비 ${ent.expDate}` : ''].filter(Boolean).join(' · ');
+        return `
+          <div class="p-3 rounded-xl bg-white border border-slate-200/90 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 text-xs">
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+              <span class="w-5 h-5 rounded-md bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+              <div class="min-w-0 flex-1">
+                <div class="font-bold text-slate-900 truncate">${itemName} <span class="text-slate-600 font-semibold">${it.requestedQty}${unit}</span></div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-slate-500">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${ent.reasonLabel || '기타'}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">사진 ${photoCnt}장</span>
+                  ${dateText ? `<span class="text-slate-400">${dateText}</span>` : ''}
+                  ${ent.memo ? `<span class="truncate max-w-[180px] text-slate-400">· ${ent.memo}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="editQueuedReturnItem(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">수정</button>
+              <button type="button" onclick="removeQueuedReturnItem(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-semibold transition">삭제</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      updateSubmitBtnLabel();
+    }
+
+    function clearCurrentItemInputsOnly() {
+      state.regLineItems = [];
+      state.regPhotos = [];
+      state.regPhotoHashes = [];
+      const itemInput = document.getElementById('regItemInput');
+      const memoInput = document.getElementById('regMemoInput');
+      if (itemInput) itemInput.value = '';
+      if (memoInput) memoInput.value = '';
+      syncRegDateInput('mfg', '');
+      syncRegDateInput('exp', '');
+      renderRegSelectedItems();
+      renderRegPhotos();
+      updateSubmitBtnLabel();
+    }
+
+    function queueCurrentReturnItem() {
+      if (state.editingReturnId) return;
+      if (!state.currentUser || !state.currentUser.canRegister) {
+        showCustomDialog('현재 로그인된 계정은 [반품 등록 권한]이 없습니다.');
+        return;
+      }
+      if (!state.regLineItems || state.regLineItems.length === 0) {
+        showCustomDialog('목록에 담을 반품 품목을 먼저 선택해 주세요.');
+        return;
+      }
+      if (state.regLineItems.length > 1) {
+        showCustomDialog('품목별로 이미지·내용을 매칭하기 위해 1회 1개 품목씩 담아주세요.');
+        return;
+      }
+      if (!state.regPhotos || state.regPhotos.length === 0) {
+        showCustomDialog('해당 품목의 반품 이미지를 1장 이상 첨부해 주세요.', '사진 첨부 필수');
+        return;
+      }
+
+      const reasonObj = findReasonById(state.regSelectedReasonId) || state.reasons[0] || { id: 'etc', label: '기타' };
+      const memo = (document.getElementById('regMemoInput')?.value || '').trim();
+      const mfgDateVal = (document.getElementById('regMfgDateInput')?.value || document.getElementById('regMfgDatePreset')?.value || '').trim();
+      const expDateVal = (document.getElementById('regExpDateInput')?.value || document.getElementById('regExpDatePreset')?.value || '').trim();
+
+      state.regQueuedEntries = state.regQueuedEntries || [];
+      state.regQueuedEntries.push({
+        items: JSON.parse(JSON.stringify(state.regLineItems)),
+        mfgDate: mfgDateVal,
+        expDate: expDateVal,
+        reasonId: reasonObj.id,
+        reasonLabel: reasonObj.label,
+        memo: memo,
+        photos: state.regPhotos.slice(),
+        photoHashes: (state.regPhotoHashes || []).slice()
+      });
+
+      clearCurrentItemInputsOnly();
+      renderRegQueue();
+      saveRegDraft(false);
+
+      const itemEl = document.getElementById('regItemInput');
+      if (itemEl) {
+        itemEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => itemEl.focus(), 200);
+      }
+      showToast({
+        title: '품목 담기 완료',
+        message: `목록에 ${state.regQueuedEntries.length}건이 담겼습니다. 다음 품목을 입력해 주세요.`
+      });
+    }
+
+    function editQueuedReturnItem(idx) {
+      const entries = state.regQueuedEntries || [];
+      const target = entries[idx];
+      if (!target) return;
+
+      const hasUnsavedCurrent = (state.regLineItems && state.regLineItems.length > 0) || (state.regPhotos && state.regPhotos.length > 0);
+      if (hasUnsavedCurrent) {
+        showCustomDialog('현재 작성 중인 품목을 먼저 [목록에 담기] 하거나 비운 뒤 수정해 주세요.');
+        return;
+      }
+
+      entries.splice(idx, 1);
+      state.regLineItems = JSON.parse(JSON.stringify(target.items || []));
+      state.regPhotos = (target.photos || []).slice();
+      state.regPhotoHashes = (target.photoHashes || []).slice();
+      if (target.reasonId) state.regSelectedReasonId = target.reasonId;
+      const memoEl = document.getElementById('regMemoInput');
+      if (memoEl) memoEl.value = target.memo || '';
+      syncRegDateInput('mfg', target.mfgDate || '');
+      syncRegDateInput('exp', target.expDate || '');
+
+      renderRegistrationStatic();
+      renderRegSelectedItems();
+      renderRegPhotos();
+      renderRegQueue();
+      saveRegDraft(false);
+    }
+
+    function removeQueuedReturnItem(idx) {
+      if (!state.regQueuedEntries) return;
+      state.regQueuedEntries.splice(idx, 1);
+      renderRegQueue();
+      saveRegDraft(false);
+    }
+
+    function clearRegQueue() {
+      state.regQueuedEntries = [];
+      renderRegQueue();
+      saveRegDraft(false);
+    }
+
+    function createReturnAsync(payload) {
+      return new Promise((resolve, reject) => {
+        if (isGasEnv) {
+          google.script.run
+            .withSuccessHandler(res => resolve(res))
+            .withFailureHandler(err => reject(err))
+            .apiCreateReturn(payload);
+        } else {
+          setTimeout(() => {
+            const newId = 'RT-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(state.returns.length + 1).padStart(3, '0');
+            const newRet = { ...payload, id: newId, createdAt: new Date().toISOString(), status: 'PENDING' };
+            state.returns.unshift(newRet);
+            const newNotif = {
+              id: 'notif-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              createdAt: new Date().toISOString(),
+              type: 'RETURN_REGISTERED',
+              returnId: newId,
+              storeName: payload.storeName,
+              center: payload.center,
+              title: `🔔 [반품 접수 완료] ${payload.storeName} (${payload.center})`,
+              message: `${payload.requesterName}님이 반품을 등록했습니다. 사유: ${payload.reasonLabel}`,
+              comment: payload.requesterMemo
+            };
+            state.notifications.unshift(newNotif);
+            resolve({ returns: state.returns, notifications: state.notifications, createdId: newId });
+          }, 220);
+        }
+      });
     }
 
     async function submitNewReturn() {
@@ -6387,15 +6616,6 @@ function renderRegistrationStatic() {
       }
       const storeNameInput = document.getElementById('regStoreInput').value.trim();
       if (!storeNameInput) { showCustomDialog('반품할 가맹점을 선택하거나 입력해 주세요.'); return; }
-      if (state.regLineItems.length === 0) { showCustomDialog('반품할 품목을 선택해 주세요.'); return; }
-      if (state.regLineItems.length > 1) { showCustomDialog('반품 등록은 1회 1개 품목만 등록할 수 있습니다.'); return; }
-      if (!state.regPhotos || state.regPhotos.length === 0) {
-        showCustomDialog('사진 등록 부탁드립니다.', '사진 첨부 필수');
-        setTimeout(() => { closeCustomDialog(); }, 1800);
-        const photoEl = document.getElementById('photoCounterBadge');
-        if (photoEl && photoEl.scrollIntoView) photoEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-      }
 
       const center = document.getElementById('regCenterSelect').value;
       const reasonObj = findReasonById(state.regSelectedReasonId) || state.reasons[0] || { id: 'etc', label: '기타' };
@@ -6404,6 +6624,15 @@ function renderRegistrationStatic() {
       const expDateVal = (document.getElementById('regExpDateInput')?.value || document.getElementById('regExpDatePreset')?.value || '').trim();
 
       if (isEditing) {
+        if (state.regLineItems.length === 0) { showCustomDialog('반품할 품목을 선택해 주세요.'); return; }
+        if (state.regLineItems.length > 1) { showCustomDialog('반품 등록은 1회 1개 품목만 등록할 수 있습니다.'); return; }
+        if (!state.regPhotos || state.regPhotos.length === 0) {
+          showCustomDialog('사진 등록 부탁드립니다.', '사진 첨부 필수');
+          setTimeout(() => { closeCustomDialog(); }, 1800);
+          const photoEl = document.getElementById('photoCounterBadge');
+          if (photoEl && photoEl.scrollIntoView) photoEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
         const targetId = state.editingReturnId;
         const editPayload = {
           id: targetId,
@@ -6490,61 +6719,107 @@ function renderRegistrationStatic() {
         return;
       }
 
-      const payload = {
-        storeCode: state.regSelectedStore ? state.regSelectedStore.code : '직접입력',
-        storeName: storeNameInput,
-        center: center,
-        requesterId: state.currentUser.id,
-        requesterName: state.currentUser.name,
-        requesterRole: state.currentUser.dept,
-        reasonId: reasonObj.id,
-        reasonLabel: reasonObj.label,
-        requesterMemo: memo,
-        mfgDate: mfgDateVal,
-        expDate: expDateVal,
-        items: state.regLineItems,
-        photos: state.regPhotos,
-        photoHashes: state.regPhotoHashes || [],
-        storagePhotos: state.regStoragePhotos
-      };
+      // 신규 접수: 대기 목록 + 현재 작성 중 품목 일괄 등록 (품목별 1:1 전표 생성)
+      const queued = (state.regQueuedEntries || []).slice();
+      const hasCurrentItem = state.regLineItems && state.regLineItems.length > 0;
+      const hasCurrentPhoto = state.regPhotos && state.regPhotos.length > 0;
 
-      showLoading('반품 접수를 진행중입니다. 잠시만 기다려주세요.');
+      if (queued.length === 0) {
+        if (!hasCurrentItem) { showCustomDialog('반품할 품목을 선택해 주세요.'); return; }
+        if (state.regLineItems.length > 1) { showCustomDialog('반품 등록은 1회 1개 품목만 등록할 수 있습니다.'); return; }
+        if (!hasCurrentPhoto) {
+          showCustomDialog('사진 등록 부탁드립니다.', '사진 첨부 필수');
+          setTimeout(() => { closeCustomDialog(); }, 1800);
+          const photoEl = document.getElementById('photoCounterBadge');
+          if (photoEl && photoEl.scrollIntoView) photoEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+      } else if (hasCurrentItem || hasCurrentPhoto) {
+        if (!hasCurrentItem) { showCustomDialog('현재 작성 중인 품목을 선택하거나 사진을 비워주세요.'); return; }
+        if (state.regLineItems.length > 1) { showCustomDialog('현재 작성 중인 품목도 1개만 선택해 주세요.'); return; }
+        if (!hasCurrentPhoto) {
+          showCustomDialog('현재 작성 중인 품목의 사진도 등록해 주세요.', '사진 첨부 필수');
+          return;
+        }
+      }
 
-      if (isGasEnv) {
-        google.script.run
-          .withSuccessHandler((res) => {
-            hideLoading();
-            resetRegForm();
-            applyServerData(res, false);
-            switchTab('DASHBOARD');
-            if (res.notifications && res.notifications[0]) showToast(res.notifications[0]);
-          })
-          .withFailureHandler((err) => { hideLoading(); showCustomDialog('등록 중 오류가 발생했습니다: ' + err.message); })
-          .apiCreateReturn(payload);
-      } else {
-        setTimeout(() => {
-          hideLoading();
-          const newId = 'RT-20261104-' + String(state.returns.length + 1).padStart(3, '0');
-          const newRet = { ...payload, id: newId, createdAt: new Date().toISOString(), status: 'PENDING' };
-          state.returns.unshift(newRet);
-          const newNotif = {
-            id: 'notif-' + Date.now(),
-            createdAt: new Date().toISOString(),
-            type: 'RETURN_REGISTERED',
-            returnId: newId,
-            storeName: payload.storeName,
-            center: payload.center,
-            title: `🔔 [반품 접수 완료] ${payload.storeName} (${payload.center})`,
-            message: `${payload.requesterName}님이 반품을 등록했습니다. 사유: ${payload.reasonLabel}`,
-            comment: payload.requesterMemo
+      const entriesToSubmit = queued.slice();
+      if (hasCurrentItem && hasCurrentPhoto) {
+        entriesToSubmit.push({
+          items: JSON.parse(JSON.stringify(state.regLineItems)),
+          mfgDate: mfgDateVal,
+          expDate: expDateVal,
+          reasonId: reasonObj.id,
+          reasonLabel: reasonObj.label,
+          memo: memo,
+          photos: state.regPhotos.slice(),
+          photoHashes: (state.regPhotoHashes || []).slice()
+        });
+      }
+
+      let lastRes = null;
+      let successCount = 0;
+      try {
+        for (let i = 0; i < entriesToSubmit.length; i++) {
+          const ent = entriesToSubmit[i];
+          const progressText = entriesToSubmit.length > 1
+            ? `반품 일괄 접수 중 (${i + 1} / ${entriesToSubmit.length}건)...`
+            : '반품 접수를 진행중입니다. 잠시만 기다려주세요.';
+          showLoading(progressText);
+
+          const payload = {
+            storeCode: state.regSelectedStore ? state.regSelectedStore.code : '직접입력',
+            storeName: storeNameInput,
+            center: center,
+            requesterId: state.currentUser.id,
+            requesterName: state.currentUser.name,
+            requesterRole: state.currentUser.dept,
+            reasonId: ent.reasonId,
+            reasonLabel: ent.reasonLabel,
+            requesterMemo: ent.memo,
+            mfgDate: ent.mfgDate,
+            expDate: ent.expDate,
+            items: ent.items,
+            photos: ent.photos,
+            photoHashes: ent.photoHashes || [],
+            storagePhotos: state.regStoragePhotos
           };
-          state.notifications.unshift(newNotif);
+          lastRes = await createReturnAsync(payload);
+          successCount++;
+        }
+
+        hideLoading();
+        resetRegForm();
+        if (isGasEnv && lastRes) {
+          applyServerData(lastRes, false);
+          if (entriesToSubmit.length > 1) {
+            showToast({ title: '일괄 접수 완료', message: `[${storeNameInput}] 총 ${successCount}건의 반품이 품목별로 등록되었습니다.` });
+          } else if (lastRes.notifications && lastRes.notifications[0]) {
+            showToast(lastRes.notifications[0]);
+          }
+        } else {
           saveLocalPreview();
-          resetRegForm();
           renderAll();
-          switchTab('DASHBOARD');
-          showToast(newNotif);
-        }, 300);
+          if (entriesToSubmit.length > 1) {
+            showToast({ title: '일괄 접수 완료', message: `[${storeNameInput}] 총 ${successCount}건의 반품이 품목별로 등록되었습니다.` });
+          } else if (state.notifications && state.notifications[0]) {
+            showToast(state.notifications[0]);
+          }
+        }
+        switchTab('DASHBOARD');
+      } catch (err) {
+        hideLoading();
+        if (successCount > 0) {
+          // 이미 등록된 건은 대기열에서 제외하고 남은 건만 유지
+          state.regQueuedEntries = entriesToSubmit.slice(successCount);
+          clearCurrentItemInputsOnly();
+          renderRegQueue();
+          saveRegDraft(false);
+        }
+        showCustomDialog(
+          (successCount > 0 ? `${successCount}건은 등록 완료되었으나, 이후 건 처리 중 오류가 발생했습니다:\n` : '등록 중 오류가 발생했습니다: ')
+          + (err && err.message ? err.message : String(err))
+        );
       }
     }
 
@@ -6562,6 +6837,7 @@ function renderRegistrationStatic() {
         const hasContent = Boolean(
           storeInput ||
           (state.regLineItems && state.regLineItems.length > 0) ||
+          (state.regQueuedEntries && state.regQueuedEntries.length > 0) ||
           memoVal || mfgVal || expVal ||
           (state.regPhotos && state.regPhotos.length > 0) ||
           (state.regStoragePhotos && state.regStoragePhotos.length > 0)
@@ -6576,6 +6852,7 @@ function renderRegistrationStatic() {
           storeInput: storeInput,
           center: centerVal,
           items: state.regLineItems || [],
+          queuedEntries: state.regQueuedEntries || [],
           mfgDate: mfgVal,
           expDate: expVal,
           reasonId: state.regSelectedReasonId || '',
@@ -6587,12 +6864,17 @@ function renderRegistrationStatic() {
         };
 
         try {
-          safeStorageSet(REG_DRAFT_KEY, JSON.stringify(draft));
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(REG_DRAFT_KEY, JSON.stringify(draft));
+          }
         } catch (quotaErr) {
           // 사진 용량 초과 시 사진 제외하고 텍스트/품목만 저장
           draft.photos = [];
           draft.photoHashes = [];
           draft.storagePhotos = [];
+          if (Array.isArray(draft.queuedEntries)) {
+            draft.queuedEntries = draft.queuedEntries.map(q => ({ ...q, photos: [], photoHashes: [] }));
+          }
           safeStorageSet(REG_DRAFT_KEY, JSON.stringify(draft));
         }
         updateRegDraftBanner(draft.savedAt);
@@ -6636,7 +6918,7 @@ function renderRegistrationStatic() {
 
         const curStore = (document.getElementById('regStoreInput')?.value || '').trim();
         const curMemo = (document.getElementById('regMemoInput')?.value || '').trim();
-        const isCurrentlyEmpty = !curStore && !curMemo && state.regLineItems.length === 0 && state.regPhotos.length === 0 && state.regStoragePhotos.length === 0;
+        const isCurrentlyEmpty = !curStore && !curMemo && state.regLineItems.length === 0 && (state.regQueuedEntries || []).length === 0 && state.regPhotos.length === 0 && state.regStoragePhotos.length === 0;
 
         if (!force && !isCurrentlyEmpty) {
           updateRegDraftBanner(draft.savedAt);
@@ -6657,12 +6939,14 @@ function renderRegistrationStatic() {
         if (draft.reasonId) state.regSelectedReasonId = draft.reasonId;
 
         state.regLineItems = Array.isArray(draft.items) ? draft.items : [];
+        state.regQueuedEntries = Array.isArray(draft.queuedEntries) ? draft.queuedEntries : [];
         state.regPhotos = Array.isArray(draft.photos) ? draft.photos : [];
         state.regPhotoHashes = Array.isArray(draft.photoHashes) ? draft.photoHashes : [];
         state.regStoragePhotos = Array.isArray(draft.storagePhotos) ? draft.storagePhotos : [];
 
         renderRegistrationStatic();
         renderRegSelectedItems();
+        renderRegQueue();
         renderRegPhotos();
         renderRegStoragePhotos();
         updateRegDraftBanner(draft.savedAt);
@@ -6690,6 +6974,7 @@ function renderRegistrationStatic() {
       state.editingReturnId = null;
       state.regSelectedStore = null;
       state.regLineItems = [];
+      state.regQueuedEntries = [];
       state.regPhotos = [];
       state.regPhotoHashes = [];
       state.regStoragePhotos = [];
@@ -6702,9 +6987,10 @@ function renderRegistrationStatic() {
       updateEditModeUI();
       renderRegistrationStatic();
       renderRegSelectedItems();
-      renderRegistrationStatic();
+      renderRegQueue();
       renderRegPhotos();
       renderRegStoragePhotos();
+      updateSubmitBtnLabel();
     }
 
     // =========================================================================
@@ -7606,6 +7892,7 @@ function renderRegistrationStatic() {
           ${n.comment ? `<div class="mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs font-medium text-slate-700">코멘트: "${n.comment}"</div>` : ''}
         </div>`;
       }).join('');
+      if (typeof updateSubmitBtnLabel === 'function') updateSubmitBtnLabel();
     }
 
     function handleNotifClick(notifId, returnId) {
