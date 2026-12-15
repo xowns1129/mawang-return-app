@@ -1396,7 +1396,7 @@
       isLoggedIn: false,
       users: DEFAULT_USERS_LIST,
       currentUser: DEFAULT_USERS_LIST[0],
-      activeTab: 'DASHBOARD',
+      activeTab: 'REGISTER',
       adminSubTab: 'USERS',
       selectedCenterFilter: '전체센터',
       selectedStatusFilter: 'ALL',
@@ -2330,6 +2330,7 @@
       if (loginEl) loginEl.classList.add('hidden');
       if (appEl) appEl.classList.remove('hidden');
       renderAll();
+      switchTab('REGISTER');
       initFirebasePush(true);
     }
 
