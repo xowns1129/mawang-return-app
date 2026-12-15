@@ -1013,22 +1013,35 @@
           <!-- 우측 페이지 콘텐츠 영역 -->
           <div class="flex-1 min-w-0 space-y-5">
 
-            <!-- [PAGE 1] 요약 홈 (Executive BI 대시보드) -->
+            <!-- [PAGE 1] 요약 홈 (GoodData 스타일 Executive BI 대시보드) -->
             <div id="reportPage-HOME" class="space-y-5">
-              <!-- 핵심 KPI 4종 -->
+              <!-- 자동 인사이트 브리핑 카드 (GoodData AI Insight 스타일) -->
+              <div class="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950 text-white p-4 sm:p-5 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/10">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-500/25 border border-indigo-400/30 text-indigo-200 text-[10px] font-bold tracking-wide">INSIGHT BRIEF</span>
+                    <h3 class="text-sm font-bold text-white">핵심 운영 인사이트 요약</h3>
+                  </div>
+                  <span class="text-[11px] text-slate-400">차트 항목 클릭 시 해당 조건으로 즉시 필터링됩니다</span>
+                </div>
+                <div id="rptHomeInsightBrief" class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 text-xs"></div>
+              </div>
+
+              <!-- 핵심 KPI 4종 (스파크라인 + 전월 증감 포함) -->
               <div class="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
                 <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-slate-500 text-[11px] font-bold">총 반품 접수 · 금액</span>
-                    <span class="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
-                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    </span>
+                    <span id="kpiRptTotalDelta" class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold tabular-nums">-</span>
                   </div>
-                  <div class="mt-2.5 flex items-baseline gap-2 flex-wrap">
+                  <div class="mt-2 flex items-baseline gap-2 flex-wrap">
                     <span class="text-2xl font-black tracking-tight text-slate-900 tabular-nums" id="kpiRptTotalReturns">0건</span>
                     <span class="text-xs font-bold text-slate-600 tabular-nums" id="kpiRptTotalAmount">0원</span>
                   </div>
-                  <p class="text-[11px] text-slate-400 mt-1.5 font-medium" id="kpiRptPhotoSummary">증빙 사진 0장</p>
+                  <div class="mt-2 flex items-end justify-between gap-2">
+                    <p class="text-[11px] text-slate-400 font-medium truncate" id="kpiRptPhotoSummary">증빙 사진 0장</p>
+                    <div id="kpiRptSparkTotal" class="w-16 h-6 shrink-0"></div>
+                  </div>
                 </div>
 
                 <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
@@ -1152,6 +1165,18 @@
                     <div id="rptChartTopItemsEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 bg-slate-50/70 rounded-xl">데이터가 없습니다.</div>
                   </div>
                 </div>
+              </div>
+
+              <!-- 실시간 이상 징후 · 즉시 조치 피드 (Actionable Exception Feed) -->
+              <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900">우선 확인 · 즉시 조치 필요 내역</h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5">수량차이 발생 · 검토요청 · 접수대기 건 (클릭 시 바로 처리)</p>
+                  </div>
+                  <button type="button" onclick="switchTab('DASHBOARD')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 transition">전체 관제 →</button>
+                </div>
+                <div id="rptHomeExceptions" class="divide-y divide-slate-100 text-xs"></div>
               </div>
             </div>
 
@@ -3491,7 +3516,32 @@
     function renderReportHome(returns) {
       const momEl = document.getElementById('rptHomeMomCompare');
       const hiEl = document.getElementById('rptHomeHighlights');
+      const briefEl = document.getElementById('rptHomeInsightBrief');
+      const excEl = document.getElementById('rptHomeExceptions');
+      const deltaBadgeEl = document.getElementById('kpiRptTotalDelta');
+      const sparkEl = document.getElementById('kpiRptSparkTotal');
       const center = document.getElementById('rptCenterSelect') ? document.getElementById('rptCenterSelect').value : 'ALL';
+
+      if (sparkEl) {
+        const dayCountsMap = new Map();
+        (returns || []).forEach(r => {
+          const ymd = getReturnDateYmd(r.createdAt);
+          if (ymd) dayCountsMap.set(ymd, (dayCountsMap.get(ymd) || 0) + 1);
+        });
+        const pts = Array.from(dayCountsMap.keys()).sort().slice(-10).map(k => dayCountsMap.get(k));
+        if (pts.length >= 2) {
+          const maxV = Math.max(...pts, 1);
+          const w = 64, h = 24;
+          const coords = pts.map((v, idx) => {
+            const x = Math.round((idx / (pts.length - 1)) * (w - 4) + 2);
+            const y = Math.round(h - 3 - ((v / maxV) * (h - 6)));
+            return `${x},${y}`;
+          }).join(' ');
+          sparkEl.innerHTML = `<svg viewBox="0 0 ${w} ${h}" class="w-full h-full"><polyline fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${coords}" /></svg>`;
+        } else {
+          sparkEl.innerHTML = '';
+        }
+      }
 
       if (momEl) {
         const now = new Date();
@@ -3515,6 +3565,10 @@
         const amtPct = prevAmt > 0 ? Math.round((amtDiff / prevAmt) * 100) : (curAmt > 0 ? 100 : 0);
         const cntBadgeCls = cntDiff > 0 ? 'bg-rose-50 text-rose-600' : (cntDiff < 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500');
         const amtCls = amtDiff > 0 ? 'text-rose-600' : (amtDiff < 0 ? 'text-emerald-600' : 'text-slate-500');
+        if (deltaBadgeEl) {
+          deltaBadgeEl.innerText = `${cntDiff > 0 ? '▲' : (cntDiff < 0 ? '▼' : '-')} ${cntSign}${cntPct}%`;
+          deltaBadgeEl.className = `px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${cntBadgeCls}`;
+        }
         const avgCurAmt = curCnt > 0 ? Math.round(curAmt / curCnt) : 0;
         const listErpCnt = (returns || []).filter(r => r.status === 'ERP_REGISTERED').length;
         const listErpPct = (returns && returns.length > 0) ? Math.round((listErpCnt / returns.length) * 100) : 0;
@@ -3614,6 +3668,69 @@
                 </div>
                 <div class="w-full h-1 rounded-full bg-slate-200/70 overflow-hidden">
                   <div class="h-full rounded-full bg-slate-900" style="width: ${Math.max(sharePct, 4)}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      if (briefEl) {
+        const list = returns || [];
+        if (list.length === 0) {
+          briefEl.innerHTML = `<div class="md:col-span-3 text-slate-300 text-xs py-1">선택한 기간에 분석할 반품 데이터가 없습니다.</div>`;
+        } else {
+          const rMap = new Map();
+          const sMap = new Map();
+          let discCnt = 0, waitCnt = 0;
+          list.forEach(r => {
+            const rl = r.reasonLabel || '기타';
+            rMap.set(rl, (rMap.get(rl) || 0) + 1);
+            const sn = r.storeName || '미지정';
+            sMap.set(sn, (sMap.get(sn) || 0) + 1);
+            if (r.hasDiscrepancy) discCnt++;
+            if (r.status === 'PENDING' || r.status === 'REVIEW_REQUESTED') waitCnt++;
+          });
+          const topR = Array.from(rMap.entries()).sort((a, b) => b[1] - a[1])[0];
+          const topS = Array.from(sMap.entries()).sort((a, b) => b[1] - a[1])[0];
+          const topRPct = topR ? Math.round((topR[1] / list.length) * 100) : 0;
+          briefEl.innerHTML = `
+            <div class="rounded-xl bg-white/10 border border-white/10 px-3.5 py-2.5">
+              <div class="text-[10.5px] text-indigo-200 font-semibold">주요 원인 집중도</div>
+              <div class="mt-1 text-white font-bold">${topR ? `${topR[0]} (${topRPct}%)` : '-'}</div>
+            </div>
+            <div class="rounded-xl bg-white/10 border border-white/10 px-3.5 py-2.5">
+              <div class="text-[10.5px] text-indigo-200 font-semibold">최다 접수 가맹점</div>
+              <div class="mt-1 text-white font-bold truncate">${topS ? `${topS[0]} (${topS[1]}건)` : '-'}</div>
+            </div>
+            <div class="rounded-xl bg-white/10 border border-white/10 px-3.5 py-2.5">
+              <div class="text-[10.5px] text-indigo-200 font-semibold">즉시 확인 필요</div>
+              <div class="mt-1 text-white font-bold">대기 ${waitCnt}건 · 수량차이 ${discCnt}건</div>
+            </div>
+          `;
+        }
+      }
+
+      if (excEl) {
+        const priorityList = (returns || [])
+          .filter(r => r.hasDiscrepancy || r.status === 'REVIEW_REQUESTED' || r.status === 'PENDING')
+          .slice(0, 5);
+        if (priorityList.length === 0) {
+          excEl.innerHTML = `<div class="py-6 text-center text-slate-400">우선 확인이 필요한 대기·이상 건이 없습니다.</div>`;
+        } else {
+          excEl.innerHTML = priorityList.map(r => {
+            const it = (r.items && r.items[0]) ? normalizePorkItemName(r.items[0].itemName || r.items[0].name || '품목') : '품목';
+            const badge = getStatusBadgeHtml(r.status, r.hasDiscrepancy);
+            return `
+              <div onclick="openActionModal('${r.id}')" class="py-2.5 px-2 -mx-2 rounded-xl hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-3 transition">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold text-[10.5px] shrink-0">${(r.center || '').replace('센터', '')}</span>
+                  <span class="font-bold text-slate-900 truncate">${r.storeName || '-'}</span>
+                  <span class="text-slate-500 truncate">${it} · ${r.reasonLabel || ''}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  ${badge}
+                  <span class="text-[11px] font-mono text-slate-400">${getReturnDateYmd(r.createdAt).slice(5)}</span>
                 </div>
               </div>
             `;
@@ -3750,6 +3867,12 @@
             responsive: true,
             maintainAspectRatio: false,
             cutout: '58%',
+            onHover: (evt, els) => { if (evt.native && evt.native.target) evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+            onClick: (evt, els) => {
+              if (!els || els.length === 0) return;
+              const rs = reasonEntries[els[0].index][0];
+              if (rs) setReportReasonFilter(rs);
+            },
             plugins: {
               legend: { position: 'right', labels: { boxWidth: 10, padding: 10, font: { family: fontFamily, size: 11 } } }
             }
@@ -3780,6 +3903,16 @@
             indexAxis: 'y',
             responsive: true,
             maintainAspectRatio: false,
+            onHover: (evt, els) => { if (evt.native && evt.native.target) evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+            onClick: (evt, els) => {
+              if (!els || els.length === 0) return;
+              const cShort = centerNames[els[0].index].replace('센터', '');
+              const sel = document.getElementById('rptCenterSelect');
+              if (sel) {
+                sel.value = (sel.value === cShort) ? 'ALL' : cShort;
+                renderReport();
+              }
+            },
             plugins: { legend: { display: false } },
             scales: {
               x: { beginAtZero: true, ticks: { precision: 0, font: { family: fontFamily, size: 11 } } },
@@ -3819,6 +3952,12 @@
             indexAxis: 'y',
             responsive: true,
             maintainAspectRatio: false,
+            onHover: (evt, els) => { if (evt.native && evt.native.target) evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+            onClick: (evt, els) => {
+              if (!els || els.length === 0) return;
+              const itemName = top5Items[els[0].index][0];
+              if (itemName) openGalleryByItem(itemName);
+            },
             plugins: { legend: { display: false } },
             scales: {
               x: { beginAtZero: true, ticks: { font: { family: fontFamily, size: 11 } } },
