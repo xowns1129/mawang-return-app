@@ -1,5 +1,5 @@
-// 마왕족발 스마트 반품관제 시스템 서비스 워커 v4.0 (PWA + Firebase FCM)
-const CACHE_NAME = 'mawang-return-cache-v4';
+// 마왕족발 스마트 반품관제 시스템 서비스 워커 v5.0 (PWA + Firebase FCM)
+const CACHE_NAME = 'mawang-return-cache-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -62,6 +62,28 @@ self.addEventListener('fetch', (event) => {
       event.request.url.includes('googleapis.com') ||
       event.request.url.includes('gstatic.com') ||
       event.request.method !== 'GET') {
+    return;
+  }
+
+  const isHtmlNav =
+    event.request.mode === 'navigate' ||
+    event.request.destination === 'document' ||
+    event.request.url.endsWith('/') ||
+    event.request.url.endsWith('.html');
+
+  if (isHtmlNav) {
+    // HTML 문서는 항상 네트워크 우선(Network-First)으로 최신 배포본 즉시 반영
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' })
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request))
+    );
     return;
   }
 
