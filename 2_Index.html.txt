@@ -1003,61 +1003,45 @@
                 </div>
               </div>
 
-              <!-- 요약 홈 시각화 차트 4종 -->
-              <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
-                <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
-                  <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <div>
-                      <h3 class="text-sm font-bold text-slate-900">기간별 반품 추이</h3>
-                      <p class="text-[11px] text-slate-400">건수(막대) 및 금액(추이선) 비교</p>
+              <!-- 통합 반품 분석 차트 보드 (단일 캔버스에 시계열 누적 + 구성비/TOP5 결합) -->
+              <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5">
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+                  <!-- 좌측: 통합 추이 · 누적 복합 차트 -->
+                  <div class="xl:col-span-8 flex flex-col space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                      <div>
+                        <h3 class="text-sm font-bold text-slate-900">반품 추이 · 다차원 분석</h3>
+                        <p class="text-[11px] text-slate-400" id="rptChartMainSub">기간별 건수 · 금액 및 센터·사유별 누적 추이</p>
+                      </div>
+                      <div class="inline-flex bg-slate-100 p-0.5 rounded-xl text-[11px] font-semibold">
+                        <button type="button" onclick="setReportMainChartMode('TREND')" id="rptMainMode-TREND" class="px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-xs transition">건수·금액</button>
+                        <button type="button" onclick="setReportMainChartMode('CENTER_STACK')" id="rptMainMode-CENTER_STACK" class="px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition">센터 누적</button>
+                        <button type="button" onclick="setReportMainChartMode('REASON_STACK')" id="rptMainMode-REASON_STACK" class="px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition">사유 누적</button>
+                      </div>
                     </div>
-                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-[10.5px] font-semibold text-slate-600" id="rptChartTrendSub">건수 · 금액</span>
+                    <div class="relative flex-1 min-h-[250px] sm:min-h-[280px]">
+                      <canvas id="rptChartMain"></canvas>
+                      <div id="rptChartMainEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 bg-slate-50/70 rounded-xl">데이터가 없습니다.</div>
+                    </div>
                   </div>
-                  <div class="relative h-56 sm:h-64">
-                    <canvas id="rptChartTrend"></canvas>
-                    <div id="rptChartTrendEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 bg-slate-50/70 rounded-xl">데이터가 없습니다.</div>
-                  </div>
-                </div>
 
-                <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
-                  <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <div>
-                      <h3 class="text-sm font-bold text-slate-900">사유별 반품 비중</h3>
-                      <p class="text-[11px] text-slate-400">원인 유형별 발생 분포</p>
+                  <!-- 우측: 구성비 · 순위 통합 패널 -->
+                  <div class="xl:col-span-4 xl:border-l xl:border-slate-100 xl:pl-6 flex flex-col space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                      <div>
+                        <h3 class="text-sm font-bold text-slate-900">구성비 · TOP 5</h3>
+                        <p class="text-[11px] text-slate-400">항목 클릭 시 즉시 필터/조회</p>
+                      </div>
+                      <div class="inline-flex bg-slate-100 p-0.5 rounded-xl text-[11px] font-semibold">
+                        <button type="button" onclick="setReportSideChartMode('REASON')" id="rptSideMode-REASON" class="px-2 py-1 rounded-lg bg-white text-slate-900 shadow-xs transition">사유</button>
+                        <button type="button" onclick="setReportSideChartMode('CENTER')" id="rptSideMode-CENTER" class="px-2 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition">센터</button>
+                        <button type="button" onclick="setReportSideChartMode('ITEMS')" id="rptSideMode-ITEMS" class="px-2 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition">품목</button>
+                      </div>
                     </div>
-                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-[10.5px] font-semibold text-slate-600">건수 기준</span>
-                  </div>
-                  <div class="relative h-56 sm:h-64">
-                    <canvas id="rptChartReason"></canvas>
-                    <div id="rptChartReasonEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 bg-slate-50/70 rounded-xl">데이터가 없습니다.</div>
-                  </div>
-                </div>
-
-                <div class="xl:col-span-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
-                  <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <div>
-                      <h3 class="text-sm font-bold text-slate-900">5대 센터별 반품 현황</h3>
-                      <p class="text-[11px] text-slate-400">물류센터별 접수 물량 비교</p>
+                    <div class="relative flex-1 min-h-[250px] sm:min-h-[280px]">
+                      <canvas id="rptChartSide"></canvas>
+                      <div id="rptChartSideEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 bg-slate-50/70 rounded-xl">데이터가 없습니다.</div>
                     </div>
-                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-[10.5px] font-semibold text-slate-600">접수 건수</span>
-                  </div>
-                  <div class="relative h-52 sm:h-60">
-                    <canvas id="rptChartCenter"></canvas>
-                    <div id="rptChartCenterEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 bg-slate-50/70 rounded-xl">데이터가 없습니다.</div>
-                  </div>
-                </div>
-
-                <div class="xl:col-span-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
-                  <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <div>
-                      <h3 class="text-sm font-bold text-slate-900">품목별 반품 금액 TOP 5</h3>
-                      <p class="text-[11px] text-slate-400">반품 손실액 상위 품목 순위</p>
-                    </div>
-                    <span class="px-2.5 py-0.5 rounded-full bg-rose-50 text-[10.5px] font-semibold text-rose-600">금액 기준</span>
-                  </div>
-                  <div class="relative h-52 sm:h-60">
-                    <canvas id="rptChartTopItems"></canvas>
-                    <div id="rptChartTopItemsEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400 bg-slate-50/70 rounded-xl">데이터가 없습니다.</div>
                   </div>
                 </div>
               </div>
@@ -3426,13 +3410,42 @@
       }
     }
 
+    window._rptMainChartMode = 'TREND';
+    window._rptSideChartMode = 'REASON';
+
+    function setReportMainChartMode(mode) {
+      window._rptMainChartMode = mode || 'TREND';
+      ['TREND', 'CENTER_STACK', 'REASON_STACK'].forEach(m => {
+        const btn = document.getElementById('rptMainMode-' + m);
+        if (btn) {
+          btn.className = (m === window._rptMainChartMode)
+            ? 'px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-xs transition'
+            : 'px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition';
+        }
+      });
+      renderReportHomeCharts(getFilteredReportReturns());
+    }
+
+    function setReportSideChartMode(mode) {
+      window._rptSideChartMode = mode || 'REASON';
+      ['REASON', 'CENTER', 'ITEMS'].forEach(m => {
+        const btn = document.getElementById('rptSideMode-' + m);
+        if (btn) {
+          btn.className = (m === window._rptSideChartMode)
+            ? 'px-2 py-1 rounded-lg bg-white text-slate-900 shadow-xs transition'
+            : 'px-2 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition';
+        }
+      });
+      renderReportHomeCharts(getFilteredReportReturns());
+    }
+
     function renderReportHomeCharts(returns) {
       if (typeof Chart === 'undefined') return;
       window._rptCharts = window._rptCharts || {};
       const list = returns || [];
       const hasData = list.length > 0;
 
-      ['Trend', 'Reason', 'Center', 'TopItems'].forEach(k => {
+      ['Main', 'Side'].forEach(k => {
         const emptyEl = document.getElementById('rptChart' + k + 'Empty');
         const canvasEl = document.getElementById('rptChart' + k);
         if (emptyEl) emptyEl.classList.toggle('hidden', hasData);
@@ -3442,8 +3455,9 @@
       if (!hasData) return;
 
       const fontFamily = "'Pretendard Variable', Pretendard, sans-serif";
+      const palette = ['#0f172a', '#2563eb', '#e11d48', '#059669', '#d97706', '#7c3aed', '#0891b2', '#64748b'];
 
-      // 1. 기간별 반품 추이 (45일 초과는 월별, 이하는 일별)
+      // 1. 좌측 통합 시계열 차트 (건수·금액 복합 / 센터별 누적 / 사유별 누적)
       const daySet = new Set();
       list.forEach(r => { const ymd = getReturnDateYmd(r.createdAt); if (ymd) daySet.add(ymd); });
       const sortedDays = Array.from(daySet).sort();
@@ -3451,194 +3465,246 @@
         ? Math.round((new Date(sortedDays[sortedDays.length - 1]) - new Date(sortedDays[0])) / 86400000)
         : 0;
       const useMonthly = spanDays > 45;
-      const trendSub = document.getElementById('rptChartTrendSub');
-      if (trendSub) trendSub.innerText = useMonthly ? '월별 건수 · 금액' : '일별 건수 · 금액';
+      const timeKeyFn = (ymd) => useMonthly ? ymd.slice(0, 7) : ymd;
 
-      const trendMap = new Map();
-      list.forEach(r => {
-        const ymd = getReturnDateYmd(r.createdAt);
-        if (!ymd) return;
-        const key = useMonthly ? ymd.slice(0, 7) : ymd;
-        if (!trendMap.has(key)) trendMap.set(key, { count: 0, amount: 0 });
-        const g = trendMap.get(key);
-        g.count += 1;
-        g.amount += calcReturnAmount(r);
-      });
-      const trendKeys = Array.from(trendMap.keys()).sort();
-      const trendLabels = trendKeys.map(k => useMonthly ? k : k.slice(5));
-      const trendCounts = trendKeys.map(k => trendMap.get(k).count);
-      const trendAmounts = trendKeys.map(k => Math.round(trendMap.get(k).amount / 10000));
+      const timeKeysSet = new Set();
+      list.forEach(r => { const ymd = getReturnDateYmd(r.createdAt); if (ymd) timeKeysSet.add(timeKeyFn(ymd)); });
+      const timeKeys = Array.from(timeKeysSet).sort();
+      const timeLabels = timeKeys.map(k => useMonthly ? k : k.slice(5));
 
-      destroyReportChart('Trend');
-      const trendCtx = document.getElementById('rptChartTrend');
-      if (trendCtx) {
-        window._rptCharts.Trend = new Chart(trendCtx, {
-          data: {
-            labels: trendLabels,
-            datasets: [
-              {
-                type: 'bar',
-                label: '반품 건수(건)',
-                data: trendCounts,
-                backgroundColor: 'rgba(15, 23, 42, 0.85)',
-                borderRadius: 6,
-                maxBarThickness: 28,
-                yAxisID: 'y'
-              },
-              {
-                type: 'line',
-                label: '반품 금액(만원)',
-                data: trendAmounts,
-                borderColor: '#e11d48',
-                backgroundColor: 'rgba(225, 29, 72, 0.12)',
+      const mainMode = window._rptMainChartMode || 'TREND';
+      const mainSubEl = document.getElementById('rptChartMainSub');
+      if (mainSubEl) {
+        const unitLabel = useMonthly ? '월별' : '일별';
+        if (mainMode === 'TREND') mainSubEl.innerText = `${unitLabel} 반품 건수(막대) · 금액(추이선)`;
+        else if (mainMode === 'CENTER_STACK') mainSubEl.innerText = `${unitLabel} 5대 물류센터 누적 추이`;
+        else mainSubEl.innerText = `${unitLabel} 주요 사유별 누적 추이`;
+      }
+
+      destroyReportChart('Main');
+      const mainCtx = document.getElementById('rptChartMain');
+      if (mainCtx) {
+        if (mainMode === 'TREND') {
+          const trendMap = new Map();
+          list.forEach(r => {
+            const ymd = getReturnDateYmd(r.createdAt);
+            if (!ymd) return;
+            const k = timeKeyFn(ymd);
+            if (!trendMap.has(k)) trendMap.set(k, { count: 0, amount: 0 });
+            const g = trendMap.get(k);
+            g.count += 1;
+            g.amount += calcReturnAmount(r);
+          });
+          window._rptCharts.Main = new Chart(mainCtx, {
+            data: {
+              labels: timeLabels,
+              datasets: [
+                {
+                  type: 'bar',
+                  label: '반품 건수(건)',
+                  data: timeKeys.map(k => (trendMap.get(k) || {}).count || 0),
+                  backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                  borderRadius: 6,
+                  maxBarThickness: 28,
+                  yAxisID: 'y'
+                },
+                {
+                  type: 'line',
+                  label: '반품 금액(만원)',
+                  data: timeKeys.map(k => Math.round(((trendMap.get(k) || {}).amount || 0) / 10000)),
+                  borderColor: '#e11d48',
+                  backgroundColor: 'rgba(225, 29, 72, 0.12)',
+                  borderWidth: 2.5,
+                  pointRadius: 3,
+                  tension: 0.3,
+                  yAxisID: 'y1'
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { family: fontFamily, size: 11 } } } },
+              scales: {
+                x: { grid: { display: false }, ticks: { font: { family: fontFamily, size: 11 } } },
+                y: { beginAtZero: true, ticks: { precision: 0, font: { family: fontFamily, size: 11 } } },
+                y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { font: { family: fontFamily, size: 11 } } }
+              }
+            }
+          });
+        } else if (mainMode === 'CENTER_STACK') {
+          const centers = ['평택센터', '영천센터', '전주센터', '포천센터', '제주센터'];
+          const centerColors = ['#0f172a', '#2563eb', '#059669', '#d97706', '#7c3aed'];
+          const datasets = centers.map((c, idx) => ({
+            label: c.replace('센터', ''),
+            data: timeKeys.map(k => list.filter(r => {
+              const ymd = getReturnDateYmd(r.createdAt);
+              return ymd && timeKeyFn(ymd) === k && String(r.center || '').includes(c.replace('센터', ''));
+            }).length),
+            backgroundColor: centerColors[idx],
+            borderRadius: 4,
+            maxBarThickness: 32
+          }));
+          window._rptCharts.Main = new Chart(mainCtx, {
+            type: 'bar',
+            data: { labels: timeLabels, datasets },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { family: fontFamily, size: 11 } } } },
+              scales: {
+                x: { stacked: true, grid: { display: false }, ticks: { font: { family: fontFamily, size: 11 } } },
+                y: { stacked: true, beginAtZero: true, ticks: { precision: 0, font: { family: fontFamily, size: 11 } } }
+              }
+            }
+          });
+        } else {
+          const rCounts = new Map();
+          list.forEach(r => { const rs = r.reasonLabel || r.reason || '기타'; rCounts.set(rs, (rCounts.get(rs) || 0) + 1); });
+          const topReasons = Array.from(rCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5).map(e => e[0]);
+          const datasets = topReasons.map((rs, idx) => ({
+            label: rs,
+            data: timeKeys.map(k => list.filter(r => {
+              const ymd = getReturnDateYmd(r.createdAt);
+              return ymd && timeKeyFn(ymd) === k && (r.reasonLabel || r.reason || '기타') === rs;
+            }).length),
+            backgroundColor: palette[idx % palette.length],
+            borderRadius: 4,
+            maxBarThickness: 32
+          }));
+          window._rptCharts.Main = new Chart(mainCtx, {
+            type: 'bar',
+            data: { labels: timeLabels, datasets },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { family: fontFamily, size: 11 } } } },
+              scales: {
+                x: { stacked: true, grid: { display: false }, ticks: { font: { family: fontFamily, size: 11 } } },
+                y: { stacked: true, beginAtZero: true, ticks: { precision: 0, font: { family: fontFamily, size: 11 } } }
+              }
+            }
+          });
+        }
+      }
+
+      // 2. 우측 통합 구성비 · TOP 5 패널 (사유 / 센터 / 품목)
+      destroyReportChart('Side');
+      const sideCtx = document.getElementById('rptChartSide');
+      const sideMode = window._rptSideChartMode || 'REASON';
+      if (sideCtx) {
+        if (sideMode === 'REASON') {
+          const reasonMap = new Map();
+          list.forEach(r => {
+            const rs = r.reasonLabel || r.reason || '기타';
+            reasonMap.set(rs, (reasonMap.get(rs) || 0) + 1);
+          });
+          const reasonEntries = Array.from(reasonMap.entries()).sort((a, b) => b[1] - a[1]);
+          window._rptCharts.Side = new Chart(sideCtx, {
+            type: 'doughnut',
+            data: {
+              labels: reasonEntries.map(e => e[0]),
+              datasets: [{
+                data: reasonEntries.map(e => e[1]),
+                backgroundColor: reasonEntries.map((_, i) => palette[i % palette.length]),
                 borderWidth: 2,
-                pointRadius: 3,
-                tension: 0.3,
-                yAxisID: 'y1'
+                borderColor: '#ffffff'
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '60%',
+              onHover: (evt, els) => { if (evt.native && evt.native.target) evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+              onClick: (evt, els) => {
+                if (!els || els.length === 0) return;
+                const rs = reasonEntries[els[0].index][0];
+                if (rs) setReportReasonFilter(rs);
+              },
+              plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 10, padding: 10, font: { family: fontFamily, size: 11 } } }
               }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-              legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { family: fontFamily, size: 11 } } }
-            },
-            scales: {
-              x: { grid: { display: false }, ticks: { font: { family: fontFamily, size: 11 } } },
-              y: { beginAtZero: true, ticks: { precision: 0, font: { family: fontFamily, size: 11 } } },
-              y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { font: { family: fontFamily, size: 11 } } }
             }
-          }
-        });
-      }
-
-      // 2. 사유별 반품 비중 (도넛)
-      const reasonMap = new Map();
-      list.forEach(r => {
-        const rs = r.reason || '기타';
-        reasonMap.set(rs, (reasonMap.get(rs) || 0) + 1);
-      });
-      const reasonEntries = Array.from(reasonMap.entries()).sort((a, b) => b[1] - a[1]);
-      const palette = ['#0f172a', '#e11d48', '#2563eb', '#d97706', '#059669', '#7c3aed', '#64748b', '#0891b2'];
-
-      destroyReportChart('Reason');
-      const reasonCtx = document.getElementById('rptChartReason');
-      if (reasonCtx) {
-        window._rptCharts.Reason = new Chart(reasonCtx, {
-          type: 'doughnut',
-          data: {
-            labels: reasonEntries.map(e => e[0]),
-            datasets: [{
-              data: reasonEntries.map(e => e[1]),
-              backgroundColor: reasonEntries.map((_, i) => palette[i % palette.length]),
-              borderWidth: 2,
-              borderColor: '#ffffff'
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: '58%',
-            onHover: (evt, els) => { if (evt.native && evt.native.target) evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
-            onClick: (evt, els) => {
-              if (!els || els.length === 0) return;
-              const rs = reasonEntries[els[0].index][0];
-              if (rs) setReportReasonFilter(rs);
+          });
+        } else if (sideMode === 'CENTER') {
+          const centerNames = ['평택센터', '영천센터', '전주센터', '포천센터', '제주센터'];
+          const centerCounts = centerNames.map(c => list.filter(r => String(r.center || '').includes(c.replace('센터', ''))).length);
+          window._rptCharts.Side = new Chart(sideCtx, {
+            type: 'bar',
+            data: {
+              labels: centerNames.map(c => c.replace('센터', '')),
+              datasets: [{
+                label: '접수 건수(건)',
+                data: centerCounts,
+                backgroundColor: ['#0f172a', '#2563eb', '#059669', '#d97706', '#7c3aed'],
+                borderRadius: 6,
+                maxBarThickness: 26
+              }]
             },
-            plugins: {
-              legend: { position: 'right', labels: { boxWidth: 10, padding: 10, font: { family: fontFamily, size: 11 } } }
-            }
-          }
-        });
-      }
-
-      // 3. 센터별 반품 현황 (가로 막대)
-      const centerNames = ['평택센터', '영천센터', '전주센터', '포천센터', '제주센터'];
-      const centerCounts = centerNames.map(c => list.filter(r => String(r.center || '').includes(c.replace('센터', ''))).length);
-
-      destroyReportChart('Center');
-      const centerCtx = document.getElementById('rptChartCenter');
-      if (centerCtx) {
-        window._rptCharts.Center = new Chart(centerCtx, {
-          type: 'bar',
-          data: {
-            labels: centerNames,
-            datasets: [{
-              label: '접수 건수(건)',
-              data: centerCounts,
-              backgroundColor: ['#0f172a', '#2563eb', '#059669', '#d97706', '#7c3aed'],
-              borderRadius: 6,
-              maxBarThickness: 26
-            }]
-          },
-          options: {
-            indexAxis: 'y',
-            responsive: true,
-            maintainAspectRatio: false,
-            onHover: (evt, els) => { if (evt.native && evt.native.target) evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
-            onClick: (evt, els) => {
-              if (!els || els.length === 0) return;
-              const cShort = centerNames[els[0].index].replace('센터', '');
-              const sel = document.getElementById('rptCenterSelect');
-              if (sel) {
-                sel.value = (sel.value === cShort) ? 'ALL' : cShort;
-                renderReport();
+            options: {
+              indexAxis: 'y',
+              responsive: true,
+              maintainAspectRatio: false,
+              onHover: (evt, els) => { if (evt.native && evt.native.target) evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+              onClick: (evt, els) => {
+                if (!els || els.length === 0) return;
+                const cShort = centerNames[els[0].index].replace('센터', '');
+                const sel = document.getElementById('rptCenterSelect');
+                if (sel) {
+                  sel.value = (sel.value === cShort) ? 'ALL' : cShort;
+                  renderReport();
+                }
+              },
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { beginAtZero: true, ticks: { precision: 0, font: { family: fontFamily, size: 11 } } },
+                y: { grid: { display: false }, ticks: { font: { family: fontFamily, size: 11, weight: '600' } } }
               }
-            },
-            plugins: { legend: { display: false } },
-            scales: {
-              x: { beginAtZero: true, ticks: { precision: 0, font: { family: fontFamily, size: 11 } } },
-              y: { grid: { display: false }, ticks: { font: { family: fontFamily, size: 11, weight: '600' } } }
             }
-          }
-        });
-      }
-
-      // 4. 품목별 반품 TOP 5 (금액 기준 가로 막대)
-      const itemAmtMap = new Map();
-      list.forEach(r => {
-        const items = (r.items && r.items.length > 0) ? r.items : [{ itemName: '기타품목', requestedQty: 1 }];
-        items.forEach(it => {
-          const name = normalizePorkItemName(it.itemName || it.name || '기타품목');
-          itemAmtMap.set(name, (itemAmtMap.get(name) || 0) + calcItemAmount(it, r.status));
-        });
-      });
-      const top5Items = Array.from(itemAmtMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
-
-      destroyReportChart('TopItems');
-      const itemCtx = document.getElementById('rptChartTopItems');
-      if (itemCtx) {
-        window._rptCharts.TopItems = new Chart(itemCtx, {
-          type: 'bar',
-          data: {
-            labels: top5Items.map(e => e[0].length > 14 ? e[0].slice(0, 14) + '…' : e[0]),
-            datasets: [{
-              label: '반품 금액(원)',
-              data: top5Items.map(e => Math.round(e[1])),
-              backgroundColor: 'rgba(225, 29, 72, 0.85)',
-              borderRadius: 6,
-              maxBarThickness: 26
-            }]
-          },
-          options: {
-            indexAxis: 'y',
-            responsive: true,
-            maintainAspectRatio: false,
-            onHover: (evt, els) => { if (evt.native && evt.native.target) evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
-            onClick: (evt, els) => {
-              if (!els || els.length === 0) return;
-              const itemName = top5Items[els[0].index][0];
-              if (itemName) openGalleryByItem(itemName);
+          });
+        } else {
+          const itemAmtMap = new Map();
+          list.forEach(r => {
+            const items = (r.items && r.items.length > 0) ? r.items : [{ itemName: '기타품목', requestedQty: 1 }];
+            items.forEach(it => {
+              const name = normalizePorkItemName(it.itemName || it.name || '기타품목');
+              itemAmtMap.set(name, (itemAmtMap.get(name) || 0) + calcItemAmount(it, r.status));
+            });
+          });
+          const top5Items = Array.from(itemAmtMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+          window._rptCharts.Side = new Chart(sideCtx, {
+            type: 'bar',
+            data: {
+              labels: top5Items.map(e => e[0].length > 10 ? e[0].slice(0, 10) + '…' : e[0]),
+              datasets: [{
+                label: '반품 금액(원)',
+                data: top5Items.map(e => Math.round(e[1])),
+                backgroundColor: 'rgba(225, 29, 72, 0.85)',
+                borderRadius: 6,
+                maxBarThickness: 24
+              }]
             },
-            plugins: { legend: { display: false } },
-            scales: {
-              x: { beginAtZero: true, ticks: { font: { family: fontFamily, size: 11 } } },
-              y: { grid: { display: false }, ticks: { font: { family: fontFamily, size: 11, weight: '600' } } }
+            options: {
+              indexAxis: 'y',
+              responsive: true,
+              maintainAspectRatio: false,
+              onHover: (evt, els) => { if (evt.native && evt.native.target) evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+              onClick: (evt, els) => {
+                if (!els || els.length === 0) return;
+                const itemName = top5Items[els[0].index][0];
+                if (itemName) openGalleryByItem(itemName);
+              },
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { beginAtZero: true, ticks: { font: { family: fontFamily, size: 11 } } },
+                y: { grid: { display: false }, ticks: { font: { family: fontFamily, size: 11, weight: '600' } } }
+              }
             }
-          }
-        });
+          });
+        }
       }
     }
 
