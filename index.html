@@ -2843,6 +2843,13 @@
       }
       const foundCurrent = state.users.find(u => u.id === state.currentUser.id);
       if (foundCurrent) state.currentUser = foundCurrent;
+      if (isInitial && !window._initialServerTabSynced && state.isLoggedIn && foundCurrent) {
+        window._initialServerTabSynced = true;
+        const targetStart = foundCurrent.startTab === 'DASHBOARD' ? 'DASHBOARD' : 'REGISTER';
+        if (state.activeTab !== targetStart) {
+          switchTab(targetStart);
+        }
+      }
 
       if (data.reasons && data.reasons.length > 0) state.reasons = data.reasons;
       if (data.stores && data.stores.length > 0) state.stores = data.stores;
@@ -8438,6 +8445,14 @@ function renderRegistrationStatic() {
     function syncUsersToSheet() {
       renderAll();
       saveLocalPreview();
+      try {
+        const cachedRaw = safeStorageGet('mawang_app_cache_v1', '');
+        if (cachedRaw) {
+          const cachedObj = JSON.parse(cachedRaw);
+          cachedObj.users = state.users;
+          safeStorageSet('mawang_app_cache_v1', JSON.stringify(cachedObj));
+        }
+      } catch (e) {}
       if (isGasEnv) {
         if (_userSyncTimer) clearTimeout(_userSyncTimer);
         _userSyncTimer = setTimeout(() => {
