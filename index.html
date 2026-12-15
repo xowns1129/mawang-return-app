@@ -6546,9 +6546,9 @@ function renderRegistrationStatic() {
       const remain = 30 - state.regPhotos.length;
       if (remain <= 0) { showCustomDialog('사진은 최대 30장까지만 첨부할 수 있습니다.'); return; }
       const files = Array.from(fileList).slice(0, remain);
-      showLoading('사진 중복 여부 확인 및 압축 중입니다...');
+      showLoading('사진 압축 및 중복 확인 중...');
       const dupMessages = [];
-      for (const file of files) {
+      const results = await Promise.all(files.map(async (file) => {
         let sha256 = '';
         try {
           const buf = await file.arrayBuffer();
@@ -6556,14 +6556,17 @@ function renderRegistrationStatic() {
         } catch (e) {}
         const compressed = await compressPhoto(file);
         const dHash = await computeDataUrlDHash(compressed);
-        const fp = { sha256, dHash };
-        const dup = await findDuplicateRecentPhoto(fp, state.editingReturnId);
+        return { compressed, fp: { sha256, dHash } };
+      }));
+      for (const item of results) {
+        if (!item || !item.compressed) continue;
+        const dup = await findDuplicateRecentPhoto(item.fp, state.editingReturnId);
         if (dup) {
           dupMessages.push(dup.detail);
           continue;
         }
-        state.regPhotos.push(compressed);
-        state.regPhotoHashes.push(fp);
+        state.regPhotos.push(item.compressed);
+        state.regPhotoHashes.push(item.fp);
       }
       hideLoading();
       renderRegPhotos();
@@ -6573,23 +6576,40 @@ function renderRegistrationStatic() {
       }
     }
 
-    function compressPhoto(file) {
+    async function compressPhoto(file) {
+      const maxW = 900;
+      const quality = 0.68;
+      if (typeof createImageBitmap === 'function') {
+        try {
+          const bmp = await createImageBitmap(file);
+          let w = bmp.width, h = bmp.height;
+          if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(bmp, 0, 0, w, h);
+          if (typeof bmp.close === 'function') bmp.close();
+          return canvas.toDataURL('image/jpeg', quality);
+        } catch (e) {}
+      }
       return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            let w = img.width, h = img.height, maxW = 1024;
-            if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
-            const canvas = document.createElement('canvas');
-            canvas.width = w; canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/jpeg', 0.72));
-          };
-          img.src = e.target.result;
+        const objUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(objUrl);
+          resolve(canvas.toDataURL('image/jpeg', quality));
         };
-        reader.readAsDataURL(file);
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          resolve('');
+        };
+        img.src = objUrl;
       });
     }
 
@@ -6615,11 +6635,9 @@ function renderRegistrationStatic() {
       const remain = 10 - state.regStoragePhotos.length;
       if (remain <= 0) { showCustomDialog('사진은 최대 10장까지만 첨부할 수 있습니다.'); return; }
       const files = Array.from(fileList).slice(0, remain);
-      showLoading('고화질 사진을 고속 전송용으로 압축 중입니다...');
-      for (const file of files) {
-        const compressed = await compressPhoto(file);
-        state.regStoragePhotos.push(compressed);
-      }
+      showLoading('사진 압축 중...');
+      const compressedList = await Promise.all(files.map(file => compressPhoto(file)));
+      compressedList.forEach(c => { if (c) state.regStoragePhotos.push(c); });
       hideLoading();
       renderRegStoragePhotos();
       saveRegDraft(false);
@@ -7094,12 +7112,16 @@ function renderRegistrationStatic() {
             storagePhotos: state.regStoragePhotos
           };
           lastRes = await createReturnAsync(payload);
+          if (isGasEnv && lastRes && lastRes.createdReturn) {
+            state.returns.unshift(lastRes.createdReturn);
+            if (lastRes.createdNotif) state.notifications.unshift(lastRes.createdNotif);
+          }
           successCount++;
         }
 
         hideLoading();
         resetRegForm();
-        if (isGasEnv && lastRes) {
+        if (isGasEnv && lastRes && Array.isArray(lastRes.returns)) {
           applyServerData(lastRes, false);
         } else {
           saveLocalPreview();

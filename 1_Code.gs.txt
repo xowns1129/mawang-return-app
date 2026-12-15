@@ -524,7 +524,7 @@ function savePhotosToGoogleDrive(returnId, storeName, base64Photos, itemName, ph
 
   const driveLinks = [];
   const displayPhotos = [];
-  const validList = base64Photos.slice(0, 15);
+  const validList = base64Photos.slice(0, 30);
 
   validList.forEach((dataUrl, idx) => {
     if (!dataUrl) return;
@@ -589,11 +589,11 @@ function apiCreateReturn(payload) {
 
   const firstItem = (payload.items && payload.items[0]) ? (payload.items[0].itemName || payload.items[0].name || '') : '';
 
-  // 0) 최근 1개월(31일) 내 동일 제품 사진 중복 등록 서버 측 이중 차단 (락 없이 읽기만 수행)
+  // 0) 최근 1개월(31일) 내 동일 제품 사진 중복 등록 서버 측 이중 차단 (27열 JSON만 경량 조회)
   const incomingHashes = Array.isArray(payload.photoHashes) ? payload.photoHashes : [];
   if (incomingHashes.length > 0 && retSheet.getLastRow() >= 2) {
     const cutoffMs = Date.now() - 31 * 86400 * 1000;
-    const existingRows = retSheet.getRange(2, 1, retSheet.getLastRow() - 1, 27).getValues();
+    const existingRows = retSheet.getRange(2, 27, retSheet.getLastRow() - 1, 1).getValues();
     const hammingHex = function(a, b) {
       if (!a || !b || a.length !== b.length) return 999;
       let d = 0;
@@ -604,7 +604,7 @@ function apiCreateReturn(payload) {
       return d;
     };
     for (let i = 0; i < existingRows.length; i++) {
-      const jsonStr = existingRows[i][26];
+      const jsonStr = existingRows[i][0];
       if (!jsonStr) continue;
       try {
         const ex = JSON.parse(jsonStr);
@@ -712,7 +712,7 @@ function apiCreateReturn(payload) {
     });
   } catch (e) {}
 
-  return apiGetAppData();
+  return { ok: true, createdReturn: newReturn, createdNotif: newNotif };
 }
 
 function apiUpdateReturnStatus(payload) {
