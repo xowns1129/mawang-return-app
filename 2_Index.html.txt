@@ -6011,7 +6011,6 @@ function renderRegistrationStatic() {
       if (qtyInput) qtyInput.value = '1';
       renderRegSelectedItems();
       renderRegistrationStatic();
-      showToast({ title: replaced ? '🔄 품목 변경 (1회 1품목)' : '✍️ 품목 추가', message: `수기 품목 [${name}] (${qty}${unit}) 선택됨` });
     }
 
     function selectItemForReg(code) {
@@ -6025,7 +6024,6 @@ function renderRegistrationStatic() {
         existing.requestedQty = Number((existing.requestedQty + (isWeight ? 100 : 1)).toFixed(2));
         existing.collectedQty = existing.requestedQty;
       } else {
-        const hadOther = state.regLineItems.length > 0;
         state.regLineItems = [{
           itemCode: found.code,
           itemName: found.name,
@@ -6036,9 +6034,6 @@ function renderRegistrationStatic() {
           collectedQty: defQty,
           isWeightItem: isWeight
         }];
-        if (hadOther) {
-          showToast({ title: '🔄 품목 변경 (1회 1품목)', message: `1회 접수 시 1개 품목만 등록 가능해 [${normalizePorkItemName(found.name)}](으)로 변경되었습니다.` });
-        }
       }
       document.getElementById('regItemInput').value = '';
       document.getElementById('itemDropdown').classList.add('hidden');
@@ -6051,7 +6046,6 @@ function renderRegistrationStatic() {
       const val = document.getElementById('regItemInput').value.trim();
       if (!val) return;
       const isWeight = detectItemCategory(val) !== 'GENERAL' || val.includes('(R)') || val.toLowerCase().includes('kg') || val.toLowerCase().endsWith('g');
-      const hadOther = state.regLineItems.length > 0;
       const defQty = isWeight ? 1000 : 1;
       state.regLineItems = [{
         itemCode: 'M-' + String(Date.now()).slice(-3),
@@ -6063,9 +6057,6 @@ function renderRegistrationStatic() {
         collectedQty: defQty,
         isWeightItem: isWeight
       }];
-      if (hadOther) {
-        showToast({ title: '🔄 품목 변경 (1회 1품목)', message: `1회 접수 시 1개 품목만 등록 가능해 [${val}](으)로 변경되었습니다.` });
-      }
       document.getElementById('regItemInput').value = '';
       document.getElementById('itemDropdown').classList.add('hidden');
       renderRegSelectedItems();
@@ -6531,10 +6522,6 @@ function renderRegistrationStatic() {
         itemEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setTimeout(() => itemEl.focus(), 200);
       }
-      showToast({
-        title: '품목 담기 완료',
-        message: `목록에 ${state.regQueuedEntries.length}건이 담겼습니다. 다음 품목을 입력해 주세요.`
-      });
     }
 
     function editQueuedReturnItem(idx) {
@@ -6685,12 +6672,10 @@ function renderRegistrationStatic() {
                 applyEditLocally();
               }
               switchTab('DASHBOARD');
-              showToast({ title: '✏️ 전표 수정 완료', message: `[${storeNameInput}] 전표(${targetId}) 내용이 수정되었습니다.` });
             })
             .withFailureHandler(() => {
               hideLoading();
               applyEditLocally();
-              showToast({ title: '✏️ 전표 수정 완료', message: `[${storeNameInput}] 전표(${targetId}) 내용이 수정되었습니다.` });
             })
             .apiUpdateReturnStatus(editPayload);
         } else if (typeof callGasApi === 'function') {
@@ -6703,17 +6688,14 @@ function renderRegistrationStatic() {
               applyEditLocally();
             }
             switchTab('DASHBOARD');
-            showToast({ title: '✏️ 전표 수정 완료', message: `[${storeNameInput}] 전표(${targetId}) 내용이 수정되었습니다.` });
           }).catch(() => {
             hideLoading();
             applyEditLocally();
-            showToast({ title: '✏️ 전표 수정 완료', message: `[${storeNameInput}] 전표(${targetId}) 내용이 수정되었습니다.` });
           });
         } else {
           setTimeout(() => {
             hideLoading();
             applyEditLocally();
-            showToast({ title: '✏️ 전표 수정 완료', message: `[${storeNameInput}] 전표(${targetId}) 내용이 수정되었습니다.` });
           }, 250);
         }
         return;
@@ -6792,19 +6774,9 @@ function renderRegistrationStatic() {
         resetRegForm();
         if (isGasEnv && lastRes) {
           applyServerData(lastRes, false);
-          if (entriesToSubmit.length > 1) {
-            showToast({ title: '일괄 접수 완료', message: `[${storeNameInput}] 총 ${successCount}건의 반품이 품목별로 등록되었습니다.` });
-          } else if (lastRes.notifications && lastRes.notifications[0]) {
-            showToast(lastRes.notifications[0]);
-          }
         } else {
           saveLocalPreview();
           renderAll();
-          if (entriesToSubmit.length > 1) {
-            showToast({ title: '일괄 접수 완료', message: `[${storeNameInput}] 총 ${successCount}건의 반품이 품목별로 등록되었습니다.` });
-          } else if (state.notifications && state.notifications[0]) {
-            showToast(state.notifications[0]);
-          }
         }
         switchTab('DASHBOARD');
       } catch (err) {
@@ -6878,9 +6850,6 @@ function renderRegistrationStatic() {
           safeStorageSet(REG_DRAFT_KEY, JSON.stringify(draft));
         }
         updateRegDraftBanner(draft.savedAt);
-        if (showFeedback) {
-          showCustomDialog('작성 중인 반품 내역이 임시저장되었습니다.\n나갔다가 다시 들어와도 자동으로 불러옵니다.', '임시저장 완료');
-        }
       } catch (e) {}
     }
 
