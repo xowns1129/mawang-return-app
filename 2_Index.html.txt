@@ -5962,21 +5962,23 @@ function renderRegistrationStatic() {
       if (!targetName) return;
       if (state.regStoragePhotos && state.regStoragePhotos.length > 0 && !state._storagePhotosAutoLoaded) return;
 
-      let latestRet = null;
+      let latestReturnObj = null;
       let latestMs = -1;
       (state.returns || []).forEach(r => {
         if (String(r.storeName || '').trim() !== targetName) return;
-        const pics = (r.locationPhotos && r.locationPhotos.length > 0) ? r.locationPhotos : (r.storagePhotos || []);
-        if (!pics || pics.length === 0) return;
         const ms = new Date(r.createdAt || 0).getTime() || 0;
-        if (ms >= latestMs) {
+        if (latestReturnObj === null || ms > latestMs) {
           latestMs = ms;
-          latestRet = pics;
+          latestReturnObj = r;
         }
       });
 
-      if (latestRet && latestRet.length > 0) {
-        state.regStoragePhotos = latestRet.slice(0, 10);
+      const latestPics = latestReturnObj
+        ? ((latestReturnObj.locationPhotos && latestReturnObj.locationPhotos.length > 0) ? latestReturnObj.locationPhotos : (latestReturnObj.storagePhotos || []))
+        : [];
+
+      if (latestPics.length > 0) {
+        state.regStoragePhotos = latestPics.slice(0, 10);
         state._storagePhotosAutoLoaded = true;
       } else if (state._storagePhotosAutoLoaded) {
         state.regStoragePhotos = [];
