@@ -6428,6 +6428,7 @@ function renderRegistrationStatic() {
         if (typeof updateSubmitBtnLabel === 'function') updateSubmitBtnLabel();
         return;
       }
+      window._regAdderState = window._regAdderState || {};
       const UNIT_OPTIONS = ['BOX', 'EA', '팩', '봉', 'g', 'kg', 'SET', '줄', '통', '병'];
       container.innerHTML = state.regLineItems.map((li, idx) => {
         const isPork = detectItemCategory(li.itemName) !== 'GENERAL';
@@ -6435,20 +6436,105 @@ function renderRegistrationStatic() {
         const opts = UNIT_OPTIONS.includes(curUnit) ? UNIT_OPTIONS : [curUnit, ...UNIT_OPTIONS];
         const stepVal = curUnit === 'g' ? '1' : '0.01';
         const unitControlHtml = `<select onchange="updateRegItemUnit(${idx}, this.value)" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700 outline-none focus:border-slate-900 shrink-0">${opts.map(u => `<option value="${u}" ${u === curUnit ? 'selected' : ''}>${u}</option>`).join('')}</select>`;
-        return `<div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-3 sm:p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
-          <div class="min-w-0 flex-1">
-            <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${li.itemCode}</span>
-            <span class="font-bold text-sm text-slate-900">${normalizePorkItemName(li.itemName)}</span>
-            <span class="text-xs text-slate-400 ml-1">(${curUnit})</span>
+        const adder = window._regAdderState[idx] || { open: false, parts: [] };
+        const parts = adder.parts || [];
+        const partsSum = Math.round(parts.reduce((a, b) => a + b, 0) * 100) / 100;
+        const chipsHtml = parts.length > 0
+          ? `<div class="flex flex-wrap items-center gap-1.5 pt-1">${parts.map((p, pIdx) =>
+              `${pIdx > 0 ? '<span class="text-[10px] font-bold text-slate-400">+</span>' : ''}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-mono font-semibold text-slate-700">${p}<button type="button" onclick="removeRegQtyPart(${idx}, ${pIdx})" class="text-slate-400 hover:text-rose-600 font-sans leading-none">✕</button></span>`
+            ).join('')}</div>`
+          : '';
+        const adderPanelHtml = adder.open ? `
+          <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <input id="regAdderInput-${idx}" type="number" step="any" inputmode="decimal" placeholder="중량/수량 입력" onkeydown="if(event.key==='Enter'){event.preventDefault(); addRegQtyPart(${idx});}" class="w-28 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-mono font-semibold outline-none focus:border-slate-900" />
+                <button type="button" onclick="addRegQtyPart(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition">+ 추가</button>
+                ${parts.length > 0 ? `<span class="text-[11px] font-bold text-slate-700 ml-1 tabular-nums">= ${partsSum}${curUnit} <span class="text-slate-400 font-medium">(${parts.length}건)</span></span>` : ''}
+              </div>
+              <div class="flex items-center gap-2 text-[11px]">
+                ${parts.length > 0 ? `<button type="button" onclick="clearRegQtyParts(${idx})" class="text-slate-400 hover:text-rose-600 font-medium">초기화</button>` : ''}
+                <button type="button" onclick="toggleRegQtyAdder(${idx})" class="text-slate-500 hover:text-slate-900 font-semibold">닫기</button>
+              </div>
+            </div>
+            ${chipsHtml}
+          </div>` : '';
+
+        return `<div class="p-3 sm:p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${li.itemCode}</span>
+              <span class="font-bold text-sm text-slate-900">${normalizePorkItemName(li.itemName)}</span>
+              <span class="text-xs text-slate-400 ml-1">(${curUnit})</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <input type="number" step="${stepVal}" min="${stepVal}" value="${li.requestedQty}" onchange="updateRegItemQty(${idx}, this.value)" class="w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white text-right font-bold text-sm" />
+              ${unitControlHtml}
+              <button type="button" onclick="toggleRegQtyAdder(${idx})" title="여러 개 중량/수량 합산" class="px-2 py-1 rounded-lg border text-[11px] font-semibold transition shrink-0 ${adder.open ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-slate-200 hover:text-slate-900 hover:border-slate-300'}">+ 합산</button>
+              <button type="button" onclick="removeRegItem(${idx})" class="text-slate-400 hover:text-rose-600 px-1.5 py-1">✕</button>
+            </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <input type="number" step="${stepVal}" min="${stepVal}" value="${li.requestedQty}" onchange="updateRegItemQty(${idx}, this.value)" class="w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white text-right font-bold text-sm" />
-            ${unitControlHtml}
-            <button type="button" onclick="removeRegItem(${idx})" class="text-slate-400 hover:text-rose-600 px-1.5 py-1">✕</button>
-          </div>
+          ${adderPanelHtml}
         </div>`;
       }).join('');
       if (typeof updateSubmitBtnLabel === 'function') updateSubmitBtnLabel();
+    }
+
+    function toggleRegQtyAdder(idx) {
+      window._regAdderState = window._regAdderState || {};
+      const cur = window._regAdderState[idx] || { open: false, parts: [] };
+      cur.open = !cur.open;
+      window._regAdderState[idx] = cur;
+      renderRegSelectedItems();
+      if (cur.open) {
+        setTimeout(() => {
+          const el = document.getElementById('regAdderInput-' + idx);
+          if (el) el.focus();
+        }, 30);
+      }
+    }
+
+    function addRegQtyPart(idx) {
+      const inp = document.getElementById('regAdderInput-' + idx);
+      if (!inp || !state.regLineItems[idx]) return;
+      const val = parseFloat(inp.value);
+      if (isNaN(val) || val <= 0) { inp.focus(); return; }
+      window._regAdderState = window._regAdderState || {};
+      const cur = window._regAdderState[idx] || { open: true, parts: [] };
+      cur.open = true;
+      cur.parts.push(Math.round(val * 100) / 100);
+      window._regAdderState[idx] = cur;
+      const sum = Math.round(cur.parts.reduce((a, b) => a + b, 0) * 100) / 100;
+      state.regLineItems[idx].requestedQty = sum;
+      state.regLineItems[idx].collectedQty = sum;
+      renderRegSelectedItems();
+      saveRegDraft(false);
+      setTimeout(() => {
+        const nextInp = document.getElementById('regAdderInput-' + idx);
+        if (nextInp) nextInp.focus();
+      }, 20);
+    }
+
+    function removeRegQtyPart(idx, partIdx) {
+      window._regAdderState = window._regAdderState || {};
+      const cur = window._regAdderState[idx];
+      if (!cur || !state.regLineItems[idx]) return;
+      cur.parts.splice(partIdx, 1);
+      if (cur.parts.length > 0) {
+        const sum = Math.round(cur.parts.reduce((a, b) => a + b, 0) * 100) / 100;
+        state.regLineItems[idx].requestedQty = sum;
+        state.regLineItems[idx].collectedQty = sum;
+      }
+      renderRegSelectedItems();
+      saveRegDraft(false);
+    }
+
+    function clearRegQtyParts(idx) {
+      window._regAdderState = window._regAdderState || {};
+      if (window._regAdderState[idx]) {
+        window._regAdderState[idx].parts = [];
+      }
+      renderRegSelectedItems();
     }
 
     function updateRegItemUnit(idx, val) {
@@ -6468,6 +6554,7 @@ function renderRegistrationStatic() {
 
     function removeRegItem(idx) {
       state.regLineItems.splice(idx, 1);
+      window._regAdderState = {};
       renderRegSelectedItems();
       renderRegistrationStatic();
       saveRegDraft(false);
@@ -6839,6 +6926,7 @@ function renderRegistrationStatic() {
 
     function clearCurrentItemInputsOnly() {
       state.regLineItems = [];
+      window._regAdderState = {};
       state.regPhotos = [];
       state.regPhotoHashes = [];
       const itemInput = document.getElementById('regItemInput');
