@@ -318,93 +318,106 @@
     <main class="flex-1 max-w-[1536px] w-full mx-auto px-3 sm:px-6 pt-3.5 pb-20 md:pb-10">
 
       <!-- TAB 1: 전과정 관제 보드 (DASHBOARD) -->
-      <section id="tab-DASHBOARD" class="space-y-3">
-        <!-- 상단 검색 및 조회 필터 카드 (고밀도 실무형 ERP) -->
-        <div class="surface-card rounded-xl p-3.5 sm:p-4 space-y-2.5">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-            <div class="flex items-baseline gap-2 min-w-0">
-              <h2 class="font-bold text-slate-900 text-sm tracking-tight shrink-0">반품 전표 관제</h2>
-              <p class="hidden sm:inline text-[11px] text-slate-400 truncate">5대 물류센터 실시간 반품 접수 · 회수 · ERP 마감 현황</p>
+      <section id="tab-DASHBOARD" class="space-y-4">
+        <!-- 상단 검색 및 조회 필터 카드 (프로페셔널 B2B ERP 툴바) -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/></svg>
+              </div>
+              <div class="min-w-0">
+                <h2 class="font-bold text-slate-900 text-sm sm:text-base tracking-tight">반품 전표 관제 보드</h2>
+                <p class="text-[11px] text-slate-400 truncate">5대 물류센터 실시간 반품 접수 · 회수 · ERP 마감 현황</p>
+              </div>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button onclick="refreshFromGoogleSheet(true)" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium border border-slate-200/90 transition">
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="refreshFromGoogleSheet(true)" class="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-200 transition">
+                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 <span>새로고침</span>
               </button>
-              <button onclick="downloadErpExcel()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shadow-xs">
+              <button onclick="downloadErpExcel()" class="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shadow-xs">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                 <span>엑셀 다운로드</span>
               </button>
             </div>
           </div>
 
-          <!-- 검색 조건 필드 그리드 -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 text-xs items-end">
-            <!-- 1. 센터 선택 칩 -->
-            <div class="lg:col-span-5 min-w-0 space-y-2">
-              <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">관할 물류센터</label>
-              <div id="centerTabs" class="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 whitespace-nowrap touch-scroll"></div>
-            </div>
+          <!-- 검색 조건 필드 그리드 (통일된 h-9 높이 및 정렬) -->
+          <div class="space-y-3 text-xs">
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-3 items-end">
+              <!-- 1. 센터 선택 세그먼트 -->
+              <div class="xl:col-span-5 min-w-0 space-y-1.5">
+                <label class="block text-[11px] font-semibold text-slate-500">관할 물류센터</label>
+                <div id="centerTabs" class="h-9 inline-flex w-full sm:w-auto items-center bg-slate-100/90 p-1 rounded-xl gap-0.5 overflow-x-auto no-scrollbar whitespace-nowrap touch-scroll"></div>
+              </div>
 
-            <!-- 2. 조회기간 (빠른 선택 + 시작일~종료일) -->
-            <div class="lg:col-span-7 min-w-0 space-y-2">
-              <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">조회 기간</label>
-              <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-                <div class="w-full sm:w-auto flex sm:inline-flex justify-between rounded-xl bg-slate-100/90 p-1 gap-0.5">
-                  <button type="button" id="dashPeriodBtn-TODAY" onclick="setDashPeriod('TODAY')" class="flex-1 sm:flex-initial px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">오늘</button>
-                  <button type="button" id="dashPeriodBtn-3DAYS" onclick="setDashPeriod('3DAYS')" class="flex-1 sm:flex-initial px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">3일</button>
-                  <button type="button" id="dashPeriodBtn-7DAYS" onclick="setDashPeriod('7DAYS')" class="flex-1 sm:flex-initial px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">7일</button>
-                  <button type="button" id="dashPeriodBtn-1MONTH" onclick="setDashPeriod('1MONTH')" class="flex-1 sm:flex-initial px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">1개월</button>
-                  <button type="button" id="dashPeriodBtn-ALL" onclick="setDashPeriod('ALL')" class="flex-1 sm:flex-initial px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-white text-slate-900 shadow-xs">전체</button>
-                </div>
-                <div class="w-full sm:w-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:flex items-center gap-1 sm:gap-1.5 bg-slate-50 border border-slate-200/80 rounded-xl px-2 sm:px-3 py-1.5 sm:py-1">
-                  <input type="date" id="dashDateFrom" onchange="handleDashCustomDate()" class="w-full min-w-0 bg-transparent font-mono font-medium text-[10.5px] sm:text-[11px] text-slate-700 outline-none" />
-                  <span class="text-slate-300 shrink-0 text-[10px]">~</span>
-                  <input type="date" id="dashDateTo" onchange="handleDashCustomDate()" class="w-full min-w-0 bg-transparent font-mono font-medium text-[10.5px] sm:text-[11px] text-slate-700 outline-none" />
+              <!-- 2. 조회기간 (빠른 선택 + 시작일~종료일) -->
+              <div class="xl:col-span-7 min-w-0 space-y-1.5">
+                <label class="block text-[11px] font-semibold text-slate-500">조회 기간</label>
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <div class="h-9 w-full sm:w-auto flex sm:inline-flex items-center justify-between rounded-xl bg-slate-100/90 p-1 gap-0.5">
+                    <button type="button" id="dashPeriodBtn-TODAY" onclick="setDashPeriod('TODAY')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">오늘</button>
+                    <button type="button" id="dashPeriodBtn-3DAYS" onclick="setDashPeriod('3DAYS')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">3일</button>
+                    <button type="button" id="dashPeriodBtn-7DAYS" onclick="setDashPeriod('7DAYS')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">7일</button>
+                    <button type="button" id="dashPeriodBtn-1MONTH" onclick="setDashPeriod('1MONTH')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">1개월</button>
+                    <button type="button" id="dashPeriodBtn-ALL" onclick="setDashPeriod('ALL')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-semibold transition bg-white text-slate-900 shadow-xs">전체</button>
+                  </div>
+                  <div class="h-9 w-full sm:w-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:flex items-center gap-1.5 bg-slate-50/70 border border-slate-200 rounded-xl px-3">
+                    <input type="date" id="dashDateFrom" onchange="handleDashCustomDate()" class="w-full min-w-0 bg-transparent font-mono font-medium text-[11px] text-slate-700 outline-none" />
+                    <span class="text-slate-300 shrink-0 text-[11px]">~</span>
+                    <input type="date" id="dashDateTo" onchange="handleDashCustomDate()" class="w-full min-w-0 bg-transparent font-mono font-medium text-[11px] text-slate-700 outline-none" />
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- 3. 진행 상태 드롭다운 -->
-            <div class="lg:col-span-3 min-w-0 space-y-1.5">
-              <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">진행 상태</label>
-              <select id="dashStatusSelect" onchange="setStatusFilter(this.value)" class="w-full px-3 py-2 sm:py-1.5 rounded-lg border border-slate-200/90 bg-slate-50/50 focus:bg-white font-medium text-xs text-slate-700 outline-none focus:border-slate-900 transition">
-                <option value="ALL">전체 상태</option>
-                <option value="PENDING">접수대기</option>
-                <option value="REVIEW_REQUESTED">검토요청 (타부서 협조)</option>
-                <option value="APPROVED">회수진행 (센터승인)</option>
-                <option value="COLLECTED">회수완료(자체폐기)</option>
-                <option value="ERP_REGISTERED">전표마감 (ERP완료)</option>
-                <option value="REJECTED">반품반려</option>
-              </select>
-            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end pt-1">
+              <!-- 3. 진행 상태 드롭다운 -->
+              <div class="lg:col-span-3 min-w-0 space-y-1.5">
+                <label class="block text-[11px] font-semibold text-slate-500">진행 상태</label>
+                <select id="dashStatusSelect" onchange="setStatusFilter(this.value)" class="h-9 w-full px-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white font-semibold text-xs text-slate-700 outline-none focus:border-slate-900 transition">
+                  <option value="ALL">전체 상태</option>
+                  <option value="PENDING">접수대기</option>
+                  <option value="REVIEW_REQUESTED">검토요청 (타부서 협조)</option>
+                  <option value="APPROVED">회수진행 (센터승인)</option>
+                  <option value="COLLECTED">회수완료(자체폐기)</option>
+                  <option value="ERP_REGISTERED">전표마감 (ERP완료)</option>
+                  <option value="REJECTED">반품반려</option>
+                </select>
+              </div>
 
-            <!-- 4. 검색어 입력창 -->
-            <div class="lg:col-span-9 min-w-0 space-y-1.5">
-              <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">통합 검색</label>
-              <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                <input id="searchInput" oninput="renderDashboard()" type="text" placeholder="가맹점, 품목, 신청자, 전표 검색..." class="min-w-0 w-full flex-1 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-200/90 bg-slate-50/50 focus:bg-white text-xs outline-none focus:border-slate-900 transition" />
-                <button id="discrepancyFilterBtn" onclick="toggleDiscrepancyFilter()" class="shrink-0 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg border text-[11px] sm:text-xs font-medium transition bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50 whitespace-nowrap">
-                  수량차이 건만
-                </button>
+              <!-- 4. 검색어 입력창 -->
+              <div class="lg:col-span-9 min-w-0 space-y-1.5">
+                <label class="block text-[11px] font-semibold text-slate-500">통합 검색</label>
+                <div class="flex items-center gap-2 min-w-0">
+                  <div class="relative flex-1 min-w-0">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input id="searchInput" oninput="renderDashboard()" type="text" placeholder="가맹점, 품목, 신청자, 전표번호 검색..." class="h-9 w-full pl-9 pr-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white text-xs outline-none focus:border-slate-900 transition" />
+                  </div>
+                  <button id="discrepancyFilterBtn" onclick="toggleDiscrepancyFilter()" class="h-9 shrink-0 px-3.5 rounded-xl border text-xs font-semibold transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50 whitespace-nowrap">
+                    수량차이 건만
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- 7대 상태 전표 파이프라인 카운터 -->
-        <div id="kpiGrid" class="flex gap-2 overflow-x-auto no-scrollbar py-1 snap-x touch-scroll md:grid md:grid-cols-7"></div>
+        <!-- 7대 상태 전표 파이프라인 카운터 (비중 바 포함) -->
+        <div id="kpiGrid" class="flex gap-2.5 overflow-x-auto no-scrollbar py-0.5 snap-x touch-scroll md:grid md:grid-cols-7"></div>
 
         <!-- 메인 데이터 그리드 테이블 -->
-        <div class="surface-card rounded-xl overflow-hidden">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
           <!-- 테이블 상단 유틸 바 -->
-          <div class="bg-white px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div class="flex items-center gap-3">
-              <span class="text-slate-900 font-semibold" id="dashSearchSummary">전체 0건</span>
-              <span class="text-slate-200">|</span>
-              <span id="dashTotalAmountBadge" class="text-slate-500 font-medium">총 반품금액 0원</span>
+          <div class="bg-white px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-900 font-bold tabular-nums" id="dashSearchSummary">0건 · 전체기간</span>
+              <span id="dashTotalAmountBadge" class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-700 font-semibold tabular-nums">총 반품금액 0원</span>
             </div>
             <div id="bulkErpActionWrap" class="hidden items-center gap-2.5">
               <span id="bulkErpSelectedCount" class="text-xs font-semibold text-slate-600">0건 선택됨</span>
-              <button type="button" onclick="submitBulkErpClose()" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+              <button type="button" onclick="submitBulkErpClose()" class="h-8 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
                 선택 건 일괄 ERP 마감
               </button>
             </div>
@@ -413,8 +426,8 @@
           <!-- PC 전용: ERP 고밀도 데이터 테이블 -->
           <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
-              <thead class="bg-slate-50/70 text-slate-400 font-semibold border-b border-slate-200/70 sticky top-0 text-[11px] whitespace-nowrap select-none">
-                <tr class="bg-slate-50/90 text-slate-500 font-semibold border-b border-slate-200/80 text-[11px] tracking-tight">
+              <thead class="bg-slate-50/90 text-slate-500 font-bold border-b border-slate-200/80 sticky top-0 text-[11px] tracking-tight whitespace-nowrap select-none">
+                <tr>
                   <th class="py-2.5 px-2.5 text-center w-9" title="ERP 마감 대상 전체 선택">
                     <input type="checkbox" id="selectAllErpChk" onchange="toggleSelectAllErp(this.checked)" class="w-3.5 h-3.5 rounded accent-slate-900 cursor-pointer" />
                   </th>
@@ -5519,8 +5532,8 @@
         const btn = document.getElementById('dashPeriodBtn-' + p);
         if (btn) {
           btn.className = state.dashPeriod === p
-            ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-white text-slate-900 shadow-xs'
-            : 'px-2.5 py-1 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900';
+            ? 'flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-bold transition bg-white text-slate-900 shadow-xs'
+            : 'flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900';
         }
       });
     }
@@ -5659,15 +5672,16 @@
     }
 
     function renderDashboard() {
-      // 1. 센터 탭 라운드 칩 렌더링 (발주닷컴 스타일)
+      // 1. 센터 탭 세그먼트 칩 렌더링
       const centerTabsEl = document.getElementById('centerTabs');
       const allCenters = ['전체센터', ...CENTERS];
       if (centerTabsEl) {
         centerTabsEl.innerHTML = allCenters.map(c => {
           const active = state.selectedCenterFilter === c;
-          return `<button onclick="setCenterFilter('${c}')" class="px-2.5 py-1 rounded-lg text-xs transition ${
-            active ? 'bg-slate-900 text-white font-semibold' : 'bg-white text-slate-600 font-medium border border-slate-200 hover:bg-slate-50'
-          }">${c}</button>`;
+          const shortLabel = c === '전체센터' ? '전체' : c.replace('센터', '');
+          return `<button onclick="setCenterFilter('${c}')" class="h-7 px-2.5 rounded-lg text-[11px] transition shrink-0 ${
+            active ? 'bg-white text-slate-900 font-bold shadow-xs' : 'text-slate-500 font-medium hover:text-slate-900'
+          }">${shortLabel}</button>`;
         }).join('');
       }
 
@@ -5701,26 +5715,36 @@
       };
 
       const kpiCards = [
-        { key: 'ALL', label: '전체', cnt: counts.ALL, dot: 'bg-slate-900' },
-        { key: 'PENDING', label: '접수대기', cnt: counts.PENDING, dot: 'bg-amber-500' },
-        { key: 'REVIEW_REQUESTED', label: '검토요청', cnt: counts.REVIEW_REQUESTED, dot: 'bg-indigo-500' },
-        { key: 'APPROVED', label: '회수진행', cnt: counts.APPROVED, dot: 'bg-sky-500' },
-        { key: 'COLLECTED', label: '회수완료(자체폐기)', cnt: counts.COLLECTED, dot: 'bg-emerald-500' },
-        { key: 'ERP_REGISTERED', label: '전표마감', cnt: counts.ERP_REGISTERED, dot: 'bg-slate-400' },
-        { key: 'REJECTED', label: '반품반려', cnt: counts.REJECTED, dot: 'bg-rose-500' }
+        { key: 'ALL', label: '전체', cnt: counts.ALL, dot: 'bg-slate-900', bar: 'bg-slate-900' },
+        { key: 'PENDING', label: '접수대기', cnt: counts.PENDING, dot: 'bg-amber-500', bar: 'bg-amber-500' },
+        { key: 'REVIEW_REQUESTED', label: '검토요청', cnt: counts.REVIEW_REQUESTED, dot: 'bg-indigo-500', bar: 'bg-indigo-500' },
+        { key: 'APPROVED', label: '회수진행', cnt: counts.APPROVED, dot: 'bg-sky-500', bar: 'bg-sky-500' },
+        { key: 'COLLECTED', label: '회수완료(폐기)', cnt: counts.COLLECTED, dot: 'bg-emerald-500', bar: 'bg-emerald-500' },
+        { key: 'ERP_REGISTERED', label: '전표마감', cnt: counts.ERP_REGISTERED, dot: 'bg-slate-400', bar: 'bg-slate-400' },
+        { key: 'REJECTED', label: '반품반려', cnt: counts.REJECTED, dot: 'bg-rose-500', bar: 'bg-rose-500' }
       ];
 
       const kpiGridEl = document.getElementById('kpiGrid');
       if (kpiGridEl) {
+        const totalBase = counts.ALL || 1;
         kpiGridEl.innerHTML = kpiCards.map(c => {
           const isAct = state.selectedStatusFilter === c.key;
-          return `<button onclick="setStatusFilter('${c.key}')" class="shrink-0 min-w-[92px] sm:min-w-[104px] md:min-w-0 snap-start px-3 py-2 rounded-xl border text-left transition ${
-            isAct ? 'bg-slate-900 border-slate-900 text-white shadow-xs' : 'bg-white border-slate-200/80 text-slate-900 hover:border-slate-300'
+          const pct = counts.ALL > 0 ? Math.round((c.cnt / totalBase) * 100) : 0;
+          return `<button onclick="setStatusFilter('${c.key}')" class="shrink-0 min-w-[108px] md:min-w-0 snap-start px-3.5 py-2.5 rounded-2xl border text-left transition flex flex-col justify-between gap-2 ${
+            isAct ? 'bg-slate-900 border-slate-900 text-white shadow-sm ring-2 ring-slate-900/10' : 'bg-white border-slate-200/90 text-slate-900 hover:border-slate-300 shadow-2xs'
           }">
-            <div class="flex items-center gap-1.5 text-[11px] font-medium ${isAct ? 'text-slate-300' : 'text-slate-400'}">
-              <span class="w-1.5 h-1.5 rounded-full ${c.dot}"></span>${c.label}
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap ${isAct ? 'text-slate-300' : 'text-slate-500'}">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0 ${c.dot}"></span>${c.label}
+              </span>
+              <span class="text-[10px] font-mono tabular-nums ${isAct ? 'text-slate-400' : 'text-slate-400'}">${pct}%</span>
             </div>
-            <div class="text-lg font-bold tracking-tight mt-0.5">${c.cnt}<span class="text-[11px] font-normal ml-0.5 ${isAct ? 'text-slate-300' : 'text-slate-400'}">건</span></div>
+            <div class="flex items-baseline justify-between gap-1">
+              <span class="text-xl font-black tracking-tight tabular-nums">${c.cnt}<span class="text-[11px] font-medium ml-0.5 ${isAct ? 'text-slate-300' : 'text-slate-400'}">건</span></span>
+            </div>
+            <div class="w-full h-1 rounded-full overflow-hidden ${isAct ? 'bg-white/15' : 'bg-slate-100'}">
+              <div class="h-full rounded-full ${isAct ? 'bg-white' : c.bar}" style="width: ${c.cnt > 0 ? Math.max(pct, 6) : 0}%"></div>
+            </div>
           </button>`;
         }).join('');
       }
@@ -5735,9 +5759,9 @@
       const discBtn = document.getElementById('discrepancyFilterBtn');
       if (discBtn) {
         if (state.onlyDiscrepancy) {
-          discBtn.className = 'shrink-0 px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition bg-slate-900 text-white border-slate-900';
+          discBtn.className = 'h-9 shrink-0 px-3.5 rounded-xl border text-xs font-semibold transition bg-slate-900 text-white border-slate-900 whitespace-nowrap';
         } else {
-          discBtn.className = 'shrink-0 px-3.5 py-2.5 rounded-xl border text-xs font-medium transition bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50';
+          discBtn.className = 'h-9 shrink-0 px-3.5 rounded-xl border text-xs font-semibold transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50 whitespace-nowrap';
         }
       }
 
