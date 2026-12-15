@@ -313,6 +313,34 @@ function apiGetAppData() {
     }
   }
 
+  // 6. 알림내역 읽기
+  const notifSheet = ss.getSheetByName(SHEET_NAMES.NOTIFICATIONS);
+  const notifications = [];
+  if (notifSheet && notifSheet.getLastRow() >= 2) {
+    const lastRow = notifSheet.getLastRow();
+    const startRow = Math.max(2, lastRow - 59);
+    const rows = notifSheet.getRange(startRow, 1, lastRow - startRow + 1, 10).getValues();
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const jsonStr = rows[i][9];
+      if (jsonStr) {
+        try { notifications.push(JSON.parse(jsonStr)); } catch (e) {}
+      }
+    }
+  }
+
+  const master = getMasterDataCached_(ss);
+
+  return {
+    returns: returns,
+    users: master.users,
+    reasons: master.reasons,
+    stores: master.stores,
+    items: master.items,
+    notifications: notifications,
+    spreadsheetUrl: ss.getUrl()
+  };
+}
+
 function getMasterDataCached_(ss) {
   const cache = CacheService.getScriptCache();
   const cached = cache.get('MASTER_DATA_V1');
@@ -434,34 +462,6 @@ function getMasterDataCached_(ss) {
 
 function invalidateMasterCache_() {
   try { CacheService.getScriptCache().remove('MASTER_DATA_V1'); } catch (e) {}
-}
-
-  // 6. 알림내역 읽기
-  const notifSheet = ss.getSheetByName(SHEET_NAMES.NOTIFICATIONS);
-  const notifications = [];
-  if (notifSheet && notifSheet.getLastRow() >= 2) {
-    const lastRow = notifSheet.getLastRow();
-    const startRow = Math.max(2, lastRow - 59);
-    const rows = notifSheet.getRange(startRow, 1, lastRow - startRow + 1, 10).getValues();
-    for (let i = rows.length - 1; i >= 0; i--) {
-      const jsonStr = rows[i][9];
-      if (jsonStr) {
-        try { notifications.push(JSON.parse(jsonStr)); } catch (e) {}
-      }
-    }
-  }
-
-  const master = getMasterDataCached_(ss);
-
-  return {
-    returns: returns,
-    users: master.users,
-    reasons: master.reasons,
-    stores: master.stores,
-    items: master.items,
-    notifications: notifications,
-    spreadsheetUrl: ss.getUrl()
-  };
 }
 
 /**
