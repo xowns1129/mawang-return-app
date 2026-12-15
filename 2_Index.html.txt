@@ -638,7 +638,10 @@
                     <input id="newUserPermErp" type="checkbox" class="w-4 h-4 rounded accent-slate-900" /> ERP전표
                   </label>
                   <label class="flex items-center gap-1.5 cursor-pointer">
-                    <input id="newUserPermAdm" type="checkbox" class="w-4 h-4 rounded accent-slate-900" /> 관리자설정
+                    <input id="newUserPermRpt" type="checkbox" class="w-4 h-4 rounded accent-slate-900" /> 통계리포트
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input id="newUserPermAdm" type="checkbox" class="w-4 h-4 rounded accent-slate-900" /> 시스템관리
                   </label>
                 </div>
                 <button onclick="addNewUserFromUI()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
@@ -661,7 +664,8 @@
                     <th class="py-3 px-2.5 text-center">센터승인</th>
                     <th class="py-3 px-2.5 text-center">회수완료</th>
                     <th class="py-3 px-2.5 text-center">ERP전표</th>
-                    <th class="py-3 px-2.5 text-center">관리자</th>
+                    <th class="py-3 px-2.5 text-center">통계리포트</th>
+                    <th class="py-3 px-2.5 text-center">시스템관리</th>
                     <th class="py-3 px-3.5 text-center">관리</th>
                   </tr>
                 </thead>
@@ -1292,16 +1296,20 @@
     const CENTERS = ['평택센터', '영천센터', '전주센터', '포천센터', '제주센터'];
 
     const DEFAULT_USERS_LIST = [
-      { id: 'admin', pin: '1234', name: '본사 통합관리자', dept: '본사 물류/ERP총괄', center: '전체센터', canRegister: true, canApprove: true, canCollect: true, canErp: true, canAdmin: true, active: true },
-      { id: 'sv-kim', pin: '1234', name: '김태형 팀장', dept: '본사 가맹관리팀', center: '전체센터', canRegister: true, canApprove: false, canCollect: false, canErp: false, canAdmin: false, active: true },
-      { id: 'sv-lee', pin: '1234', name: '이수진 대리', dept: '본사 가맹관리팀', center: '전체센터', canRegister: true, canApprove: false, canCollect: false, canErp: false, canAdmin: false, active: true },
-      { id: 'sv-park', pin: '1234', name: '박준혁 과장', dept: '본사 가맹관리팀', center: '전체센터', canRegister: true, canApprove: false, canCollect: false, canErp: false, canAdmin: false, active: true },
-      { id: 'center-pt', pin: '1234', name: '평택센터 담당자', dept: '평택물류센터', center: '평택센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canAdmin: false, active: true },
-      { id: 'center-yc', pin: '1234', name: '영천센터 담당자', dept: '영천물류센터', center: '영천센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canAdmin: false, active: true },
-      { id: 'center-jj', pin: '1234', name: '전주센터 담당자', dept: '전주물류센터', center: '전주센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canAdmin: false, active: true },
-      { id: 'center-pc', pin: '1234', name: '포천센터 담당자', dept: '포천물류센터', center: '포천센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canAdmin: false, active: true },
-      { id: 'center-jju', pin: '1234', name: '제주센터 담당자', dept: '제주물류센터', center: '제주센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canAdmin: false, active: true }
+      { id: 'admin', pin: '1234', name: '본사 통합관리자', dept: '본사 물류/ERP총괄', center: '전체센터', canRegister: true, canApprove: true, canCollect: true, canErp: true, canReport: true, canAdmin: true, active: true },
+      { id: 'sv-kim', pin: '1234', name: '김태형 팀장', dept: '본사 가맹관리팀', center: '전체센터', canRegister: true, canApprove: false, canCollect: false, canErp: false, canReport: false, canAdmin: false, active: true },
+      { id: 'sv-lee', pin: '1234', name: '이수진 대리', dept: '본사 가맹관리팀', center: '전체센터', canRegister: true, canApprove: false, canCollect: false, canErp: false, canReport: false, canAdmin: false, active: true },
+      { id: 'sv-park', pin: '1234', name: '박준혁 과장', dept: '본사 가맹관리팀', center: '전체센터', canRegister: true, canApprove: false, canCollect: false, canErp: false, canReport: false, canAdmin: false, active: true },
+      { id: 'center-pt', pin: '1234', name: '평택센터 담당자', dept: '평택물류센터', center: '평택센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canReport: false, canAdmin: false, active: true },
+      { id: 'center-yc', pin: '1234', name: '영천센터 담당자', dept: '영천물류센터', center: '영천센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canReport: false, canAdmin: false, active: true },
+      { id: 'center-jj', pin: '1234', name: '전주센터 담당자', dept: '전주물류센터', center: '전주센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canReport: false, canAdmin: false, active: true },
+      { id: 'center-pc', pin: '1234', name: '포천센터 담당자', dept: '포천물류센터', center: '포천센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canReport: false, canAdmin: false, active: true },
+      { id: 'center-jju', pin: '1234', name: '제주센터 담당자', dept: '제주물류센터', center: '제주센터', canRegister: false, canApprove: true, canCollect: true, canErp: true, canReport: false, canAdmin: false, active: true }
     ];
+
+    function hasReportPerm(u) {
+      return Boolean(u && (u.canReport !== undefined ? u.canReport : u.canAdmin));
+    }
 
     let state = {
       isLoggedIn: false,
@@ -2197,7 +2205,8 @@
         { label: '승인권한', has: u.canApprove },
         { label: '회수권한', has: u.canCollect },
         { label: 'ERP권한', has: u.canErp },
-        { label: '관리자권한', has: u.canAdmin }
+        { label: '통계리포트', has: hasReportPerm(u) },
+        { label: '시스템관리', has: u.canAdmin }
       ];
       permsContainer.innerHTML = permList.map(p => {
         return p.has
@@ -2850,7 +2859,7 @@
     }
 
     function renderReport() {
-      if (!state.currentUser || !state.currentUser.canAdmin) return;
+      if (!hasReportPerm(state.currentUser)) return;
 
       updateReportPeriodButtonsUI();
       const fromEl = document.getElementById('rptDateFrom');
@@ -4716,7 +4725,7 @@
       try { renderNotifications(); } catch (e) { console.error(e); }
       try { renderSettings(); } catch (e) { console.error(e); }
       try {
-        if (state.currentUser && state.currentUser.canAdmin && state.activeTab === 'REPORT') {
+        if (hasReportPerm(state.currentUser) && state.activeTab === 'REPORT') {
           renderReport();
         }
       } catch (e) { console.error(e); }
@@ -4725,19 +4734,21 @@
 
     function renderUserHeaderInfo() {
       document.getElementById('loggedInUserLabel').innerText = `${state.currentUser.name} (${state.currentUser.center})`;
+      const canRpt = hasReportPerm(state.currentUser);
+      const isAdmin = Boolean(state.currentUser && state.currentUser.canAdmin);
       let badgeLabel = '조회전용';
-      if (state.currentUser.canAdmin) badgeLabel = '관리자';
+      if (isAdmin) badgeLabel = '관리자';
       else if (state.currentUser.canErp) badgeLabel = 'ERP';
       else if (state.currentUser.canCollect) badgeLabel = '물류센터';
       else if (state.currentUser.canRegister) badgeLabel = '가맹팀';
+      else if (canRpt) badgeLabel = '리포트';
       document.getElementById('currentUserPermBadge').innerText = badgeLabel;
 
-      // 관리자 전용 탭 버튼 가시성 제어 (통합 관리자만 리포트 및 계정/품목관리 열람)
-      const isAdmin = Boolean(state.currentUser && state.currentUser.canAdmin);
+      // 통계리포트 / 시스템관리 탭 버튼 가시성 분리 제어
       const rptBtn = document.getElementById('navBtn-REPORT');
       const mobRptBtn = document.getElementById('mobNav-REPORT');
-      if (rptBtn) rptBtn.classList.toggle('hidden', !isAdmin);
-      if (mobRptBtn) mobRptBtn.classList.toggle('hidden', !isAdmin);
+      if (rptBtn) rptBtn.classList.toggle('hidden', !canRpt);
+      if (mobRptBtn) mobRptBtn.classList.toggle('hidden', !canRpt);
 
       const setBtn = document.getElementById('navBtn-SETTINGS');
       const mobSetBtn = document.getElementById('mobNav-SETTINGS');
@@ -4746,8 +4757,13 @@
     }
 
     function switchTab(tab) {
-      if ((tab === 'REPORT' || tab === 'SETTINGS') && (!state.currentUser || !state.currentUser.canAdmin)) {
-        showCustomDialog('통합 관리자(ADMIN) 권한이 있는 계정만 열람 및 설정할 수 있는 메뉴입니다.', '접근 제한');
+      if (tab === 'REPORT' && !hasReportPerm(state.currentUser)) {
+        showCustomDialog('통계리포트 열람 권한이 있는 계정만 확인할 수 있는 메뉴입니다.', '접근 제한');
+        switchTab('DASHBOARD');
+        return;
+      }
+      if (tab === 'SETTINGS' && (!state.currentUser || !state.currentUser.canAdmin)) {
+        showCustomDialog('시스템 관리 권한이 있는 계정만 설정할 수 있는 메뉴입니다.', '접근 제한');
         switchTab('DASHBOARD');
         return;
       }
@@ -7002,6 +7018,7 @@ function renderRegistrationStatic() {
         <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canApprove ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canApprove', this.checked)" class="w-4 h-4 accent-slate-900 cursor-pointer" /></td>
         <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canCollect ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canCollect', this.checked)" class="w-4 h-4 accent-slate-900 cursor-pointer" /></td>
         <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canErp ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canErp', this.checked)" class="w-4 h-4 accent-slate-900 cursor-pointer" /></td>
+        <td class="py-2.5 px-2 text-center"><input type="checkbox" ${hasReportPerm(u) ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canReport', this.checked)" class="w-4 h-4 accent-slate-900 cursor-pointer" /></td>
         <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canAdmin ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canAdmin', this.checked)" class="w-4 h-4 accent-slate-900 cursor-pointer" /></td>
         <td class="py-2.5 px-3 text-center"><button onclick="deleteUserFromUI(${idx})" class="text-xs font-medium text-slate-400 hover:text-rose-600">삭제</button></td>
       </tr>`).join('');
@@ -7034,6 +7051,7 @@ function renderRegistrationStatic() {
         canApprove: document.getElementById('newUserPermApp').checked,
         canCollect: document.getElementById('newUserPermCol').checked,
         canErp: document.getElementById('newUserPermErp').checked,
+        canReport: document.getElementById('newUserPermRpt').checked,
         canAdmin: document.getElementById('newUserPermAdm').checked,
         active: true
       };
@@ -7081,7 +7099,8 @@ function renderRegistrationStatic() {
         '센터승인권한(Y/N)': u.canApprove ? 'Y' : 'N',
         '회수완료권한(Y/N)': u.canCollect ? 'Y' : 'N',
         'ERP전표권한(Y/N)': u.canErp ? 'Y' : 'N',
-        '관리자설정권한(Y/N)': u.canAdmin ? 'Y' : 'N'
+        '통계리포트권한(Y/N)': hasReportPerm(u) ? 'Y' : 'N',
+        '시스템관리권한(Y/N)': u.canAdmin ? 'Y' : 'N'
       }));
       const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
@@ -7125,7 +7144,8 @@ function renderRegistrationStatic() {
               canApprove: parseYN(r['센터승인권한(Y/N)'] ?? r['센터승인권한'], false),
               canCollect: parseYN(r['회수완료권한(Y/N)'] ?? r['회수완료권한'], false),
               canErp: parseYN(r['ERP전표권한(Y/N)'] ?? r['ERP전표권한'], false),
-              canAdmin: parseYN(r['관리자설정권한(Y/N)'] ?? r['관리자권한'], false),
+              canReport: parseYN(r['통계리포트권한(Y/N)'] ?? r['통계리포트권한'] ?? r['리포트열람(Y/N)'], false),
+              canAdmin: parseYN(r['시스템관리권한(Y/N)'] ?? r['관리자설정권한(Y/N)'] ?? r['관리자권한'], false),
               active: true
             });
             count++;
