@@ -413,7 +413,7 @@ function getMasterDataCached_(ss) {
         code: String(r[0] || '').trim(),
         name: itemNameStr,
         spec: String(r[2] || '').trim(),
-        unit: porkWeight ? 'kg' : String(r[3] || 'EA').trim(),
+        unit: porkWeight ? 'g' : String(r[3] || 'EA').trim(),
         price: Number(r[4] || 0),
         isWeightItem: porkWeight || (String(r[5] || 'N').toUpperCase() === 'Y')
       });
@@ -1115,7 +1115,8 @@ function returnItemToRowValues(ret) {
   const colSum = (ret.items || []).reduce((acc, i) => acc + Number(i.collectedQty ?? i.requestedQty ?? 0), 0);
   const supplySum = (ret.items || []).reduce((acc, i) => {
     const q = (ret.status === 'COLLECTED' || ret.status === 'ERP_REGISTERED') ? Number(i.collectedQty || 0) : Number(i.requestedQty || 0);
-    return acc + Math.round(q * Number(i.unitPrice || 0));
+    const isGram = String(i.unit || '').trim().toLowerCase() === 'g';
+    return acc + Math.round((isGram ? (q / 1000) : q) * Number(i.unitPrice || 0));
   }, 0);
 
   const isJeonju = String(ret.center).indexOf('전주') !== -1;

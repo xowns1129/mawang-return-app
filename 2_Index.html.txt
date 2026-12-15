@@ -405,6 +405,17 @@
           </button>
         </div>
 
+        <div id="regDraftBanner" class="hidden rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-900 text-[11px] font-bold">임시저장</span>
+            <span id="regDraftBannerText">작성 중이던 임시저장 내역을 불러왔습니다.</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="restoreRegDraft(true)" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold transition">다시 불러오기</button>
+            <button type="button" onclick="clearRegDraft(true)" class="px-2.5 py-1 rounded-lg bg-amber-900/10 hover:bg-amber-900/20 text-amber-900 text-[11px] font-semibold transition">비우기</button>
+          </div>
+        </div>
+
         <div class="surface-card rounded-2xl px-6 py-4 flex items-center justify-between">
           <div>
             <h2 id="regFormTitle" class="text-base font-bold text-slate-900 tracking-tight">반품 신청서 작성</h2>
@@ -419,12 +430,12 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="md:col-span-2 relative">
               <label class="block text-xs font-medium text-slate-500 mb-1.5">가맹점 검색</label>
-              <input id="regStoreInput" oninput="handleStoreSearch(this.value)" onfocus="handleStoreSearch(this.value)" type="text" placeholder="가맹점명 입력 (예: 강남역점, 동탄, 대구...)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-slate-900 outline-none text-sm font-medium transition" />
+              <input id="regStoreInput" oninput="handleStoreSearch(this.value); saveRegDraft(false);" onfocus="handleStoreSearch(this.value)" type="text" placeholder="가맹점명 입력 (예: 강남역점, 동탄, 대구...)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-slate-900 outline-none text-sm font-medium transition" />
               <div id="storeDropdown" class="absolute z-30 mt-1.5 w-full bg-white rounded-2xl shadow-xl border border-slate-200/80 max-h-56 overflow-y-auto divide-y divide-slate-100 hidden"></div>
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-500 mb-1.5">관할 물류센터</label>
-              <select id="regCenterSelect" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 font-semibold text-sm bg-slate-50/70 text-slate-800 outline-none focus:border-slate-900">
+              <select id="regCenterSelect" onchange="saveRegDraft(false)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 font-semibold text-sm bg-slate-50/70 text-slate-800 outline-none focus:border-slate-900">
                 <option value="평택센터">평택센터</option>
                 <option value="영천센터">영천센터</option>
                 <option value="전주센터">전주센터</option>
@@ -439,7 +450,7 @@
         <div class="surface-card rounded-xl p-3.5 sm:p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-1 border-b border-slate-100 pb-3">
             <h3 class="font-semibold text-slate-900 text-sm">2. 반품 품목 및 수량</h3>
-            <span class="text-[11px] text-slate-400">1회 접수 시 1개 품목만 등록 가능 · 족발/보쌈은 kg</span>
+            <span class="text-[11px] text-slate-400">1회 접수 시 1개 품목만 등록 가능 · 정육류(족발/보쌈)는 g</span>
           </div>
           <div class="relative">
             <div class="flex gap-2">
@@ -484,7 +495,7 @@
           <div id="reasonRadioGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
           <div class="pt-1">
             <label class="block text-xs font-medium text-slate-500 mb-1.5">상세 메모</label>
-            <textarea id="regMemoInput" rows="3" placeholder="입고 일자, 불량 상태 등 특이사항을 입력해 주세요." class="w-full p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-slate-900 outline-none text-sm resize-none transition"></textarea>
+            <textarea id="regMemoInput" rows="3" oninput="saveRegDraft(false)" placeholder="입고 일자, 불량 상태 등 특이사항을 입력해 주세요." class="w-full p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-slate-900 outline-none text-sm resize-none transition"></textarea>
           </div>
         </div>
 
@@ -532,9 +543,14 @@
           <div id="storagePhotoPreviewGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
         </div>
 
-        <button id="submitReturnBtn" type="button" onclick="submitNewReturn()" class="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-xs transition flex items-center justify-center gap-2">
-          <span id="submitReturnBtnText">반품 신청 등록</span>
-        </button>
+        <div class="flex gap-2.5">
+          <button type="button" onclick="saveRegDraft(true)" class="px-5 py-3.5 rounded-2xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-sm transition shrink-0">
+            임시저장
+          </button>
+          <button id="submitReturnBtn" type="button" onclick="submitNewReturn()" class="flex-1 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-xs transition flex items-center justify-center gap-2">
+            <span id="submitReturnBtnText">반품 신청 등록</span>
+          </button>
+        </div>
       </section>
 
       <!-- TAB 3: 실시간 알림 센터 (NOTIFICATIONS) -->
@@ -2358,7 +2374,7 @@
       if (data.items && data.items.length > 0) {
         state.items = data.items.map(it => {
           const isPork = detectItemCategory(it.name) !== 'GENERAL';
-          return isPork ? { ...it, unit: 'kg', isWeightItem: true } : it;
+          return isPork ? { ...it, unit: 'g', isWeightItem: true } : it;
         });
       }
       if (data.notifications) state.notifications = data.notifications;
@@ -2572,7 +2588,8 @@
       const qty = useCollected
         ? Number(it.collectedQty ?? it.requestedQty ?? it.qty ?? 0)
         : Number(it.requestedQty ?? it.qty ?? 0);
-      return Math.round(uPrice * qty);
+      const isGram = String(it.unit || '').trim().toLowerCase() === 'g';
+      return Math.round(uPrice * (isGram ? (qty / 1000) : qty));
     }
 
     function calcReturnAmount(ret) {
@@ -4753,6 +4770,9 @@
             : 'relative flex-1 min-w-0 flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 font-medium transition');
         }
       });
+      if (tab === 'REGISTER') {
+        if (typeof restoreRegDraft === 'function') restoreRegDraft(false);
+      }
       if (tab === 'REPORT') {
         renderReport();
       }
@@ -5599,7 +5619,7 @@ function renderRegistrationStatic() {
       }
     });
 
-    function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationStatic(); }
+    function selectReason(id) { state.regSelectedReasonId = id; renderRegistrationStatic(); saveRegDraft(false); }
 
     function handleStoreSearch(val) {
       const q = (val || '').trim().toLowerCase();
@@ -5619,6 +5639,7 @@ function renderRegistrationStatic() {
       document.getElementById('regStoreInput').value = name;
       document.getElementById('regCenterSelect').value = center;
       document.getElementById('storeDropdown').classList.add('hidden');
+      saveRegDraft(false);
     }
 
     function handleItemSearch(val) {
@@ -5629,12 +5650,12 @@ function renderRegistrationStatic() {
       if (matches.length === 0) { dd.classList.add('hidden'); return; }
       dd.innerHTML = matches.map(it => {
         const isPorkW = Boolean(it.isWeightItem) || detectItemCategory(it.name) !== 'GENERAL';
-        const dispUnit = isPorkW ? 'kg' : (it.unit || 'EA');
+        const dispUnit = isPorkW ? 'g' : (it.unit || 'EA');
         return `<button type="button" onclick="selectItemForReg('${it.code}')" class="w-full px-4 py-3 text-left hover:bg-slate-50 flex items-center justify-between text-sm">
           <div>
             <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${it.code}</span>
             <span class="font-bold text-slate-800">${it.name}</span>
-            ${isPorkW ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">중량(kg)</span>' : ''}
+            ${isPorkW ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">중량(g)</span>' : ''}
           </div>
           <span class="text-xs text-slate-500">${dispUnit} · ${Number(it.price).toLocaleString()}원</span>
         </button>`;
@@ -5701,10 +5722,11 @@ function renderRegistrationStatic() {
       const found = state.items.find(i => String(i.code) === String(code));
       if (!found) return;
       const isWeight = Boolean(found.isWeightItem) || detectItemCategory(found.name) !== 'GENERAL';
-      const itemUnit = isWeight ? 'kg' : (found.unit || 'EA');
+      const itemUnit = isWeight ? 'g' : (found.unit || 'EA');
+      const defQty = isWeight ? 1000 : 1;
       const existing = state.regLineItems.find(li => String(li.itemCode) === String(code));
       if (existing) {
-        existing.requestedQty = Number((existing.requestedQty + 1).toFixed(2));
+        existing.requestedQty = Number((existing.requestedQty + (isWeight ? 100 : 1)).toFixed(2));
         existing.collectedQty = existing.requestedQty;
       } else {
         const hadOther = state.regLineItems.length > 0;
@@ -5714,8 +5736,8 @@ function renderRegistrationStatic() {
           spec: found.spec || '-',
           unit: itemUnit,
           unitPrice: Number(found.price || 0),
-          requestedQty: 1,
-          collectedQty: 1,
+          requestedQty: defQty,
+          collectedQty: defQty,
           isWeightItem: isWeight
         }];
         if (hadOther) {
@@ -5726,21 +5748,23 @@ function renderRegistrationStatic() {
       document.getElementById('itemDropdown').classList.add('hidden');
       renderRegSelectedItems();
       renderRegistrationStatic();
+      saveRegDraft(false);
     }
 
     function addManualItem() {
       const val = document.getElementById('regItemInput').value.trim();
       if (!val) return;
-      const isWeight = detectItemCategory(val) !== 'GENERAL' || val.includes('(R)') || val.toLowerCase().includes('kg');
+      const isWeight = detectItemCategory(val) !== 'GENERAL' || val.includes('(R)') || val.toLowerCase().includes('kg') || val.toLowerCase().endsWith('g');
       const hadOther = state.regLineItems.length > 0;
+      const defQty = isWeight ? 1000 : 1;
       state.regLineItems = [{
         itemCode: 'M-' + String(Date.now()).slice(-3),
         itemName: val,
-        spec: isWeight ? '중량(kg)' : '단품',
-        unit: isWeight ? 'kg' : 'BOX',
+        spec: isWeight ? '중량(g)' : '단품',
+        unit: isWeight ? 'g' : 'BOX',
         unitPrice: 0,
-        requestedQty: 1,
-        collectedQty: 1,
+        requestedQty: defQty,
+        collectedQty: defQty,
         isWeightItem: isWeight
       }];
       if (hadOther) {
@@ -5750,6 +5774,7 @@ function renderRegistrationStatic() {
       document.getElementById('itemDropdown').classList.add('hidden');
       renderRegSelectedItems();
       renderRegistrationStatic();
+      saveRegDraft(false);
     }
 
     function renderRegSelectedItems() {
@@ -5758,11 +5783,12 @@ function renderRegistrationStatic() {
         container.innerHTML = `<div class="text-center py-5 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">반품할 품목을 위에서 검색하거나 선택해 추가해 주세요.</div>`;
         return;
       }
-      const UNIT_OPTIONS = ['BOX', 'EA', '팩', '봉', 'kg', 'SET', '줄', '통', '병'];
+      const UNIT_OPTIONS = ['BOX', 'EA', '팩', '봉', 'g', 'kg', 'SET', '줄', '통', '병'];
       container.innerHTML = state.regLineItems.map((li, idx) => {
         const isPork = detectItemCategory(li.itemName) !== 'GENERAL';
-        const curUnit = li.unit || (isPork ? 'kg' : 'BOX');
+        const curUnit = li.unit || (isPork ? 'g' : 'BOX');
         const opts = UNIT_OPTIONS.includes(curUnit) ? UNIT_OPTIONS : [curUnit, ...UNIT_OPTIONS];
+        const stepVal = curUnit === 'g' ? '1' : '0.01';
         const unitControlHtml = `<select onchange="updateRegItemUnit(${idx}, this.value)" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700 outline-none focus:border-slate-900 shrink-0">${opts.map(u => `<option value="${u}" ${u === curUnit ? 'selected' : ''}>${u}</option>`).join('')}</select>`;
         return `<div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-3 sm:p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
           <div class="min-w-0 flex-1">
@@ -5771,7 +5797,7 @@ function renderRegistrationStatic() {
             <span class="text-xs text-slate-400 ml-1">(${curUnit})</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <input type="number" step="0.01" min="0.01" value="${li.requestedQty}" onchange="updateRegItemQty(${idx}, this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white text-right font-bold text-sm" />
+            <input type="number" step="${stepVal}" min="${stepVal}" value="${li.requestedQty}" onchange="updateRegItemQty(${idx}, this.value)" class="w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white text-right font-bold text-sm" />
             ${unitControlHtml}
             <button type="button" onclick="removeRegItem(${idx})" class="text-slate-400 hover:text-rose-600 px-1.5 py-1">✕</button>
           </div>
@@ -5782,20 +5808,23 @@ function renderRegistrationStatic() {
     function updateRegItemUnit(idx, val) {
       if (!state.regLineItems[idx]) return;
       state.regLineItems[idx].unit = val;
-      state.regLineItems[idx].isWeightItem = (val === 'kg');
+      state.regLineItems[idx].isWeightItem = (val === 'g' || val === 'kg');
       renderRegSelectedItems();
+      saveRegDraft(false);
     }
 
     function updateRegItemQty(idx, val) {
       const num = parseFloat(val);
       state.regLineItems[idx].requestedQty = isNaN(num) || num <= 0 ? 1 : num;
       state.regLineItems[idx].collectedQty = state.regLineItems[idx].requestedQty;
+      saveRegDraft(false);
     }
 
     function removeRegItem(idx) {
       state.regLineItems.splice(idx, 1);
       renderRegSelectedItems();
       renderRegistrationStatic();
+      saveRegDraft(false);
     }
 
     async function computeBufferSha256(buf) {
@@ -5922,6 +5951,7 @@ function renderRegistrationStatic() {
       }
       hideLoading();
       renderRegPhotos();
+      saveRegDraft(false);
       if (dupMessages.length > 0) {
         showCustomDialog(`동일 이미지가 등록되어 확인 부탁드립니다.\n\n(${dupMessages[0]})`, '중복 이미지 감지');
       }
@@ -5961,6 +5991,7 @@ function renderRegistrationStatic() {
       state.regPhotos.splice(idx, 1);
       if (state.regPhotoHashes && state.regPhotoHashes.length > idx) state.regPhotoHashes.splice(idx, 1);
       renderRegPhotos();
+      saveRegDraft(false);
     }
 
     async function handleStoragePhotoFiles(fileList) {
@@ -5975,6 +6006,7 @@ function renderRegistrationStatic() {
       }
       hideLoading();
       renderRegStoragePhotos();
+      saveRegDraft(false);
     }
 
     function renderRegStoragePhotos() {
@@ -5989,7 +6021,7 @@ function renderRegistrationStatic() {
       </div>`).join('');
     }
 
-    function removeRegStoragePhoto(idx) { state.regStoragePhotos.splice(idx, 1); renderRegStoragePhotos(); }
+    function removeRegStoragePhoto(idx) { state.regStoragePhotos.splice(idx, 1); renderRegStoragePhotos(); saveRegDraft(false); }
 
     function startEditReturn(returnId) {
       const ret = state.returns.find(r => r.id === returnId);
@@ -6243,7 +6275,145 @@ function renderRegistrationStatic() {
       }
     }
 
-    function resetRegForm() {
+    const REG_DRAFT_KEY = 'mawang_reg_draft_v1';
+
+    function saveRegDraft(showFeedback) {
+      if (state.editingReturnId) return;
+      try {
+        const storeInput = (document.getElementById('regStoreInput')?.value || '').trim();
+        const centerVal = document.getElementById('regCenterSelect')?.value || '평택센터';
+        const memoVal = (document.getElementById('regMemoInput')?.value || '').trim();
+        const mfgVal = document.getElementById('regMfgDateInput')?.value || '';
+        const expVal = document.getElementById('regExpDateInput')?.value || '';
+
+        const hasContent = Boolean(
+          storeInput ||
+          (state.regLineItems && state.regLineItems.length > 0) ||
+          memoVal || mfgVal || expVal ||
+          (state.regPhotos && state.regPhotos.length > 0) ||
+          (state.regStoragePhotos && state.regStoragePhotos.length > 0)
+        );
+        if (!hasContent) {
+          if (showFeedback) showCustomDialog('임시저장할 입력 내용이 없습니다.', '안내');
+          return;
+        }
+
+        const draft = {
+          store: state.regSelectedStore,
+          storeInput: storeInput,
+          center: centerVal,
+          items: state.regLineItems || [],
+          mfgDate: mfgVal,
+          expDate: expVal,
+          reasonId: state.regSelectedReasonId || '',
+          memo: memoVal,
+          photos: state.regPhotos || [],
+          photoHashes: state.regPhotoHashes || [],
+          storagePhotos: state.regStoragePhotos || [],
+          savedAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+        };
+
+        try {
+          safeStorageSet(REG_DRAFT_KEY, JSON.stringify(draft));
+        } catch (quotaErr) {
+          // 사진 용량 초과 시 사진 제외하고 텍스트/품목만 저장
+          draft.photos = [];
+          draft.photoHashes = [];
+          draft.storagePhotos = [];
+          safeStorageSet(REG_DRAFT_KEY, JSON.stringify(draft));
+        }
+        updateRegDraftBanner(draft.savedAt);
+        if (showFeedback) {
+          showCustomDialog('작성 중인 반품 내역이 임시저장되었습니다.\n나갔다가 다시 들어와도 자동으로 불러옵니다.', '임시저장 완료');
+        }
+      } catch (e) {}
+    }
+
+    function updateRegDraftBanner(savedAtStr) {
+      const banner = document.getElementById('regDraftBanner');
+      const textEl = document.getElementById('regDraftBannerText');
+      if (!banner) return;
+      if (state.editingReturnId) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const raw = safeStorageGet(REG_DRAFT_KEY, '');
+      if (!raw) {
+        banner.classList.add('hidden');
+        return;
+      }
+      if (textEl) {
+        textEl.innerText = savedAtStr
+          ? `임시저장된 작성 내역이 있습니다 (${savedAtStr} 저장)`
+          : '임시저장된 작성 내역을 불러왔습니다.';
+      }
+      banner.classList.remove('hidden');
+    }
+
+    function restoreRegDraft(force) {
+      if (state.editingReturnId) return false;
+      const raw = safeStorageGet(REG_DRAFT_KEY, '');
+      if (!raw) {
+        updateRegDraftBanner('');
+        return false;
+      }
+      try {
+        const draft = JSON.parse(raw);
+        if (!draft) return false;
+
+        const curStore = (document.getElementById('regStoreInput')?.value || '').trim();
+        const curMemo = (document.getElementById('regMemoInput')?.value || '').trim();
+        const isCurrentlyEmpty = !curStore && !curMemo && state.regLineItems.length === 0 && state.regPhotos.length === 0 && state.regStoragePhotos.length === 0;
+
+        if (!force && !isCurrentlyEmpty) {
+          updateRegDraftBanner(draft.savedAt);
+          return false;
+        }
+
+        state.regSelectedStore = draft.store || null;
+        const storeEl = document.getElementById('regStoreInput');
+        const centerEl = document.getElementById('regCenterSelect');
+        const memoEl = document.getElementById('regMemoInput');
+        if (storeEl) storeEl.value = draft.storeInput || '';
+        if (centerEl && draft.center) centerEl.value = draft.center;
+        if (memoEl) memoEl.value = draft.memo || '';
+
+        initRegDateDropdowns();
+        if (draft.mfgDate !== undefined) syncRegDateInput('mfg', draft.mfgDate || '');
+        if (draft.expDate !== undefined) syncRegDateInput('exp', draft.expDate || '');
+        if (draft.reasonId) state.regSelectedReasonId = draft.reasonId;
+
+        state.regLineItems = Array.isArray(draft.items) ? draft.items : [];
+        state.regPhotos = Array.isArray(draft.photos) ? draft.photos : [];
+        state.regPhotoHashes = Array.isArray(draft.photoHashes) ? draft.photoHashes : [];
+        state.regStoragePhotos = Array.isArray(draft.storagePhotos) ? draft.storagePhotos : [];
+
+        renderRegistrationStatic();
+        renderRegSelectedItems();
+        renderRegPhotos();
+        renderRegStoragePhotos();
+        updateRegDraftBanner(draft.savedAt);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function clearRegDraft(alsoResetForm) {
+      safeStorageRemove(REG_DRAFT_KEY);
+      const banner = document.getElementById('regDraftBanner');
+      if (banner) banner.classList.add('hidden');
+      if (alsoResetForm) {
+        resetRegForm(true);
+      }
+    }
+
+    function resetRegForm(skipClearDraft) {
+      if (!skipClearDraft) {
+        safeStorageRemove(REG_DRAFT_KEY);
+        const banner = document.getElementById('regDraftBanner');
+        if (banner) banner.classList.add('hidden');
+      }
       state.editingReturnId = null;
       state.regSelectedStore = null;
       state.regLineItems = [];
