@@ -6984,6 +6984,7 @@ function renderRegistrationStatic() {
     const REG_DRAFT_KEY = 'mawang_reg_draft_v1';
 
     function saveRegDraft(showFeedback) {
+      if (!showFeedback) return; // 수동 [임시저장] 버튼 클릭 시에만 저장
       if (state.editingReturnId) return;
       try {
         const storeInput = (document.getElementById('regStoreInput')?.value || '').trim();
@@ -7036,6 +7037,12 @@ function renderRegistrationStatic() {
           safeStorageSet(REG_DRAFT_KEY, JSON.stringify(draft));
         }
         updateRegDraftBanner(draft.savedAt);
+        const draftBtn = document.querySelector('button[onclick="saveRegDraft(true)"]');
+        if (draftBtn) {
+          const orig = draftBtn.innerText;
+          draftBtn.innerText = '임시저장됨 ✓';
+          setTimeout(() => { draftBtn.innerText = orig; }, 1400);
+        }
       } catch (e) {}
     }
 
