@@ -1013,63 +1013,97 @@
           <!-- 우측 페이지 콘텐츠 영역 -->
           <div class="flex-1 min-w-0 space-y-5">
 
-            <!-- [PAGE 1] 요약 홈 (지난달 vs 이번달 비교 + 핵심 KPI + 눈에 띄는 변화) -->
+            <!-- [PAGE 1] 요약 홈 (Executive BI 대시보드) -->
             <div id="reportPage-HOME" class="space-y-5">
               <!-- 핵심 KPI 4종 -->
               <div class="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
-                <div class="surface-card rounded-2xl p-4">
-                  <div class="text-slate-400 text-[11px] font-semibold">총 반품 접수 · 금액</div>
-                  <div class="mt-1.5 flex items-baseline gap-2 flex-wrap">
-                    <span class="text-xl font-black tracking-tight text-slate-900 tabular-nums" id="kpiRptTotalReturns">0건</span>
-                    <span class="text-xs font-bold text-slate-700 tabular-nums" id="kpiRptTotalAmount">0원</span>
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-500 text-[11px] font-bold">총 반품 접수 · 금액</span>
+                    <span class="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    </span>
                   </div>
-                  <p class="text-[11px] text-slate-400 mt-1" id="kpiRptPhotoSummary">증빙 사진 0장</p>
+                  <div class="mt-2.5 flex items-baseline gap-2 flex-wrap">
+                    <span class="text-2xl font-black tracking-tight text-slate-900 tabular-nums" id="kpiRptTotalReturns">0건</span>
+                    <span class="text-xs font-bold text-slate-600 tabular-nums" id="kpiRptTotalAmount">0원</span>
+                  </div>
+                  <p class="text-[11px] text-slate-400 mt-1.5 font-medium" id="kpiRptPhotoSummary">증빙 사진 0장</p>
                 </div>
 
-                <div class="surface-card rounded-2xl p-4">
-                  <div class="text-slate-400 text-[11px] font-semibold">실물 회수 완료율</div>
-                  <div class="mt-1.5 text-xl font-black tracking-tight text-slate-900 tabular-nums" id="kpiRptCollectionRate">0%</div>
-                  <p class="text-[11px] text-slate-400 mt-1" id="kpiRptCollectionDetail">회수 0건 · 미회수 0건</p>
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-500 text-[11px] font-bold">실물 회수 완료율</span>
+                    <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    </span>
+                  </div>
+                  <div class="mt-2.5 text-2xl font-black tracking-tight text-emerald-600 tabular-nums" id="kpiRptCollectionRate">0%</div>
+                  <div class="mt-2 space-y-1">
+                    <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                      <div id="kpiRptCollectionBar" class="h-full rounded-full bg-emerald-500 transition-all" style="width: 0%"></div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 font-medium" id="kpiRptCollectionDetail">회수 0건 · 미회수 0건</p>
+                  </div>
                 </div>
 
-                <div class="surface-card rounded-2xl p-4">
-                  <div class="text-slate-400 text-[11px] font-semibold">실물 수량 불일치</div>
-                  <div class="mt-1.5 text-xl font-black tracking-tight text-amber-600 tabular-nums" id="kpiRptDiscrepancyCount">0건</div>
-                  <p class="text-[11px] text-slate-400 mt-1" id="kpiRptDiscrepancyRate">발생률 0.0%</p>
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-500 text-[11px] font-bold">실물 수량 불일치</span>
+                    <span class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    </span>
+                  </div>
+                  <div class="mt-2.5 text-2xl font-black tracking-tight text-amber-600 tabular-nums" id="kpiRptDiscrepancyCount">0건</div>
+                  <p class="text-[11px] text-slate-400 mt-1.5 font-medium" id="kpiRptDiscrepancyRate">발생률 0.0%</p>
                 </div>
 
-                <div class="surface-card rounded-2xl p-4">
-                  <div class="text-slate-400 text-[11px] font-semibold">최다 발생 반품 사유</div>
-                  <div class="mt-1.5 text-base font-black tracking-tight text-rose-600 truncate" id="kpiRptTopReasonName">-</div>
-                  <p class="text-[11px] text-slate-400 mt-1" id="kpiRptTopReasonShare">-</p>
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-500 text-[11px] font-bold">최다 발생 반품 사유</span>
+                    <span class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/></svg>
+                    </span>
+                  </div>
+                  <div class="mt-2.5 text-lg font-black tracking-tight text-rose-600 truncate" id="kpiRptTopReasonName">-</div>
+                  <p class="text-[11px] text-slate-400 mt-1.5 font-medium" id="kpiRptTopReasonShare">-</p>
                 </div>
               </div>
 
-              <!-- 전월 대비 요약 & 눈에 띄는 변화 (참고사이트 #home 구성) -->
+              <!-- 전월 대비 요약 & 핵심 인사이트 · 주요 품목 TOP -->
               <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
-                <div class="xl:col-span-5 surface-card rounded-2xl p-5 space-y-3">
-                  <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-slate-900">전월 대비 반품 현황</h3>
-                    <span class="text-[11px] text-slate-400 font-mono">이번 달 vs 지난 달</span>
+                <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3.5">
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 class="text-sm font-bold text-slate-900">전월 대비 성과 비교</h3>
+                      <p class="text-[11px] text-slate-400 mt-0.5">이번 달 vs 지난 달 접수·금액 증감</p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] text-slate-600 font-bold">MoM</span>
                   </div>
-                  <div id="rptHomeMomCompare" class="space-y-2.5 text-xs"></div>
+                  <div id="rptHomeMomCompare" class="space-y-3 text-xs"></div>
                 </div>
 
-                <div class="xl:col-span-7 surface-card rounded-2xl p-5 space-y-3">
-                  <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-slate-900">눈에 띄는 변화 · 주요 품목 TOP</h3>
-                    <button type="button" onclick="setReportSubPage('ITEMS')" class="text-[11px] font-semibold text-slate-500 hover:text-slate-900 transition">품목 분석 전체보기 →</button>
+                <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3.5">
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 class="text-sm font-bold text-slate-900">핵심 요약 · 주요 반품 품목 TOP</h3>
+                      <p class="text-[11px] text-slate-400 mt-0.5">조회 기간 내 반품 금액 점유 상위 품목</p>
+                    </div>
+                    <button type="button" onclick="setReportSubPage('ITEMS')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 transition">전체 분석 →</button>
                   </div>
-                  <div id="rptHomeHighlights" class="space-y-2 text-xs"></div>
+                  <div id="rptHomeHighlights" class="space-y-2.5 text-xs"></div>
                 </div>
               </div>
 
               <!-- 요약 홈 시각화 차트 4종 -->
               <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
-                <div class="xl:col-span-7 surface-card rounded-2xl p-5 space-y-3">
-                  <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-slate-900">기간별 반품 추이</h3>
-                    <span class="text-[11px] text-slate-400" id="rptChartTrendSub">건수 · 금액</span>
+                <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div>
+                      <h3 class="text-sm font-bold text-slate-900">기간별 반품 추이</h3>
+                      <p class="text-[11px] text-slate-400">건수(막대) 및 금액(추이선) 비교</p>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-[10.5px] font-semibold text-slate-600" id="rptChartTrendSub">건수 · 금액</span>
                   </div>
                   <div class="relative h-56 sm:h-64">
                     <canvas id="rptChartTrend"></canvas>
@@ -1077,10 +1111,13 @@
                   </div>
                 </div>
 
-                <div class="xl:col-span-5 surface-card rounded-2xl p-5 space-y-3">
-                  <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-slate-900">사유별 반품 비중</h3>
-                    <span class="text-[11px] text-slate-400">건수 기준</span>
+                <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div>
+                      <h3 class="text-sm font-bold text-slate-900">사유별 반품 비중</h3>
+                      <p class="text-[11px] text-slate-400">원인 유형별 발생 분포</p>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-[10.5px] font-semibold text-slate-600">건수 기준</span>
                   </div>
                   <div class="relative h-56 sm:h-64">
                     <canvas id="rptChartReason"></canvas>
@@ -1088,10 +1125,13 @@
                   </div>
                 </div>
 
-                <div class="xl:col-span-6 surface-card rounded-2xl p-5 space-y-3">
-                  <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-slate-900">센터별 반품 현황</h3>
-                    <span class="text-[11px] text-slate-400">접수 건수</span>
+                <div class="xl:col-span-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div>
+                      <h3 class="text-sm font-bold text-slate-900">5대 센터별 반품 현황</h3>
+                      <p class="text-[11px] text-slate-400">물류센터별 접수 물량 비교</p>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-[10.5px] font-semibold text-slate-600">접수 건수</span>
                   </div>
                   <div class="relative h-52 sm:h-60">
                     <canvas id="rptChartCenter"></canvas>
@@ -1099,10 +1139,13 @@
                   </div>
                 </div>
 
-                <div class="xl:col-span-6 surface-card rounded-2xl p-5 space-y-3">
-                  <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-slate-900">품목별 반품 TOP 5</h3>
-                    <span class="text-[11px] text-slate-400">반품 금액 기준</span>
+                <div class="xl:col-span-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div>
+                      <h3 class="text-sm font-bold text-slate-900">품목별 반품 금액 TOP 5</h3>
+                      <p class="text-[11px] text-slate-400">반품 손실액 상위 품목 순위</p>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-rose-50 text-[10.5px] font-semibold text-rose-600">금액 기준</span>
                   </div>
                   <div class="relative h-52 sm:h-60">
                     <canvas id="rptChartTopItems"></canvas>
@@ -3351,6 +3394,8 @@
       if (kpiAmount) kpiAmount.innerText = `${totalReturnAmount.toLocaleString()}원`;
       if (kpiPhotos) kpiPhotos.innerText = `증빙 사진 ${totalPhotos}장 첨부`;
       if (kpiColRate) kpiColRate.innerText = `${collectionRate}%`;
+      const kpiColBar = document.getElementById('kpiRptCollectionBar');
+      if (kpiColBar) kpiColBar.style.width = `${collectionRate}%`;
       if (kpiColDetail) kpiColDetail.innerText = `회수완료 ${collectedCount}건 · 미회수 ${totalReturns - collectedCount}건 (ERP마감 ${erpCount}건)`;
       if (kpiDiscCount) kpiDiscCount.innerText = `${discrepancyCount}건`;
       if (kpiDiscRate) kpiDiscRate.innerText = `발생률 ${discrepancyRate}% (신청 대비 실물 차이)`;
@@ -3466,67 +3511,114 @@
         const amtDiff = curAmt - prevAmt;
         const cntSign = cntDiff > 0 ? '+' : '';
         const amtSign = amtDiff > 0 ? '+' : '';
-        const cntCls = cntDiff > 0 ? 'text-rose-600' : (cntDiff < 0 ? 'text-emerald-600' : 'text-slate-500');
+        const cntPct = prevCnt > 0 ? Math.round((cntDiff / prevCnt) * 100) : (curCnt > 0 ? 100 : 0);
+        const amtPct = prevAmt > 0 ? Math.round((amtDiff / prevAmt) * 100) : (curAmt > 0 ? 100 : 0);
+        const cntBadgeCls = cntDiff > 0 ? 'bg-rose-50 text-rose-600' : (cntDiff < 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500');
         const amtCls = amtDiff > 0 ? 'text-rose-600' : (amtDiff < 0 ? 'text-emerald-600' : 'text-slate-500');
+        const avgCurAmt = curCnt > 0 ? Math.round(curAmt / curCnt) : 0;
+        const listErpCnt = (returns || []).filter(r => r.status === 'ERP_REGISTERED').length;
+        const listErpPct = (returns && returns.length > 0) ? Math.round((listErpCnt / returns.length) * 100) : 0;
 
         momEl.innerHTML = `
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-            <div>
-              <div class="text-[11px] text-slate-400">이번 달 (${curYm})</div>
-              <div class="text-sm font-bold text-slate-900 mt-0.5">${curCnt}건 · ${curAmt.toLocaleString()}원</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-3.5 rounded-xl bg-slate-900 text-white space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[10.5px] text-slate-300 font-semibold">이번 달 (${curYm})</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${cntBadgeCls}">${cntDiff > 0 ? '▲' : (cntDiff < 0 ? '▼' : '-')} ${cntSign}${cntPct}%</span>
+              </div>
+              <div class="text-lg font-black tabular-nums">${curCnt}건</div>
+              <div class="text-[11px] text-slate-300 font-semibold tabular-nums">${curAmt.toLocaleString()}원</div>
             </div>
-            <div class="text-right">
-              <div class="text-[11px] text-slate-400">전월 대비</div>
-              <div class="text-xs font-bold ${cntCls} mt-0.5">${cntSign}${cntDiff}건 (<span class="${amtCls}">${amtSign}${amtDiff.toLocaleString()}원</span>)</div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 space-y-1">
+              <div class="text-[10.5px] text-slate-400 font-semibold">지난 달 (${prevYm})</div>
+              <div class="text-lg font-black text-slate-800 tabular-nums">${prevCnt}건</div>
+              <div class="text-[11px] text-slate-500 font-semibold tabular-nums">${prevAmt.toLocaleString()}원</div>
             </div>
           </div>
-          <div class="p-3 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between">
-            <div>
-              <div class="text-[11px] text-slate-400">지난 달 (${prevYm})</div>
-              <div class="text-sm font-semibold text-slate-700 mt-0.5">${prevCnt}건 · ${prevAmt.toLocaleString()}원</div>
+          <div class="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70 flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-slate-500">전월 대비 증감</span>
+            <span class="text-xs font-bold tabular-nums ${amtCls}">${cntSign}${cntDiff}건 · ${amtSign}${amtDiff.toLocaleString()}원 (${amtSign}${amtPct}%)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-2.5 rounded-xl border border-slate-200/80 bg-white">
+              <div class="text-[10.5px] text-slate-400 font-medium">건당 평균 반품액</div>
+              <div class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">${avgCurAmt.toLocaleString()}원</div>
             </div>
-            <button type="button" onclick="setReportSubPage('STORES')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">센터·지점 보기</button>
+            <div class="p-2.5 rounded-xl border border-slate-200/80 bg-white flex items-center justify-between">
+              <div>
+                <div class="text-[10.5px] text-slate-400 font-medium">ERP 마감률</div>
+                <div class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">${listErpPct}%</div>
+              </div>
+              <button type="button" onclick="setReportSubPage('STORES')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10.5px] font-semibold transition">상세</button>
+            </div>
           </div>
         `;
       }
 
       if (hiEl) {
         if (!returns || returns.length === 0) {
-          hiEl.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center bg-slate-50 rounded-xl">선택한 기간에 반품 내역이 없습니다.</div>';
-          return;
-        }
-        const itemMap = new Map();
-        returns.forEach(r => {
-          const items = (r.items && r.items.length > 0) ? r.items : [{ itemName: '기타품목', requestedQty: 1 }];
-          const photoCnt = (r.photos || []).length;
-          items.forEach(it => {
-            const name = normalizePorkItemName(it.itemName || it.name || '기타품목');
-            if (!itemMap.has(name)) itemMap.set(name, { name, count: 0, amount: 0, photos: 0 });
-            const g = itemMap.get(name);
-            g.count++;
-            g.amount += calcItemAmount(it, r.status);
-            g.photos += photoCnt;
+          hiEl.innerHTML = '<div class="text-xs text-slate-400 py-8 text-center bg-slate-50 rounded-xl">선택한 기간에 반품 내역이 없습니다.</div>';
+        } else {
+          const itemMap = new Map();
+          const storeMap = new Map();
+          let pendingCnt = 0;
+          let totalHighlightAmt = 0;
+          returns.forEach(r => {
+            if (r.status === 'PENDING' || r.status === 'REVIEW_REQUESTED') pendingCnt++;
+            const sName = r.storeName || '미지정';
+            storeMap.set(sName, (storeMap.get(sName) || 0) + 1);
+            const items = (r.items && r.items.length > 0) ? r.items : [{ itemName: '기타품목', requestedQty: 1 }];
+            const photoCnt = (r.photos || []).length;
+            items.forEach(it => {
+              const name = normalizePorkItemName(it.itemName || it.name || '기타품목');
+              const amt = calcItemAmount(it, r.status);
+              totalHighlightAmt += amt;
+              if (!itemMap.has(name)) itemMap.set(name, { name, count: 0, amount: 0, photos: 0 });
+              const g = itemMap.get(name);
+              g.count++;
+              g.amount += amt;
+              g.photos += photoCnt;
+            });
           });
-        });
-        const topItems = Array.from(itemMap.values()).sort((a, b) => b.amount - a.amount || b.count - a.count).slice(0, 4);
-        hiEl.innerHTML = topItems.map((it, idx) => {
-          const safeName = it.name.replace(/'/g, "\\'");
-          return `
-            <div class="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <span class="w-5 h-5 rounded-md bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
-                <div class="min-w-0">
-                  <div class="font-bold text-slate-900 truncate">${it.name}</div>
-                  <div class="text-[11px] text-slate-400">${it.count}건 · ${it.amount.toLocaleString()}원</div>
-                </div>
+          const topStore = Array.from(storeMap.entries()).sort((a, b) => b[1] - a[1])[0];
+          const topItems = Array.from(itemMap.values()).sort((a, b) => b.amount - a.amount || b.count - a.count).slice(0, 4);
+          const insightBar = `
+            <div class="grid grid-cols-2 gap-2.5 pb-1">
+              <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+                <span class="text-[11px] text-slate-500 font-medium">최다 반품 매장</span>
+                <span class="text-xs font-bold text-slate-900 truncate max-w-[140px]">${topStore ? `${topStore[0]} (${topStore[1]}건)` : '-'}</span>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                ${it.photos > 0 ? `<button type="button" onclick="openReportPhotosModal('ITEM', '${safeName}')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition">사진 ${it.photos}</button>` : ''}
-                <button type="button" onclick="openGalleryByItem('${safeName}')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition">조회</button>
+              <div class="px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/70 flex items-center justify-between">
+                <span class="text-[11px] text-amber-800 font-medium">승인·검토 대기</span>
+                <span class="text-xs font-bold text-amber-900 tabular-nums">${pendingCnt}건</span>
               </div>
             </div>
           `;
-        }).join('');
+          hiEl.innerHTML = insightBar + topItems.map((it, idx) => {
+            const safeName = it.name.replace(/'/g, "\\'");
+            const sharePct = totalHighlightAmt > 0 ? Math.round((it.amount / totalHighlightAmt) * 100) : 0;
+            return `
+              <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 space-y-1.5">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span class="w-5 h-5 rounded-md bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                    <div class="min-w-0 flex-1">
+                      <div class="font-bold text-slate-900 truncate">${it.name}</div>
+                      <div class="text-[11px] text-slate-500 tabular-nums">${it.count}건 · ${it.amount.toLocaleString()}원 <span class="text-slate-400">(${sharePct}%)</span></div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${it.photos > 0 ? `<button type="button" onclick="openReportPhotosModal('ITEM', '${safeName}')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition">사진 ${it.photos}</button>` : ''}
+                    <button type="button" onclick="openGalleryByItem('${safeName}')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition">조회</button>
+                  </div>
+                </div>
+                <div class="w-full h-1 rounded-full bg-slate-200/70 overflow-hidden">
+                  <div class="h-full rounded-full bg-slate-900" style="width: ${Math.max(sharePct, 4)}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
       }
 
       const tabRpt = document.getElementById('tab-REPORT');
