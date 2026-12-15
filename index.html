@@ -497,7 +497,7 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="md:col-span-2 relative">
               <label class="block text-xs font-medium text-slate-500 mb-1.5">가맹점 검색</label>
-              <input id="regStoreInput" oninput="handleStoreSearch(this.value); saveRegDraft(false);" onfocus="handleStoreSearch(this.value)" type="text" placeholder="가맹점명 입력 (예: 강남역점, 동탄, 대구...)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-slate-900 outline-none text-sm font-medium transition" />
+              <input id="regStoreInput" oninput="handleStoreSearch(this.value); saveRegDraft(false);" onchange="applyLatestStoreStoragePhotos(this.value)" onfocus="handleStoreSearch(this.value)" type="text" placeholder="가맹점명 입력 (예: 강남역점, 동탄, 대구...)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-slate-900 outline-none text-sm font-medium transition" />
               <div id="storeDropdown" class="absolute z-30 mt-1.5 w-full bg-white rounded-2xl shadow-xl border border-slate-200/80 max-h-56 overflow-y-auto divide-y divide-slate-100 hidden"></div>
             </div>
             <div>
@@ -613,7 +613,10 @@
         <!-- 5. 반품보관장소 이미지 첨부 (선택, 최대 10장) -->
         <div class="surface-card rounded-xl p-3.5 sm:p-4 space-y-2.5">
           <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h3 class="font-semibold text-slate-900 text-sm">5. 반품보관장소 이미지 <span class="text-xs font-medium text-slate-400 ml-1">(선택)</span></h3>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="font-semibold text-slate-900 text-sm">5. 반품보관장소 이미지 <span class="text-xs font-medium text-slate-400 ml-1">(선택)</span></h3>
+              <span id="storagePhotoAutoBadge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">이전 등록 자동 불러옴</span>
+            </div>
             <span id="storagePhotoCounterBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0 / 10장</span>
           </div>
 
@@ -6280,11 +6283,41 @@ function renderRegistrationStatic() {
       dd.classList.remove('hidden');
     }
 
+    function applyLatestStoreStoragePhotos(storeName) {
+      if (state.editingReturnId) return;
+      const targetName = String(storeName || '').trim();
+      if (!targetName) return;
+      if (state.regStoragePhotos && state.regStoragePhotos.length > 0 && !state._storagePhotosAutoLoaded) return;
+
+      let latestRet = null;
+      let latestMs = -1;
+      (state.returns || []).forEach(r => {
+        if (String(r.storeName || '').trim() !== targetName) return;
+        const pics = (r.locationPhotos && r.locationPhotos.length > 0) ? r.locationPhotos : (r.storagePhotos || []);
+        if (!pics || pics.length === 0) return;
+        const ms = new Date(r.createdAt || 0).getTime() || 0;
+        if (ms >= latestMs) {
+          latestMs = ms;
+          latestRet = pics;
+        }
+      });
+
+      if (latestRet && latestRet.length > 0) {
+        state.regStoragePhotos = latestRet.slice(0, 10);
+        state._storagePhotosAutoLoaded = true;
+      } else if (state._storagePhotosAutoLoaded) {
+        state.regStoragePhotos = [];
+        state._storagePhotosAutoLoaded = false;
+      }
+      renderRegStoragePhotos();
+    }
+
     function pickStore(code, name, center) {
       state.regSelectedStore = { code, name, center };
       document.getElementById('regStoreInput').value = name;
       document.getElementById('regCenterSelect').value = center;
       document.getElementById('storeDropdown').classList.add('hidden');
+      applyLatestStoreStoragePhotos(name);
       saveRegDraft(false);
     }
 
@@ -6760,6 +6793,7 @@ function renderRegistrationStatic() {
       showLoading('사진 압축 중...');
       const compressedList = await Promise.all(files.map(file => compressPhoto(file)));
       compressedList.forEach(c => { if (c) state.regStoragePhotos.push(c); });
+      state._storagePhotosAutoLoaded = false;
       hideLoading();
       renderRegStoragePhotos();
       saveRegDraft(false);
@@ -6767,8 +6801,10 @@ function renderRegistrationStatic() {
 
     function renderRegStoragePhotos() {
       const badge = document.getElementById('storagePhotoCounterBadge');
+      const autoBadge = document.getElementById('storagePhotoAutoBadge');
       const grid = document.getElementById('storagePhotoPreviewGrid');
       if (badge) badge.innerText = `${state.regStoragePhotos.length} / 10장`;
+      if (autoBadge) autoBadge.classList.toggle('hidden', !(state._storagePhotosAutoLoaded && state.regStoragePhotos.length > 0));
       if (!grid) return;
       if (state.regStoragePhotos.length === 0) { grid.innerHTML = ''; return; }
       grid.innerHTML = state.regStoragePhotos.map((src, idx) => `<div onclick="openRegPhotoZoom('storage', ${idx})" class="group relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100 cursor-zoom-in">
@@ -6777,7 +6813,12 @@ function renderRegistrationStatic() {
       </div>`).join('');
     }
 
-    function removeRegStoragePhoto(idx) { state.regStoragePhotos.splice(idx, 1); renderRegStoragePhotos(); saveRegDraft(false); }
+    function removeRegStoragePhoto(idx) {
+      state.regStoragePhotos.splice(idx, 1);
+      state._storagePhotosAutoLoaded = false;
+      renderRegStoragePhotos();
+      saveRegDraft(false);
+    }
 
     function startEditReturn(returnId) {
       const ret = state.returns.find(r => r.id === returnId);
@@ -7419,6 +7460,7 @@ function renderRegistrationStatic() {
       state.regPhotos = [];
       state.regPhotoHashes = [];
       state.regStoragePhotos = [];
+      state._storagePhotosAutoLoaded = false;
       const storeInput = document.getElementById('regStoreInput');
       const memoInput = document.getElementById('regMemoInput');
       if (storeInput) storeInput.value = '';
