@@ -352,12 +352,14 @@ function getMasterDataCached_(ss) {
   const userSheet = ss.getSheetByName(SHEET_NAMES.USERS);
   const users = [];
   if (userSheet && userSheet.getLastRow() >= 2) {
-    const rows = userSheet.getRange(2, 1, userSheet.getLastRow() - 1, 12).getValues();
+    const rows = userSheet.getRange(2, 1, userSheet.getLastRow() - 1, 13).getValues();
     rows.forEach(r => {
       if (!r[0] || !r[2]) return;
       const isAdm = String(r[9] || 'N').toUpperCase() === 'Y';
       const rawRpt = String(r[11] ?? '').trim().toUpperCase();
       const hasRpt = rawRpt === '' ? isAdm : rawRpt === 'Y';
+      const rawStart = String(r[12] ?? '').trim().toUpperCase();
+      const startTab = (rawStart === 'DASHBOARD' || rawStart === '목록' || rawStart === '반품목록') ? 'DASHBOARD' : 'REGISTER';
       users.push({
         id: String(r[0]).trim(),
         pin: String(r[1] || '1234').trim(),
@@ -370,6 +372,7 @@ function getMasterDataCached_(ss) {
         canErp: String(r[8] || 'N').toUpperCase() === 'Y',
         canAdmin: isAdm,
         canReport: hasRpt,
+        startTab: startTab,
         active: String(r[10] || 'Y').toUpperCase() !== 'N'
       });
     });
@@ -965,8 +968,9 @@ function apiSaveUsers(usersList) {
       userSheet = ss.getSheetByName(SHEET_NAMES.USERS);
     }
     userSheet.getRange(1, 12).setValue('리포트열람(Y/N)');
+    userSheet.getRange(1, 13).setValue('시작화면');
     if (userSheet.getLastRow() >= 2) {
-      userSheet.getRange(2, 1, userSheet.getLastRow() - 1, 12).clearContent();
+      userSheet.getRange(2, 1, userSheet.getLastRow() - 1, 13).clearContent();
     }
     const rows = usersList.map(u => [
       String(u.id || '').trim(),
@@ -980,10 +984,11 @@ function apiSaveUsers(usersList) {
       u.canErp ? 'Y' : 'N',
       u.canAdmin ? 'Y' : 'N',
       u.active !== false ? 'Y' : 'N',
-      (u.canReport !== undefined ? u.canReport : u.canAdmin) ? 'Y' : 'N'
+      (u.canReport !== undefined ? u.canReport : u.canAdmin) ? 'Y' : 'N',
+      u.startTab === 'DASHBOARD' ? 'DASHBOARD' : 'REGISTER'
     ]);
     if (rows.length > 0) {
-      userSheet.getRange(2, 1, rows.length, 12).setValues(rows);
+      userSheet.getRange(2, 1, rows.length, 13).setValues(rows);
     }
     SpreadsheetApp.flush();
     invalidateMasterCache_();
