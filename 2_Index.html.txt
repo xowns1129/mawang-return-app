@@ -6403,13 +6403,25 @@ function renderRegistrationStatic() {
       });
     }
 
+    function openRegPhotoZoom(kind, idx) {
+      const arr = kind === 'storage' ? (state.regStoragePhotos || []) : (state.regPhotos || []);
+      const src = arr[idx];
+      if (!src) return;
+      const storeName = (document.getElementById('regStoreInput')?.value || '').trim() || '신규 반품 작성 중';
+      const itemName = (state.regLineItems && state.regLineItems[0])
+        ? normalizePorkItemName(state.regLineItems[0].itemName || '반품 품목')
+        : (kind === 'storage' ? '반품보관장소 이미지' : '반품 이미지');
+      const label = kind === 'storage' ? `보관장소 ${idx + 1}/${arr.length}` : `반품사진 ${idx + 1}/${arr.length}`;
+      openReportLightbox(src, storeName, itemName, label, '', '');
+    }
+
     function renderRegPhotos() {
       document.getElementById('photoCounterBadge').innerText = `${state.regPhotos.length} / 30장`;
       const grid = document.getElementById('photoPreviewGrid');
       if (state.regPhotos.length === 0) { grid.innerHTML = ''; return; }
-      grid.innerHTML = state.regPhotos.map((src, idx) => `<div class="relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-        <img src="${src}" class="w-full h-full object-cover" />
-        <button type="button" onclick="removeRegPhoto(${idx})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white text-xs font-bold">✕</button>
+      grid.innerHTML = state.regPhotos.map((src, idx) => `<div onclick="openRegPhotoZoom('main', ${idx})" class="group relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100 cursor-zoom-in">
+        <img src="${src}" class="w-full h-full object-cover transition group-hover:scale-105" />
+        <button type="button" onclick="event.stopPropagation(); removeRegPhoto(${idx})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white text-xs font-bold">✕</button>
       </div>`).join('');
     }
 
@@ -6439,9 +6451,9 @@ function renderRegistrationStatic() {
       if (badge) badge.innerText = `${state.regStoragePhotos.length} / 10장`;
       if (!grid) return;
       if (state.regStoragePhotos.length === 0) { grid.innerHTML = ''; return; }
-      grid.innerHTML = state.regStoragePhotos.map((src, idx) => `<div class="relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-        <img src="${src}" class="w-full h-full object-cover" />
-        <button type="button" onclick="removeRegStoragePhoto(${idx})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white text-xs font-bold">✕</button>
+      grid.innerHTML = state.regStoragePhotos.map((src, idx) => `<div onclick="openRegPhotoZoom('storage', ${idx})" class="group relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100 cursor-zoom-in">
+        <img src="${src}" class="w-full h-full object-cover transition group-hover:scale-105" />
+        <button type="button" onclick="event.stopPropagation(); removeRegStoragePhoto(${idx})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white text-xs font-bold">✕</button>
       </div>`).join('');
     }
 
