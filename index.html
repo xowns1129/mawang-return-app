@@ -2304,18 +2304,22 @@
 
       refreshFromGoogleSheet(false);
 
-      // 서비스 워커 등록 (PWA 전체화면 앱 지원)
+      // 서비스 워커 등록 (PWA 전체화면 앱 지원 + 항상 최신 sw.js 확인)
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW reg error:', err));
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+          .then(reg => { try { reg.update(); } catch (e) {} })
+          .catch(err => console.log('SW reg error:', err));
       }
       updateApiStatusUI();
 
       setInterval(() => {
         if (state.isLoggedIn) refreshFromGoogleSheet(false);
 
-      // 서비스 워커 등록 (PWA 전체화면 앱 지원)
+      // 서비스 워커 등록 (PWA 전체화면 앱 지원 + 항상 최신 sw.js 확인)
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW reg error:', err));
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+          .then(reg => { try { reg.update(); } catch (e) {} })
+          .catch(err => console.log('SW reg error:', err));
       }
       updateApiStatusUI();
 
@@ -7077,32 +7081,36 @@ function renderRegistrationStatic() {
     }
 
     function createReturnAsync(payload) {
-      return new Promise((resolve, reject) => {
-        if (isGasEnv) {
+      if (isGasEnv) {
+        return new Promise((resolve, reject) => {
           google.script.run
             .withSuccessHandler(res => resolve(res))
             .withFailureHandler(err => reject(err))
             .apiCreateReturn(payload);
-        } else {
-          setTimeout(() => {
-            const newId = 'RT-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(state.returns.length + 1).padStart(3, '0');
-            const newRet = { ...payload, id: newId, createdAt: new Date().toISOString(), status: 'PENDING' };
-            state.returns.unshift(newRet);
-            const newNotif = {
-              id: 'notif-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-              createdAt: new Date().toISOString(),
-              type: 'RETURN_REGISTERED',
-              returnId: newId,
-              storeName: payload.storeName,
-              center: payload.center,
-              title: `🔔 [반품 접수 완료] ${payload.storeName} (${payload.center})`,
-              message: `${payload.requesterName}님이 반품을 등록했습니다. 사유: ${payload.reasonLabel}`,
-              comment: payload.requesterMemo
-            };
-            state.notifications.unshift(newNotif);
-            resolve({ returns: state.returns, notifications: state.notifications, createdId: newId });
-          }, 220);
-        }
+        });
+      }
+      if (typeof callGasApi === 'function') {
+        return callGasApi('createReturn', payload);
+      }
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          const newId = 'RT-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(state.returns.length + 1).padStart(3, '0');
+          const newRet = { ...payload, id: newId, createdAt: new Date().toISOString(), status: 'PENDING' };
+          state.returns.unshift(newRet);
+          const newNotif = {
+            id: 'notif-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            createdAt: new Date().toISOString(),
+            type: 'RETURN_REGISTERED',
+            returnId: newId,
+            storeName: payload.storeName,
+            center: payload.center,
+            title: `🔔 [반품 접수 완료] ${payload.storeName} (${payload.center})`,
+            message: `${payload.requesterName}님이 반품을 등록했습니다. 사유: ${payload.reasonLabel}`,
+            comment: payload.requesterMemo
+          };
+          state.notifications.unshift(newNotif);
+          resolve({ returns: state.returns, notifications: state.notifications, createdId: newId });
+        }, 220);
       });
     }
 
@@ -7278,7 +7286,7 @@ function renderRegistrationStatic() {
             storagePhotos: state.regStoragePhotos
           };
           lastRes = await createReturnAsync(payload);
-          if (isGasEnv && lastRes && lastRes.createdReturn) {
+          if ((isGasEnv || typeof callGasApi === 'function') && lastRes && lastRes.createdReturn) {
             state.returns.unshift(lastRes.createdReturn);
             if (lastRes.createdNotif) state.notifications.unshift(lastRes.createdNotif);
           }
@@ -7287,13 +7295,19 @@ function renderRegistrationStatic() {
 
         hideLoading();
         resetRegForm();
-        if (isGasEnv && lastRes && Array.isArray(lastRes.returns)) {
+        if ((isGasEnv || typeof callGasApi === 'function') && lastRes && Array.isArray(lastRes.returns)) {
           applyServerData(lastRes, false);
         } else {
           saveLocalPreview();
           renderAll();
         }
         switchTab('DASHBOARD');
+        showCustomDialog(
+          successCount > 1
+            ? `[${storeNameInput}] 총 ${successCount}건의 반품이 정상 등록되었습니다.`
+            : `[${storeNameInput}] 반품이 정상적으로 등록되었습니다.`,
+          '반품 등록 완료'
+        );
       } catch (err) {
         hideLoading();
         if (successCount > 0) {
@@ -8135,6 +8149,13 @@ function renderRegistrationStatic() {
             .withFailureHandler((err) => { showCustomDialog('계정 저장 오류: ' + err.message); })
             .apiSaveUsers(state.users);
         }, 300);
+      } else if (typeof callGasApi === 'function') {
+        if (_userSyncTimer) clearTimeout(_userSyncTimer);
+        _userSyncTimer = setTimeout(() => {
+          callGasApi('saveUsers', state.users)
+            .then(res => { if (res && Array.isArray(res.users)) applyServerData(res, false); })
+            .catch(err => { showCustomDialog('계정 저장 오류: ' + err.message); });
+        }, 300);
       }
     }
 
@@ -8264,6 +8285,10 @@ function renderRegistrationStatic() {
           .withSuccessHandler((res) => { if (res && Array.isArray(res.items)) applyServerData(res, false); })
           .withFailureHandler((err) => { showCustomDialog('품목 삭제 오류: ' + err.message); })
           .apiDeleteItem(code);
+      } else if (typeof callGasApi === 'function') {
+        callGasApi('deleteItem', code)
+          .then(res => { if (res && Array.isArray(res.items)) applyServerData(res, false); })
+          .catch(err => { showCustomDialog('품목 삭제 오류: ' + err.message); });
       }
     }
 
@@ -8281,6 +8306,12 @@ function renderRegistrationStatic() {
           .withSuccessHandler((res) => { if (isBulk) hideLoading(); if (res && Array.isArray(res.items)) applyServerData(res, false); })
           .withFailureHandler((err) => { if (isBulk) hideLoading(); showCustomDialog('품목 저장 오류: ' + err.message); })
           .apiBulkUpsertItems(newItemsArray);
+      } else if (typeof callGasApi === 'function') {
+        const isBulk = newItemsArray.length > 20;
+        if (isBulk) showLoading(`품목 ${newItemsArray.length}개 저장 중`);
+        callGasApi('bulkUpsertItems', newItemsArray)
+          .then(res => { if (isBulk) hideLoading(); if (res && Array.isArray(res.items)) applyServerData(res, false); })
+          .catch(err => { if (isBulk) hideLoading(); showCustomDialog('품목 저장 오류: ' + err.message); });
       }
     }
 
@@ -8375,6 +8406,10 @@ function renderRegistrationStatic() {
           .withSuccessHandler((res) => { if (res && Array.isArray(res.reasons)) applyServerData(res, false); })
           .withFailureHandler((err) => { showCustomDialog('사유 저장 오류: ' + err.message); })
           .apiSaveReasons(state.reasons);
+      } else if (typeof callGasApi === 'function') {
+        callGasApi('saveReasons', state.reasons)
+          .then(res => { if (res && Array.isArray(res.reasons)) applyServerData(res, false); })
+          .catch(err => { showCustomDialog('사유 저장 오류: ' + err.message); });
       }
     }
 
