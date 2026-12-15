@@ -7609,16 +7609,18 @@ function renderRegistrationStatic() {
       syncUsersToSheet();
     }
 
+    let _userSyncTimer = null;
     function syncUsersToSheet() {
       renderAll();
+      saveLocalPreview();
       if (isGasEnv) {
-        showLoading('구글 스프레드시트 [사용자계정관리] 탭에 계정 및 권한을 저장 중...');
-        google.script.run
-          .withSuccessHandler((res) => { hideLoading(); applyServerData(res, false); })
-          .withFailureHandler((err) => { hideLoading(); showCustomDialog('계정 저장 오류: ' + err.message); })
-          .apiSaveUsers(state.users);
-      } else {
-        saveLocalPreview();
+        if (_userSyncTimer) clearTimeout(_userSyncTimer);
+        _userSyncTimer = setTimeout(() => {
+          google.script.run
+            .withSuccessHandler((res) => { if (res && Array.isArray(res.users)) applyServerData(res, false); })
+            .withFailureHandler((err) => { showCustomDialog('계정 저장 오류: ' + err.message); })
+            .apiSaveUsers(state.users);
+        }, 300);
       }
     }
 
@@ -7740,14 +7742,12 @@ function renderRegistrationStatic() {
     async function deleteItemFromUI(code) {
       state.items = state.items.filter(it => String(it.code) !== String(code));
       renderAll();
+      saveLocalPreview();
       if (isGasEnv) {
-        showLoading('품목 삭제 중');
         google.script.run
-          .withSuccessHandler((res) => { hideLoading(); applyServerData(res, false); })
-          .withFailureHandler(() => hideLoading())
+          .withSuccessHandler((res) => { if (res && Array.isArray(res.items)) applyServerData(res, false); })
+          .withFailureHandler((err) => { showCustomDialog('품목 삭제 오류: ' + err.message); })
           .apiDeleteItem(code);
-      } else {
-        saveLocalPreview();
       }
     }
 
@@ -7756,15 +7756,15 @@ function renderRegistrationStatic() {
       newItemsArray.forEach(ni => map.set(String(ni.code), ni));
       state.items = Array.from(map.values());
       renderAll();
+      saveLocalPreview();
 
       if (isGasEnv) {
-        showLoading(`품목 ${newItemsArray.length}개 저장 중`);
+        const isBulk = newItemsArray.length > 20;
+        if (isBulk) showLoading(`품목 ${newItemsArray.length}개 저장 중`);
         google.script.run
-          .withSuccessHandler((res) => { hideLoading(); applyServerData(res, false); })
-          .withFailureHandler((err) => { hideLoading(); showCustomDialog('품목 저장 오류: ' + err.message); })
+          .withSuccessHandler((res) => { if (isBulk) hideLoading(); if (res && Array.isArray(res.items)) applyServerData(res, false); })
+          .withFailureHandler((err) => { if (isBulk) hideLoading(); showCustomDialog('품목 저장 오류: ' + err.message); })
           .apiBulkUpsertItems(newItemsArray);
-      } else {
-        saveLocalPreview();
       }
     }
 
@@ -7853,14 +7853,12 @@ function renderRegistrationStatic() {
 
     async function syncReasonsToSheet() {
       renderAll();
+      saveLocalPreview();
       if (isGasEnv) {
-        showLoading('사유 저장 중');
         google.script.run
-          .withSuccessHandler((res) => { hideLoading(); applyServerData(res, false); })
-          .withFailureHandler(() => hideLoading())
+          .withSuccessHandler((res) => { if (res && Array.isArray(res.reasons)) applyServerData(res, false); })
+          .withFailureHandler((err) => { showCustomDialog('사유 저장 오류: ' + err.message); })
           .apiSaveReasons(state.reasons);
-      } else {
-        saveLocalPreview();
       }
     }
 

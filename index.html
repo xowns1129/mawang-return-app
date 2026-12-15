@@ -7936,17 +7936,18 @@ function renderRegistrationStatic() {
       syncUsersToSheet();
     }
 
-    async function syncUsersToSheet() {
+    let _userSyncTimer = null;
+    function syncUsersToSheet() {
       renderAll();
-      showLoading('구글 스프레드시트 [사용자계정관리] 탭에 계정 및 권한을 저장 중...');
-      try {
-        const res = await callGasApi('saveUsers', state.users);
-        hideLoading();
-        applyServerData(res, false);
-        showToast({ title: '👤 계정 저장 완료', message: '계정 및 세부 권한이 구글 시트에 안전하게 저장되었습니다.' });
-      } catch (err) {
-        hideLoading();
-        showCustomDialog('계정 저장 오류: ' + err.message, '저장 오류');
+      saveLocalPreview();
+      if (isGasEnv) {
+        if (_userSyncTimer) clearTimeout(_userSyncTimer);
+        _userSyncTimer = setTimeout(() => {
+          google.script.run
+            .withSuccessHandler((res) => { if (res && Array.isArray(res.users)) applyServerData(res, false); })
+            .withFailureHandler((err) => { showCustomDialog('계정 저장 오류: ' + err.message); })
+            .apiSaveUsers(state.users);
+        }, 300);
       }
     }
 
@@ -8068,14 +8069,12 @@ function renderRegistrationStatic() {
     async function deleteItemFromUI(code) {
       state.items = state.items.filter(it => String(it.code) !== String(code));
       renderAll();
-      showLoading('품목 삭제 중');
-      try {
-        const res = await callGasApi('deleteItem', code);
-        hideLoading();
-        applyServerData(res, false);
-      } catch (err) {
-        hideLoading();
-        showCustomDialog('품목 삭제 실패: ' + err.message, '오류');
+      saveLocalPreview();
+      if (isGasEnv) {
+        google.script.run
+          .withSuccessHandler((res) => { if (res && Array.isArray(res.items)) applyServerData(res, false); })
+          .withFailureHandler((err) => { showCustomDialog('품목 삭제 오류: ' + err.message); })
+          .apiDeleteItem(code);
       }
     }
 
@@ -8084,16 +8083,15 @@ function renderRegistrationStatic() {
       newItemsArray.forEach(ni => map.set(String(ni.code), ni));
       state.items = Array.from(map.values());
       renderAll();
+      saveLocalPreview();
 
-      showLoading(`품목 ${newItemsArray.length}개 저장 중`);
-      try {
-        const res = await callGasApi('bulkUpsertItems', newItemsArray);
-        hideLoading();
-        applyServerData(res, false);
-        showCustomDialog(`${newItemsArray.length}개 품목이 성공적으로 반영되었습니다.`, '품목 저장 완료');
-      } catch (err) {
-        hideLoading();
-        showCustomDialog('품목 저장 오류: ' + err.message, '저장 오류');
+      if (isGasEnv) {
+        const isBulk = newItemsArray.length > 20;
+        if (isBulk) showLoading(`품목 ${newItemsArray.length}개 저장 중`);
+        google.script.run
+          .withSuccessHandler((res) => { if (isBulk) hideLoading(); if (res && Array.isArray(res.items)) applyServerData(res, false); })
+          .withFailureHandler((err) => { if (isBulk) hideLoading(); showCustomDialog('품목 저장 오류: ' + err.message); })
+          .apiBulkUpsertItems(newItemsArray);
       }
     }
 
@@ -8182,14 +8180,12 @@ function renderRegistrationStatic() {
 
     async function syncReasonsToSheet() {
       renderAll();
-      showLoading('사유 저장 중');
-      try {
-        const res = await callGasApi('saveReasons', state.reasons);
-        hideLoading();
-        applyServerData(res, false);
-      } catch (err) {
-        hideLoading();
-        showCustomDialog('사유 저장 실패: ' + err.message, '저장 오류');
+      saveLocalPreview();
+      if (isGasEnv) {
+        google.script.run
+          .withSuccessHandler((res) => { if (res && Array.isArray(res.reasons)) applyServerData(res, false); })
+          .withFailureHandler((err) => { showCustomDialog('사유 저장 오류: ' + err.message); })
+          .apiSaveReasons(state.reasons);
       }
     }
 

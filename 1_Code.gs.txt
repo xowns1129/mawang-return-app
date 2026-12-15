@@ -948,7 +948,7 @@ function apiDeleteReturn(payload) {
     retSheet.deleteRow(targetRowIdx);
     SpreadsheetApp.flush();
     invalidateMasterCache_();
-    return apiGetAppData();
+    return { ok: true };
   } finally {
     lock.releaseLock();
   }
@@ -987,7 +987,7 @@ function apiSaveUsers(usersList) {
     }
     SpreadsheetApp.flush();
     invalidateMasterCache_();
-    return apiGetAppData();
+    return { ok: true };
   } finally {
     lock.releaseLock();
   }
@@ -1049,8 +1049,8 @@ function apiBulkUpsertItems(newItemsList) {
       itemSheet.getRange(2, 1, finalRows.length, 6).setValues(finalRows);
     }
     SpreadsheetApp.flush();
-
-    return apiGetAppData();
+    invalidateMasterCache_();
+    return { ok: true };
   } finally {
     lock.releaseLock();
   }
@@ -1072,7 +1072,7 @@ function apiDeleteItem(itemCode) {
     }
     SpreadsheetApp.flush();
     invalidateMasterCache_();
-    return apiGetAppData();
+    return { ok: true };
   } finally {
     lock.releaseLock();
   }
@@ -1099,7 +1099,7 @@ function apiSaveReasons(reasonsList) {
     }
     SpreadsheetApp.flush();
     invalidateMasterCache_();
-    return apiGetAppData();
+    return { ok: true };
   } finally {
     lock.releaseLock();
   }
