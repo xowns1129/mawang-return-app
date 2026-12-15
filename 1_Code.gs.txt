@@ -79,6 +79,8 @@ function doPost(e) {
       result = reorganizeDrivePhotosByStore();
     } else if (action === 'randomizeNovDates') {
       result = randomizeNovDatesInSheet();
+    } else if (action === 'clearAllReturnBackdata') {
+      result = apiClearAllReturnBackdata(request.payload);
     } else {
       result = { error: 'Unknown action: ' + action };
     }
@@ -952,6 +954,35 @@ function apiDeleteReturn(payload) {
     SpreadsheetApp.flush();
     invalidateMasterCache_();
     return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiClearAllReturnBackdata(payload) {
+  if (!payload || payload.confirm !== 'CLEAR_ALL_RETURNS') {
+    throw new Error('초기화 확인 코드가 일치하지 않습니다.');
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = getTargetSpreadsheet();
+    const retSheet = ss.getSheetByName(SHEET_NAMES.RETURNS);
+    const notifSheet = ss.getSheetByName(SHEET_NAMES.NOTIFICATIONS);
+    let clearedReturns = 0;
+    let clearedNotifs = 0;
+
+    if (retSheet && retSheet.getLastRow() >= 2) {
+      clearedReturns = retSheet.getLastRow() - 1;
+      retSheet.getRange(2, 1, clearedReturns, retSheet.getMaxColumns()).clearContent();
+    }
+    if (notifSheet && notifSheet.getLastRow() >= 2) {
+      clearedNotifs = notifSheet.getLastRow() - 1;
+      notifSheet.getRange(2, 1, clearedNotifs, notifSheet.getMaxColumns()).clearContent();
+    }
+    SpreadsheetApp.flush();
+    invalidateMasterCache_();
+    return { ok: true, clearedReturns: clearedReturns, clearedNotifs: clearedNotifs };
   } finally {
     lock.releaseLock();
   }
