@@ -1273,7 +1273,7 @@
                       <h3 class="font-bold text-slate-900 text-sm">품목별 반품 상세 표</h3>
                       <span id="rptItemTotalBadge" class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold">0개 품목</span>
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-0.5">품목 행 또는 증빙사진 버튼을 누르면 세부 내역과 현장 사진을 확인할 수 있습니다.</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">품목 행을 누르면 사유별 세부 내역을 확인할 수 있습니다.</p>
                   </div>
                   <input id="rptItemStatSearch" type="text" oninput="renderReportItemStats()" placeholder="품목명 · 품목코드 검색..." class="w-full sm:w-60 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs outline-none focus:border-slate-900 transition" />
                 </div>
@@ -1289,7 +1289,6 @@
                         <th class="py-2.5 px-2.5 text-right font-semibold">회수수량</th>
                         <th class="py-2.5 px-3 text-right font-semibold">반품금액</th>
                         <th class="py-2.5 px-3.5 font-semibold">사유별 분포</th>
-                        <th class="py-2.5 px-2.5 text-center font-semibold">증빙사진</th>
                         <th class="py-2.5 px-3 text-center w-20 font-semibold">상세</th>
                       </tr>
                     </thead>
@@ -4652,7 +4651,7 @@
       if (badge) badge.innerText = sortedItems.length + '개 품목';
 
       if (sortedItems.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" class="py-12 text-center text-xs text-slate-400">조회 조건에 해당하는 품목 반품 내역이 없습니다.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="py-12 text-center text-xs text-slate-400">조회 조건에 해당하는 품목 반품 내역이 없습니다.</td></tr>';
         return;
       }
 
@@ -4713,13 +4712,6 @@
             <td class="py-2 px-2.5">
               <div class="flex flex-wrap gap-1">${reasonBadgesHtml}</div>
             </td>
-            <td class="py-2 px-1.5 text-center" onclick="event.stopPropagation()">
-              ${item.totalPhotos > 0 ? `
-                <button type="button" onclick="openReportPhotosModal('ITEM', '${safeItemKey}')" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-medium transition whitespace-nowrap">
-                  사진 ${item.totalPhotos}
-                </button>
-              ` : `<span class="text-slate-300 text-[11px]">-</span>`}
-            </td>
             <td class="py-2 px-2 text-center whitespace-nowrap">
               <button type="button" class="px-2 py-0.5 rounded text-[11px] font-medium ${isExpanded ? 'bg-slate-900 text-white' : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'}">
                 ${isExpanded ? '접기' : '상세'}
@@ -4750,25 +4742,13 @@
               </div>
               <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
                 <span>신청 ${rs.reqQty}${item.unit} · 회수 ${rs.colQty}${item.unit}</span>
-                ${rs.photoCount > 0 ? `
-                  <button type="button" onclick="event.stopPropagation(); openReportPhotosModal('ITEM_REASON', '${safeItemKey}__${safeR}')" class="px-1.5 py-0.5 rounded bg-slate-900 text-white font-semibold text-[10px]">
-                    사진 ${rs.photoCount}장
-                  </button>
-                ` : `<span class="text-slate-300">사진없음</span>`}
+                <span>${rs.count}건</span>
               </div>
             </div>
           `;
         }).join('');
 
         const entryRowsHtml = visibleEntries.map(e => {
-          const pCnt = (e.photos && e.photos.length) || 0;
-          const photoThumb = pCnt > 0
-            ? `<div class="flex items-center gap-1">
-                <img src="${e.photos[0]}" onclick="event.stopPropagation(); openPhotoLightbox('${e.photos[0]}')" class="w-7 h-7 rounded object-cover border border-slate-200 cursor-zoom-in hover:scale-105 transition" />
-                <span class="text-[10px] text-slate-400 font-medium">${pCnt}장</span>
-              </div>`
-            : `<span class="text-slate-300 text-xs">-</span>`;
-
           const memoText = [e.requesterMemo, e.collectionComment].filter(Boolean).join(' / ') || '-';
 
           return `
@@ -4785,7 +4765,6 @@
               </td>
               <td class="py-2 px-2 text-center">${getStatusBadgeHtml(e.status, e.hasDiscrepancy)}</td>
               <td class="py-2 px-2 text-slate-600 max-w-[200px] truncate text-[11px]" title="${memoText}">${memoText}</td>
-              <td class="py-2 px-2 text-center" onclick="event.stopPropagation()">${photoThumb}</td>
               <td class="py-2 px-2 text-center" onclick="event.stopPropagation()">
                 <button type="button" onclick="openActionModal('${e.returnId}')" class="px-2 py-0.5 rounded bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[10.5px] font-medium transition">전표보기</button>
               </td>
@@ -4810,7 +4789,7 @@
 
         const detailExpandedCardHtml = `
           <tr class="bg-slate-50/70 border-b border-slate-200/90">
-            <td colspan="9" class="p-4 sm:p-5 space-y-3.5">
+            <td colspan="8" class="p-4 sm:p-5 space-y-3.5">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white p-3 rounded-xl border border-slate-200/80">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-xs font-bold">${item.name}</span>
@@ -4819,11 +4798,6 @@
                   </span>
                 </div>
                 <div class="flex items-center gap-2">
-                  ${item.totalPhotos > 0 ? `
-                    <button type="button" onclick="openReportPhotosModal('ITEM', '${safeItemKey}')" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition">
-                      품목 전체 사진 (${item.totalPhotos}장)
-                    </button>
-                  ` : ''}
                   <button type="button" onclick="toggleReportItemDetail('${safeItemKey}')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium">닫기</button>
                 </div>
               </div>
@@ -4846,7 +4820,6 @@
                   <span class="text-xs font-bold text-slate-800">
                     [${item.name}] ${reasonFilter === 'ALL' ? '전체 사유' : `[${reasonFilter}]`} 상세 반품 내역 (${visibleEntries.length}건)
                   </span>
-                  <span class="text-[11px] text-slate-400">썸네일 클릭 시 원본 확대</span>
                 </div>
                 <div class="overflow-x-auto max-h-80">
                   <table class="w-full text-left border-collapse">
@@ -4858,7 +4831,6 @@
                         <th class="py-2 px-2 text-right">수량 / 반품금액</th>
                         <th class="py-2 px-2 text-center">상태</th>
                         <th class="py-2 px-2">메모 · 코멘트</th>
-                        <th class="py-2 px-2 text-center">증빙사진</th>
                         <th class="py-2 px-2 text-center">전표</th>
                       </tr>
                     </thead>
