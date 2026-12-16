@@ -7886,9 +7886,9 @@ function renderRegistrationStatic() {
         `;
       }
 
-      // [상태 2] 자체폐기 승인된 건
+      // [상태 2] 타부서 협조 검토요청 중인 건
       if (ret.status === 'REVIEW_REQUESTED') {
-        statusTimelineHtml += `
+        actionPanelHtml += `
           <div class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 text-xs space-y-1">
             <div class="font-bold text-indigo-900 flex items-center justify-between">
               <span>타부서 협조 검토요청 중 (${ret.reviewDept || '타부서'})</span>
