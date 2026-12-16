@@ -2057,6 +2057,12 @@
         if (!e.target.closest('#regItemInput') && !e.target.closest('#itemDropdown')) {
           document.getElementById('itemDropdown').classList.add('hidden');
         }
+        const liveToastEl = document.getElementById('liveToast');
+        if (liveToastEl && !liveToastEl.classList.contains('hidden') && !e.target.closest('#liveToast')) {
+          if (Date.now() - (window._lastToastShownAt || 0) > 150) {
+            hideToast();
+          }
+        }
       });
     });
 
@@ -2504,6 +2510,7 @@
       } else {
         commentEl.classList.add('hidden');
       }
+      window._lastToastShownAt = Date.now();
       document.getElementById('liveToast').dataset.returnId = notif.returnId || '';
       document.getElementById('liveToast').classList.remove('hidden');
     }
