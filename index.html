@@ -360,8 +360,8 @@
                     <button type="button" id="dashPeriodBtn-TODAY" onclick="setDashPeriod('TODAY')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">오늘</button>
                     <button type="button" id="dashPeriodBtn-3DAYS" onclick="setDashPeriod('3DAYS')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">3일</button>
                     <button type="button" id="dashPeriodBtn-7DAYS" onclick="setDashPeriod('7DAYS')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">7일</button>
-                    <button type="button" id="dashPeriodBtn-1MONTH" onclick="setDashPeriod('1MONTH')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">1개월</button>
-                    <button type="button" id="dashPeriodBtn-ALL" onclick="setDashPeriod('ALL')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-semibold transition bg-white text-slate-900 shadow-xs">전체</button>
+                    <button type="button" id="dashPeriodBtn-1MONTH" onclick="setDashPeriod('1MONTH')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-bold transition bg-white text-slate-900 shadow-xs">1개월</button>
+                    <button type="button" id="dashPeriodBtn-ALL" onclick="setDashPeriod('ALL')" class="flex-1 sm:flex-initial h-7 px-2.5 rounded-lg text-[11px] font-medium transition text-slate-500 hover:text-slate-900">전체</button>
                   </div>
                   <div class="h-9 w-full sm:w-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:flex items-center gap-1.5 bg-slate-50/70 border border-slate-200 rounded-xl px-3">
                     <input type="date" id="dashDateFrom" onchange="handleDashCustomDate()" class="w-full min-w-0 bg-transparent font-mono font-medium text-[11px] text-slate-700 outline-none" />
@@ -1562,7 +1562,7 @@
       adminSubTab: 'USERS',
       selectedCenterFilter: '전체센터',
       selectedStatusFilter: 'ALL',
-      dashPeriod: 'ALL',
+      dashPeriod: '1MONTH',
       dashDateFrom: '',
       dashDateTo: '',
       pendingDeleteReturnId: null,
@@ -2347,7 +2347,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      setDashPeriod('ALL', true);
+      setDashPeriod('1MONTH', true);
       setReportPeriod('MONTH', true);
       // 초기 로컬 폴백 데이터 즉시 세팅 후 구글 시트 백그라운드 동기화
       const fallback = getLocalFallbackData();
