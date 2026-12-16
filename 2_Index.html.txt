@@ -2085,7 +2085,8 @@
           if (creds.autoLogin) {
             const found = state.users.find(u => u.id.toLowerCase() === String(creds.id).toLowerCase() && String(u.pin || '1234') === String(creds.pin));
             if (found) {
-              completeLoginSuccess(found);
+              const userWithStart = (!found.startTab && creds.startTab) ? { ...found, startTab: creds.startTab } : found;
+              completeLoginSuccess(userWithStart);
             }
           }
         }
@@ -2172,6 +2173,16 @@
       if (appEl) appEl.classList.remove('hidden');
       renderAll();
       const initialTab = (userObj && userObj.startTab === 'DASHBOARD') ? 'DASHBOARD' : 'REGISTER';
+      try {
+        const savedRaw = safeStorageGet('mawang_device_saved_creds', '');
+        if (savedRaw) {
+          const creds = JSON.parse(savedRaw);
+          if (creds && creds.id && userObj && creds.id.toLowerCase() === String(userObj.id).toLowerCase()) {
+            creds.startTab = initialTab;
+            safeStorageSet('mawang_device_saved_creds', JSON.stringify(creds));
+          }
+        }
+      } catch (e) {}
       switchTab(initialTab);
       initFirebasePush(true);
     }
@@ -2517,9 +2528,19 @@
       }
       const foundCurrent = state.users.find(u => u.id === state.currentUser.id);
       if (foundCurrent) state.currentUser = foundCurrent;
-      if (isInitial && !window._initialServerTabSynced && state.isLoggedIn && foundCurrent) {
-        window._initialServerTabSynced = true;
+      if (data && data.spreadsheetUrl && !window._realServerStartTabApplied && state.isLoggedIn && foundCurrent) {
+        window._realServerStartTabApplied = true;
         const targetStart = foundCurrent.startTab === 'DASHBOARD' ? 'DASHBOARD' : 'REGISTER';
+        try {
+          const savedRaw = safeStorageGet('mawang_device_saved_creds', '');
+          if (savedRaw) {
+            const creds = JSON.parse(savedRaw);
+            if (creds && creds.id && creds.id.toLowerCase() === String(foundCurrent.id).toLowerCase()) {
+              creds.startTab = targetStart;
+              safeStorageSet('mawang_device_saved_creds', JSON.stringify(creds));
+            }
+          }
+        } catch (e) {}
         if (state.activeTab !== targetStart) {
           switchTab(targetStart);
         }
@@ -8115,6 +8136,18 @@ function renderRegistrationStatic() {
       renderAll();
       saveLocalPreview();
       try {
+        const curUpdated = state.users.find(u => state.currentUser && u.id === state.currentUser.id);
+        if (curUpdated) {
+          state.currentUser = curUpdated;
+          const savedRaw = safeStorageGet('mawang_device_saved_creds', '');
+          if (savedRaw) {
+            const creds = JSON.parse(savedRaw);
+            if (creds && creds.id && creds.id.toLowerCase() === String(curUpdated.id).toLowerCase()) {
+              creds.startTab = curUpdated.startTab === 'DASHBOARD' ? 'DASHBOARD' : 'REGISTER';
+              safeStorageSet('mawang_device_saved_creds', JSON.stringify(creds));
+            }
+          }
+        }
         const cachedRaw = safeStorageGet('mawang_app_cache_v1', '');
         if (cachedRaw) {
           const cachedObj = JSON.parse(cachedRaw);
