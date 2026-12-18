@@ -652,10 +652,6 @@
               <div id="trToStoreDropdown" class="absolute left-3.5 right-3.5 z-30 mt-1 bg-white rounded-2xl shadow-xl border border-slate-200/80 max-h-52 overflow-y-auto divide-y divide-slate-100 hidden"></div>
             </div>
           </div>
-
-          <div id="trInterCenterBanner" class="px-3.5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-between">
-            <span id="trInterCenterText">동일 센터 내 이관입니다. (해당 센터에서 전표마감 처리)</span>
-          </div>
         </div>
 
         <!-- 2. 이관 품목 및 수량 (다건 가능) -->
@@ -7463,18 +7459,7 @@ function renderRegistrationStatic() {
       const fc = document.getElementById('trFromCenterSelect')?.value || '평택센터';
       const tc = document.getElementById('trToCenterSelect')?.value || '평택센터';
       const isInter = fc !== tc;
-      const banner = document.getElementById('trInterCenterBanner');
-      const textEl = document.getElementById('trInterCenterText');
       const topBadge = document.getElementById('trInterCenterTopBadge');
-      if (banner && textEl) {
-        if (isInter) {
-          banner.className = 'px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-semibold flex items-center justify-between';
-          textEl.innerText = `타센터 간 이관 (${fc} → ${tc}) · 본사 관리자만 전표마감 처리 가능합니다.`;
-        } else {
-          banner.className = 'px-3.5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-between';
-          textEl.innerText = `동일 센터 내 이관 (${fc}) · 해당 센터에서 즉시 전표마감 처리 가능합니다.`;
-        }
-      }
       if (topBadge) {
         topBadge.innerText = isInter ? '타센터이관(본사)' : '물품이관';
         topBadge.className = isInter
