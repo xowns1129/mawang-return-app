@@ -8460,7 +8460,11 @@ function renderRegistrationStatic() {
         <td class="py-2.5 px-3 font-mono text-slate-500">${u.pin || '1234'}</td>
         <td class="py-2.5 px-3 font-bold text-slate-900">${u.name}</td>
         <td class="py-2.5 px-3 text-slate-600">${u.dept || '-'}</td>
-        <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium text-xs">${u.center}</span></td>
+        <td class="py-2.5 px-3">
+          <select onchange="toggleUserCenter(${idx}, this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 outline-none focus:border-slate-900 cursor-pointer">
+            ${['전체센터', '평택센터', '영천센터', '전주센터', '포천센터', '제주센터'].map(c => `<option value="${c}" ${(u.center || '전체센터') === c ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>
+        </td>
         <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canRegister ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canRegister', this.checked)" class="w-4 h-4 accent-slate-900 cursor-pointer" /></td>
         <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canApprove ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canApprove', this.checked)" class="w-4 h-4 accent-slate-900 cursor-pointer" /></td>
         <td class="py-2.5 px-2 text-center"><input type="checkbox" ${u.canCollect ? 'checked' : ''} onchange="toggleUserPerm(${idx}, 'canCollect', this.checked)" class="w-4 h-4 accent-slate-900 cursor-pointer" /></td>
@@ -8485,6 +8489,17 @@ function renderRegistrationStatic() {
     function toggleUserStartTab(idx, val) {
       if (!state.users[idx]) return;
       state.users[idx].startTab = val === 'DASHBOARD' ? 'DASHBOARD' : 'REGISTER';
+      syncUsersToSheet();
+    }
+
+    function toggleUserCenter(idx, val) {
+      if (!state.users[idx]) return;
+      state.users[idx].center = val || '전체센터';
+      if (state.currentUser && state.currentUser.id === state.users[idx].id) {
+        state.currentUser.center = state.users[idx].center;
+        const profCenter = document.getElementById('myProfileCenter');
+        if (profCenter) profCenter.innerText = state.currentUser.center;
+      }
       syncUsersToSheet();
     }
 
