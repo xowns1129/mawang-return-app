@@ -212,6 +212,9 @@
           <button onclick="switchTab('REGISTER')" id="navBtn-REGISTER" class="px-4 py-1.5 rounded-lg text-xs font-medium transition text-slate-500 hover:text-slate-900">
             반품등록
           </button>
+          <button onclick="switchTab('TRANSFER')" id="navBtn-TRANSFER" class="px-4 py-1.5 rounded-lg text-xs font-medium transition text-slate-500 hover:text-slate-900">
+            물품이관
+          </button>
           <button onclick="switchTab('NOTIFICATIONS')" id="navBtn-NOTIFICATIONS" class="px-4 py-1.5 rounded-lg text-xs font-medium transition text-slate-500 hover:text-slate-900 relative">
             알림 <span id="navBadgeDesktop" class="ml-1 px-1.5 py-0.2 rounded-full bg-slate-900 text-white text-[10px] font-bold hidden">0</span>
           </button>
@@ -590,6 +593,96 @@
             <span id="submitReturnBtnText">반품 신청 등록</span>
           </button>
         </div>
+      </section>
+
+      <!-- TAB 2-B: 지점 간 물품이관 등록 (TRANSFER) -->
+      <section id="tab-TRANSFER" class="max-w-3xl mx-auto space-y-5 hidden">
+        <div id="transferNoPermBanner" class="bg-rose-50/80 border border-rose-200 rounded-2xl p-4 text-rose-800 text-xs sm:text-sm font-medium hidden">
+          현재 로그인된 계정(<span id="transferNoPermUserName"></span>)은 등록 권한이 없습니다.
+        </div>
+
+        <div class="surface-card rounded-2xl px-6 py-4 flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 tracking-tight">지점 간 물품이관 등록</h2>
+            <p class="text-xs text-slate-400 mt-0.5">출고 지점에서 입고 지점으로 이동한 품목과 수량을 등록합니다. (사진 없이 등록 가능)</p>
+          </div>
+          <span id="trInterCenterTopBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">물품이관</span>
+        </div>
+
+        <!-- 1. 출고 지점 -> 입고 지점 & 이동일자 -->
+        <div class="surface-card rounded-xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <h3 class="font-semibold text-slate-900 text-sm">1. 출고 지점 → 입고 지점</h3>
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-medium text-slate-500">이동일자</label>
+              <input id="transferDateInput" type="date" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-mono text-xs font-semibold text-slate-800 outline-none focus:border-slate-900" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- 출고 지점 -->
+            <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-2.5 relative">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">출고 지점 (보낸 매장) *</span>
+                <select id="trFromCenterSelect" onchange="updateTransferInterCenterUI()" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none">
+                  <option value="평택센터">평택센터</option>
+                  <option value="영천센터">영천센터</option>
+                  <option value="전주센터">전주센터</option>
+                  <option value="포천센터">포천센터</option>
+                  <option value="제주센터">제주센터</option>
+                </select>
+              </div>
+              <input id="trFromStoreInput" oninput="handleTransferStoreSearch('from', this.value)" onfocus="handleTransferStoreSearch('from', this.value)" type="text" placeholder="보낸 가맹점명 검색..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-slate-900 outline-none text-sm font-medium transition" />
+              <div id="trFromStoreDropdown" class="absolute left-3.5 right-3.5 z-30 mt-1 bg-white rounded-2xl shadow-xl border border-slate-200/80 max-h-52 overflow-y-auto divide-y divide-slate-100 hidden"></div>
+            </div>
+
+            <!-- 입고 지점 -->
+            <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-2.5 relative">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">입고 지점 (받는 매장) *</span>
+                <select id="trToCenterSelect" onchange="updateTransferInterCenterUI()" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none">
+                  <option value="평택센터">평택센터</option>
+                  <option value="영천센터">영천센터</option>
+                  <option value="전주센터">전주센터</option>
+                  <option value="포천센터">포천센터</option>
+                  <option value="제주센터">제주센터</option>
+                </select>
+              </div>
+              <input id="trToStoreInput" oninput="handleTransferStoreSearch('to', this.value)" onfocus="handleTransferStoreSearch('to', this.value)" type="text" placeholder="받는 가맹점명 검색..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-slate-900 outline-none text-sm font-medium transition" />
+              <div id="trToStoreDropdown" class="absolute left-3.5 right-3.5 z-30 mt-1 bg-white rounded-2xl shadow-xl border border-slate-200/80 max-h-52 overflow-y-auto divide-y divide-slate-100 hidden"></div>
+            </div>
+          </div>
+
+          <div id="trInterCenterBanner" class="px-3.5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-between">
+            <span id="trInterCenterText">동일 센터 내 이관입니다. (해당 센터에서 전표마감 처리)</span>
+          </div>
+        </div>
+
+        <!-- 2. 이관 품목 및 수량 (다건 가능) -->
+        <div class="surface-card rounded-xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-1 border-b border-slate-100 pb-3">
+            <h3 class="font-semibold text-slate-900 text-sm">2. 이관 품목 및 수량</h3>
+            <span class="text-[11px] text-slate-400">여러 품목 추가 가능 · 정육류(족발/보쌈)는 g</span>
+          </div>
+          <div class="relative">
+            <div class="flex gap-2">
+              <input id="trItemInput" oninput="handleTransferItemSearch(this.value)" onfocus="handleTransferItemSearch(this.value)" type="text" placeholder="이관 품목명 또는 품목코드 검색..." class="min-w-0 flex-1 px-3.5 sm:px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-slate-900 outline-none text-sm transition" />
+              <button type="button" onclick="addTransferManualItem()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 transition">+ 직접추가</button>
+            </div>
+            <div id="trItemDropdown" class="absolute z-20 mt-1.5 w-full bg-white rounded-2xl shadow-xl border border-slate-200/80 max-h-60 overflow-y-auto divide-y divide-slate-100 hidden"></div>
+          </div>
+          <div id="trSelectedItemsContainer" class="space-y-2"></div>
+        </div>
+
+        <!-- 3. 상세 메모 (선택) -->
+        <div class="surface-card rounded-xl p-4 sm:p-5 space-y-2.5">
+          <h3 class="font-semibold text-slate-900 text-sm border-b border-slate-100 pb-2.5">3. 이관 메모 <span class="text-xs font-normal text-slate-400 ml-1">(선택)</span></h3>
+          <textarea id="transferMemoInput" rows="2" placeholder="배송기사 전달 내역, 이관 사유 등 특이사항을 입력해 주세요." class="w-full p-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-slate-900 outline-none text-sm resize-none transition"></textarea>
+        </div>
+
+        <button type="button" onclick="submitNewTransfer()" class="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-xs transition">
+          물품이관 등록
+        </button>
       </section>
 
       <!-- TAB 3: 실시간 알림 센터 (NOTIFICATIONS) -->
@@ -1374,6 +1467,10 @@
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         <span class="text-[10px] tracking-tight">반품등록</span>
       </button>
+      <button onclick="switchTab('TRANSFER')" id="mobNav-TRANSFER" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 font-medium transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+        <span class="text-[10px] tracking-tight">물품이관</span>
+      </button>
       <button onclick="switchTab('NOTIFICATIONS')" id="mobNav-NOTIFICATIONS" class="relative flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 font-medium transition">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
         <span class="text-[10px] tracking-tight">알림</span>
@@ -2056,6 +2153,15 @@
         }
         if (!e.target.closest('#regItemInput') && !e.target.closest('#itemDropdown')) {
           document.getElementById('itemDropdown').classList.add('hidden');
+        }
+        if (!e.target.closest('#trFromStoreInput') && !e.target.closest('#trFromStoreDropdown')) {
+          const d = document.getElementById('trFromStoreDropdown'); if (d) d.classList.add('hidden');
+        }
+        if (!e.target.closest('#trToStoreInput') && !e.target.closest('#trToStoreDropdown')) {
+          const d = document.getElementById('trToStoreDropdown'); if (d) d.classList.add('hidden');
+        }
+        if (!e.target.closest('#trItemInput') && !e.target.closest('#trItemDropdown')) {
+          const d = document.getElementById('trItemDropdown'); if (d) d.classList.add('hidden');
         }
         const liveToastEl = document.getElementById('liveToast');
         if (liveToastEl && !liveToastEl.classList.contains('hidden') && !e.target.closest('#liveToast')) {
@@ -3022,6 +3128,7 @@
       const reasonFilter = (!ignoreReason && state.reportFilter.reason && state.reportFilter.reason !== 'ALL') ? state.reportFilter.reason : '';
 
       return state.returns.filter(ret => {
+        if (ret.isTransfer || ret.recordType === 'TRANSFER') return false;
         if (center !== 'ALL' && !String(ret.center || '').includes(center)) return false;
         if (reasonFilter && String(ret.reasonLabel || '기타') !== reasonFilter) return false;
 
@@ -5368,7 +5475,7 @@
       }
 
       state.activeTab = tab;
-      ['DASHBOARD', 'REGISTER', 'NOTIFICATIONS', 'REPORT', 'SETTINGS'].forEach(t => {
+      ['DASHBOARD', 'REGISTER', 'TRANSFER', 'NOTIFICATIONS', 'REPORT', 'SETTINGS'].forEach(t => {
         const sec = document.getElementById('tab-' + t);
         if (sec) sec.classList.toggle('hidden', t !== tab);
         const dBtn = document.getElementById('navBtn-' + t);
@@ -5387,6 +5494,9 @@
       });
       if (tab === 'REGISTER') {
         if (typeof restoreRegDraft === 'function') restoreRegDraft(false);
+      }
+      if (tab === 'TRANSFER') {
+        if (typeof initTransferTab === 'function') initTransferTab();
       }
       if (tab === 'REPORT') {
         renderReport();
@@ -5531,7 +5641,13 @@
     }
 
     function canErpCloseReturn(ret) {
-      if (!ret || !state.currentUser || !state.currentUser.canErp) return false;
+      if (!ret || !state.currentUser) return false;
+      if (ret.isTransfer || ret.recordType === 'TRANSFER') {
+        if (ret.status !== 'PENDING') return false;
+        if (ret.isInterCenter) return Boolean(state.currentUser.canAdmin);
+        return Boolean(state.currentUser.canErp || state.currentUser.canAdmin);
+      }
+      if (!state.currentUser.canErp) return false;
       return ret.status === 'COLLECTED' || ret.status === 'DISCARD_ONSITE';
     }
 
@@ -5666,7 +5782,11 @@
 
       // 2. 센터별 + 조회기간별 필터링
       const centerItems = state.returns.filter(r => {
-        if (state.selectedCenterFilter !== '전체센터' && r.center !== state.selectedCenterFilter) return false;
+        if (state.selectedCenterFilter !== '전체센터') {
+          const matchC = r.center === state.selectedCenterFilter ||
+            (r.isTransfer && (r.fromCenter === state.selectedCenterFilter || r.toCenter === state.selectedCenterFilter));
+          if (!matchC) return false;
+        }
         if (state.dashDateFrom || state.dashDateTo) {
           const rYmd = getReturnDateYmd(r.createdAt);
           if (state.dashDateFrom && rYmd && rYmd < state.dashDateFrom) return false;
@@ -5843,9 +5963,18 @@
           commentText = ret.requesterMemo;
         }
 
+        const isTransfer = Boolean(ret.isTransfer || ret.recordType === 'TRANSFER');
         let actionBtnText = '상세';
         let actionBtnClass = 'bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 font-medium';
-        if (ret.status === 'PENDING' && state.currentUser && state.currentUser.canApprove) {
+        if (isTransfer && ret.status === 'PENDING') {
+          if (canErpCloseReturn(ret)) {
+            actionBtnText = '전표마감';
+            actionBtnClass = 'bg-slate-900 hover:bg-slate-800 text-white font-semibold';
+          } else if (ret.isInterCenter) {
+            actionBtnText = '본사처리';
+            actionBtnClass = 'bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold';
+          }
+        } else if (ret.status === 'PENDING' && state.currentUser && state.currentUser.canApprove) {
           actionBtnText = '승인 · 폐기';
           actionBtnClass = 'bg-slate-900 hover:bg-slate-800 text-white font-semibold';
         } else if (ret.status === 'REVIEW_REQUESTED' && state.currentUser && state.currentUser.canApprove) {
@@ -5880,9 +6009,9 @@
             <td class="py-1.5 px-2.5 font-mono tabular-nums text-slate-500 whitespace-nowrap text-[11px]">${formatDateStr(ret.createdAt).slice(0, 10)}</td>
             <td class="py-1.5 px-2.5 font-mono tabular-nums font-medium text-slate-800 whitespace-nowrap text-[11px]">${(ret.status === 'ERP_REGISTERED' && ret.erpRegisteredAt) ? formatDateStr(ret.erpRegisteredAt).slice(0, 10) : ''}</td>
             <td class="py-1.5 px-2 text-center whitespace-nowrap text-[11px]"><span class="inline-block w-11 py-0.5 rounded bg-slate-100 text-slate-600 font-medium text-[10.5px]">${ret.center.replace('센터', '')}</span></td>
-            <td class="py-1.5 px-2.5 font-semibold text-slate-900 max-w-[130px] truncate text-xs" title="${ret.storeName}">${ret.storeName}</td>
+            <td class="py-1.5 px-2.5 font-semibold text-slate-900 max-w-[150px] truncate text-xs" title="${isTransfer ? `${ret.fromStoreName} → ${ret.toStoreName}` : ret.storeName}">${isTransfer ? `${ret.fromStoreName} → ${ret.toStoreName}` : ret.storeName}</td>
             <td class="py-1.5 px-2.5 text-slate-700 max-w-[230px] truncate text-xs tabular-nums" title="${fullItemsTooltip}">${itemsSummary}</td>
-            <td class="py-1.5 px-2.5 text-slate-500 max-w-[110px] truncate text-xs" title="${ret.reasonLabel}">${ret.reasonLabel}</td>
+            <td class="py-1.5 px-2.5 text-slate-500 max-w-[110px] truncate text-xs" title="${ret.reasonLabel}">${isTransfer ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10.5px]">${ret.isInterCenter ? '타센터이관' : '이관'}</span>` : ret.reasonLabel}</td>
             <td class="py-1.5 px-2 text-center">${photoBadge}</td>
             <td class="py-1.5 px-2 text-center text-slate-500 whitespace-nowrap text-[11px]">${ret.requesterName.replace('팀장', '').replace('매니저', '').trim()}</td>
             <td class="py-1.5 px-2 text-center">${statusBadge}</td>
@@ -5926,9 +6055,18 @@
                 : firstTxt;
             }
 
+            const isTransfer = Boolean(ret.isTransfer || ret.recordType === 'TRANSFER');
             let actionBtnText = '상세';
             let actionBtnClass = 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-medium';
-            if (ret.status === 'PENDING' && state.currentUser && state.currentUser.canApprove) {
+            if (isTransfer && ret.status === 'PENDING') {
+              if (canErpCloseReturn(ret)) {
+                actionBtnText = '전표마감';
+                actionBtnClass = 'bg-slate-900 text-white font-semibold shadow-xs';
+              } else if (ret.isInterCenter) {
+                actionBtnText = '본사처리';
+                actionBtnClass = 'bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold';
+              }
+            } else if (ret.status === 'PENDING' && state.currentUser && state.currentUser.canApprove) {
               actionBtnText = '승인 · 폐기';
               actionBtnClass = 'bg-slate-900 text-white font-semibold shadow-xs';
             } else if (ret.status === 'REVIEW_REQUESTED' && state.currentUser && state.currentUser.canApprove) {
@@ -7297,6 +7435,273 @@ function renderRegistrationStatic() {
       }
     }
 
+    // =========================================================================
+    // 지점 간 물품이관 등록 (TRANSFER)
+    // =========================================================================
+    let transferState = {
+      fromStore: null,
+      toStore: null,
+      items: []
+    };
+
+    function initTransferTab() {
+      const noPerm = document.getElementById('transferNoPermBanner');
+      const noPermName = document.getElementById('transferNoPermUserName');
+      const canReg = Boolean(state.currentUser && state.currentUser.canRegister);
+      if (noPerm) noPerm.classList.toggle('hidden', canReg);
+      if (noPermName && state.currentUser) noPermName.innerText = state.currentUser.name;
+
+      const dateEl = document.getElementById('transferDateInput');
+      if (dateEl && !dateEl.value) {
+        dateEl.value = new Date().toISOString().slice(0, 10);
+      }
+      updateTransferInterCenterUI();
+      renderTransferSelectedItems();
+    }
+
+    function updateTransferInterCenterUI() {
+      const fc = document.getElementById('trFromCenterSelect')?.value || '평택센터';
+      const tc = document.getElementById('trToCenterSelect')?.value || '평택센터';
+      const isInter = fc !== tc;
+      const banner = document.getElementById('trInterCenterBanner');
+      const textEl = document.getElementById('trInterCenterText');
+      const topBadge = document.getElementById('trInterCenterTopBadge');
+      if (banner && textEl) {
+        if (isInter) {
+          banner.className = 'px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-semibold flex items-center justify-between';
+          textEl.innerText = `타센터 간 이관 (${fc} → ${tc}) · 본사 관리자만 전표마감 처리 가능합니다.`;
+        } else {
+          banner.className = 'px-3.5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-between';
+          textEl.innerText = `동일 센터 내 이관 (${fc}) · 해당 센터에서 즉시 전표마감 처리 가능합니다.`;
+        }
+      }
+      if (topBadge) {
+        topBadge.innerText = isInter ? '타센터이관(본사)' : '물품이관';
+        topBadge.className = isInter
+          ? 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200'
+          : 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
+      }
+    }
+
+    function handleTransferStoreSearch(side, val) {
+      const q = (val || '').trim().toLowerCase();
+      const dd = document.getElementById(side === 'from' ? 'trFromStoreDropdown' : 'trToStoreDropdown');
+      if (!dd) return;
+      if (!q) { dd.innerHTML = ''; dd.classList.add('hidden'); return; }
+      const matches = state.stores.filter(s => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)).slice(0, 25);
+      if (matches.length === 0) { dd.classList.add('hidden'); return; }
+      dd.innerHTML = matches.map(s => `<button type="button" onclick="pickTransferStore('${side}', '${s.code}', '${s.name.replace(/'/g, "\\'")}', '${s.center}')" class="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between text-xs">
+        <span class="font-bold text-slate-800">${s.name} <small class="text-slate-400">(${s.code})</small></span>
+        <span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${s.center}</span>
+      </button>`).join('');
+      dd.classList.remove('hidden');
+    }
+
+    function pickTransferStore(side, code, name, center) {
+      if (side === 'from') {
+        transferState.fromStore = { code, name, center };
+        const inp = document.getElementById('trFromStoreInput');
+        const sel = document.getElementById('trFromCenterSelect');
+        const dd = document.getElementById('trFromStoreDropdown');
+        if (inp) inp.value = name;
+        if (sel) sel.value = center;
+        if (dd) dd.classList.add('hidden');
+      } else {
+        transferState.toStore = { code, name, center };
+        const inp = document.getElementById('trToStoreInput');
+        const sel = document.getElementById('trToCenterSelect');
+        const dd = document.getElementById('trToStoreDropdown');
+        if (inp) inp.value = name;
+        if (sel) sel.value = center;
+        if (dd) dd.classList.add('hidden');
+      }
+      updateTransferInterCenterUI();
+    }
+
+    function handleTransferItemSearch(val) {
+      const q = (val || '').trim().toLowerCase();
+      const dd = document.getElementById('trItemDropdown');
+      if (!dd) return;
+      if (!q) { dd.innerHTML = ''; dd.classList.add('hidden'); return; }
+      const matches = state.items.filter(it => !String(it.name || '').toUpperCase().includes('(R)') && (it.name.toLowerCase().includes(q) || String(it.code).toLowerCase().includes(q))).slice(0, 25);
+      if (matches.length === 0) { dd.classList.add('hidden'); return; }
+      dd.innerHTML = matches.map(it => {
+        const isPorkW = Boolean(it.isWeightItem) || detectItemCategory(it.name) !== 'GENERAL';
+        const dispUnit = isPorkW ? 'g' : (it.unit || 'EA');
+        return `<button type="button" onclick="selectTransferItem('${it.code}')" class="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between text-xs">
+          <div>
+            <span class="font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${it.code}</span>
+            <span class="font-bold text-slate-800">${it.name}</span>
+          </div>
+          <span class="text-slate-500">${dispUnit}</span>
+        </button>`;
+      }).join('');
+      dd.classList.remove('hidden');
+    }
+
+    function selectTransferItem(code) {
+      const found = state.items.find(i => String(i.code) === String(code));
+      if (!found) return;
+      const isWeight = Boolean(found.isWeightItem) || detectItemCategory(found.name) !== 'GENERAL';
+      const itemUnit = isWeight ? 'g' : (found.unit || 'EA');
+      const defQty = isWeight ? 1000 : 1;
+      const existing = transferState.items.find(li => String(li.itemCode) === String(code));
+      if (existing) {
+        existing.requestedQty = Number((existing.requestedQty + (isWeight ? 100 : 1)).toFixed(2));
+        existing.collectedQty = existing.requestedQty;
+      } else {
+        transferState.items.push({
+          itemCode: found.code,
+          itemName: found.name,
+          spec: found.spec || '-',
+          unit: itemUnit,
+          unitPrice: Number(found.price || 0),
+          requestedQty: defQty,
+          collectedQty: defQty,
+          isWeightItem: isWeight
+        });
+      }
+      document.getElementById('trItemInput').value = '';
+      document.getElementById('trItemDropdown').classList.add('hidden');
+      renderTransferSelectedItems();
+    }
+
+    function addTransferManualItem() {
+      const val = (document.getElementById('trItemInput')?.value || '').trim();
+      if (!val) return;
+      const isWeight = detectItemCategory(val) !== 'GENERAL' || val.includes('(R)') || val.toLowerCase().includes('kg') || val.toLowerCase().endsWith('g');
+      const defQty = isWeight ? 1000 : 1;
+      transferState.items.push({
+        itemCode: 'M-' + String(Date.now()).slice(-3),
+        itemName: val,
+        spec: isWeight ? '중량(g)' : '단품',
+        unit: isWeight ? 'g' : 'BOX',
+        unitPrice: 0,
+        requestedQty: defQty,
+        collectedQty: defQty,
+        isWeightItem: isWeight
+      });
+      document.getElementById('trItemInput').value = '';
+      document.getElementById('trItemDropdown').classList.add('hidden');
+      renderTransferSelectedItems();
+    }
+
+    function renderTransferSelectedItems() {
+      const container = document.getElementById('trSelectedItemsContainer');
+      if (!container) return;
+      if (transferState.items.length === 0) {
+        container.innerHTML = `<div class="text-center py-5 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">이동할 품목을 위에서 검색하거나 추가해 주세요.</div>`;
+        return;
+      }
+      const UNIT_OPTIONS = ['BOX', 'EA', '팩', '봉', 'g', 'kg', 'SET', '줄', '통', '병'];
+      container.innerHTML = transferState.items.map((li, idx) => {
+        const curUnit = li.unit || 'BOX';
+        const opts = UNIT_OPTIONS.includes(curUnit) ? UNIT_OPTIONS : [curUnit, ...UNIT_OPTIONS];
+        const stepVal = curUnit === 'g' ? '1' : '0.01';
+        return `<div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50/70 border border-slate-200/70">
+          <div class="min-w-0 flex-1">
+            <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 mr-1">${li.itemCode}</span>
+            <span class="font-bold text-sm text-slate-900">${normalizePorkItemName(li.itemName)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input type="number" step="${stepVal}" min="${stepVal}" value="${li.requestedQty}" onchange="updateTransferItemQty(${idx}, this.value)" class="w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white text-right font-bold text-sm" />
+            <select onchange="updateTransferItemUnit(${idx}, this.value)" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700 outline-none">${opts.map(u => `<option value="${u}" ${u === curUnit ? 'selected' : ''}>${u}</option>`).join('')}</select>
+            <button type="button" onclick="removeTransferItem(${idx})" class="text-slate-400 hover:text-rose-600 px-1.5 py-1">✕</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function updateTransferItemQty(idx, val) {
+      if (!transferState.items[idx]) return;
+      const num = parseFloat(val);
+      transferState.items[idx].requestedQty = isNaN(num) || num <= 0 ? 1 : num;
+      transferState.items[idx].collectedQty = transferState.items[idx].requestedQty;
+    }
+
+    function updateTransferItemUnit(idx, val) {
+      if (!transferState.items[idx]) return;
+      transferState.items[idx].unit = val;
+      renderTransferSelectedItems();
+    }
+
+    function removeTransferItem(idx) {
+      transferState.items.splice(idx, 1);
+      renderTransferSelectedItems();
+    }
+
+    async function submitNewTransfer() {
+      if (!state.currentUser || !state.currentUser.canRegister) {
+        showCustomDialog('현재 로그인된 계정은 등록 권한이 없습니다.');
+        return;
+      }
+      const fromName = (document.getElementById('trFromStoreInput')?.value || '').trim();
+      const toName = (document.getElementById('trToStoreInput')?.value || '').trim();
+      const fromCenter = document.getElementById('trFromCenterSelect')?.value || '평택센터';
+      const toCenter = document.getElementById('trToCenterSelect')?.value || '평택센터';
+      const trDate = document.getElementById('transferDateInput')?.value || new Date().toISOString().slice(0, 10);
+      const memo = (document.getElementById('transferMemoInput')?.value || '').trim();
+
+      if (!fromName) { showCustomDialog('출고 지점(보낸 매장)을 입력해 주세요.'); return; }
+      if (!toName) { showCustomDialog('입고 지점(받는 매장)을 입력해 주세요.'); return; }
+      if (transferState.items.length === 0) { showCustomDialog('이관할 품목을 1개 이상 추가해 주세요.'); return; }
+
+      const isInterCenter = fromCenter !== toCenter;
+      const payload = {
+        recordType: 'TRANSFER',
+        isTransfer: true,
+        fromStoreCode: transferState.fromStore ? transferState.fromStore.code : '직접입력',
+        fromStoreName: fromName,
+        fromCenter: fromCenter,
+        toStoreCode: transferState.toStore ? transferState.toStore.code : '직접입력',
+        toStoreName: toName,
+        toCenter: toCenter,
+        isInterCenter: isInterCenter,
+        transferDate: trDate,
+        storeCode: transferState.fromStore ? transferState.fromStore.code : '직접입력',
+        storeName: `${fromName} → ${toName}`,
+        center: fromCenter,
+        requesterId: state.currentUser.id,
+        requesterName: state.currentUser.name,
+        requesterRole: state.currentUser.dept,
+        reasonId: 'transfer',
+        reasonLabel: isInterCenter ? '타센터이관' : '물품이관',
+        requesterMemo: memo ? `[이동일 ${trDate}] ${memo}` : `이동일 ${trDate}`,
+        items: JSON.parse(JSON.stringify(transferState.items)),
+        photos: [],
+        photoHashes: [],
+        storagePhotos: []
+      };
+
+      showLoading('물품이관 내역을 등록 중입니다...');
+      try {
+        const res = await createReturnAsync(payload);
+        if ((isGasEnv || typeof callGasApi === 'function') && res && res.createdReturn) {
+          state.returns.unshift(res.createdReturn);
+          if (res.createdNotif) state.notifications.unshift(res.createdNotif);
+        }
+        hideLoading();
+
+        transferState = { fromStore: null, toStore: null, items: [] };
+        document.getElementById('trFromStoreInput').value = '';
+        document.getElementById('trToStoreInput').value = '';
+        document.getElementById('transferMemoInput').value = '';
+        renderTransferSelectedItems();
+        updateTransferInterCenterUI();
+
+        saveLocalPreview();
+        renderAll();
+        switchTab('DASHBOARD');
+        showCustomDialog(
+          `[${fromName} → ${toName}] 물품이관이 정상 등록되었습니다.` + (isInterCenter ? '\n(타센터 이관 건으로 본사 관리자가 전표마감 처리합니다.)' : ''),
+          '물품이관 등록 완료'
+        );
+      } catch (err) {
+        hideLoading();
+        showCustomDialog('등록 중 오류가 발생했습니다: ' + (err && err.message ? err.message : String(err)));
+      }
+    }
+
     const REG_DRAFT_KEY = 'mawang_reg_draft_v1';
 
     function saveRegDraft(showFeedback) {
@@ -7588,8 +7993,43 @@ function renderRegistrationStatic() {
         `;
       }
 
+      const isTransfer = Boolean(ret.isTransfer || ret.recordType === 'TRANSFER');
+      if (isTransfer) {
+        actionPanelHtml += `
+          <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-1.5 text-xs">
+            <div class="font-bold text-indigo-900 flex items-center justify-between">
+              <span>지점 간 물품이관 (${ret.isInterCenter ? '타센터 이관 · 본사 처리' : '동일 센터 이관'})</span>
+              <span class="font-mono text-[11px] text-indigo-600">${ret.transferDate || formatDateStr(ret.createdAt).slice(0, 10)}</span>
+            </div>
+            <div class="bg-white p-2.5 rounded-xl border border-indigo-200/70 font-semibold text-slate-800">
+              출고: ${ret.fromStoreName || '-'} (${ret.fromCenter || '-'}) → 입고: ${ret.toStoreName || '-'} (${ret.toCenter || '-'})
+            </div>
+          </div>
+        `;
+      }
+
+      // [액션 1-T] 물품이관 접수대기 상태 -> 중간 과정 없이 바로 ERP 전표마감
+      if (isTransfer && ret.status === 'PENDING') {
+        if (canErpCloseReturn(ret)) {
+          actionPanelHtml += `<div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3 pt-2">
+            <div class="font-semibold text-slate-800 text-sm flex items-center justify-between">
+              <span>물품이관 ERP 전표 마감</span>
+              <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-900 text-white">즉시 마감</span>
+            </div>
+            <input id="modalErpSlip" type="text" value="${ret.erpSlipNo || '물류담 이관전표 입력완료'}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold outline-none" />
+            <button onclick="submitStatusUpdate('ERP')" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition">
+              전표 마감 완료
+            </button>
+          </div>`;
+        } else if (ret.isInterCenter) {
+          actionPanelHtml += `<div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs font-bold">타센터 간 물품이관 건은 센터에서 전표 작성이 불가하여 본사 관리자만 전표마감 처리할 수 있습니다.</div>`;
+        } else {
+          actionPanelHtml += `<div class="p-3.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">현재 계정(${u.name})은 [ERP전표 권한]이 없습니다.</div>`;
+        }
+      }
+
       // [액션 1] 접수대기 / 검토요청 상태 (승인 / 검토요청 / 자체폐기 / 거부 4가지 선택)
-      if (ret.status === 'PENDING' || ret.status === 'REVIEW_REQUESTED') {
+      if (!isTransfer && (ret.status === 'PENDING' || ret.status === 'REVIEW_REQUESTED')) {
         if (u.canApprove) {
           actionPanelHtml += `
             <div class="space-y-3 pt-2">

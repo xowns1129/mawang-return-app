@@ -662,9 +662,20 @@ function apiCreateReturn(payload) {
     const returnId = `RT-${datePart}-${seq}`;
     const allDriveLinks = [].concat(mainPhotoRes.driveLinks, locPhotoRes.driveLinks);
 
+    const isTransfer = Boolean(payload.isTransfer || payload.recordType === 'TRANSFER');
     newReturn = {
       id: returnId,
       createdAt: nowIso,
+      recordType: isTransfer ? 'TRANSFER' : 'RETURN',
+      isTransfer: isTransfer,
+      fromStoreCode: payload.fromStoreCode || '',
+      fromStoreName: payload.fromStoreName || '',
+      fromCenter: payload.fromCenter || '',
+      toStoreCode: payload.toStoreCode || '',
+      toStoreName: payload.toStoreName || '',
+      toCenter: payload.toCenter || '',
+      isInterCenter: Boolean(payload.isInterCenter),
+      transferDate: payload.transferDate || '',
       storeCode: payload.storeCode || '-',
       storeName: payload.storeName,
       center: payload.center,
@@ -693,12 +704,16 @@ function apiCreateReturn(payload) {
     newNotif = {
       id: 'notif-' + Date.now(),
       createdAt: nowIso,
-      type: 'RETURN_REGISTERED',
+      type: isTransfer ? 'TRANSFER_REGISTERED' : 'RETURN_REGISTERED',
       returnId: newReturn.id,
       storeName: newReturn.storeName,
       center: newReturn.center,
-      title: `🔔 [반품 접수 완료] ${newReturn.storeName} (${newReturn.center})`,
-      message: `${newReturn.requesterName}님이 [${itemSummary}] 반품을 등록했습니다. 사유: ${newReturn.reasonLabel} (사진 ${totalPhotoCount}장)`,
+      title: isTransfer
+        ? `📦 [물품이관 접수] ${newReturn.fromStoreName} → ${newReturn.toStoreName}`
+        : `🔔 [반품 접수 완료] ${newReturn.storeName} (${newReturn.center})`,
+      message: isTransfer
+        ? `${newReturn.requesterName}님이 [${itemSummary}] 이관을 등록했습니다.${newReturn.isInterCenter ? ' (타센터 이관 · 본사 처리)' : ''}`
+        : `${newReturn.requesterName}님이 [${itemSummary}] 반품을 등록했습니다. 사유: ${newReturn.reasonLabel} (사진 ${totalPhotoCount}장)`,
       comment: newReturn.requesterMemo || '',
       readBy: []
     };
